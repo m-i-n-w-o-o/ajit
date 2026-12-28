@@ -209,7 +209,14 @@ export class ChibiCharacter {
   /** Seated on a bench (shader leg fold) or stands back up. */
   setSeated(seated: boolean, ground = false): void {
     this.sitTarget = seated ? 1 : 0;
-    this.groundSit = seated && ground;
+    if (!seated) {
+      // Stand up immediately: snap the folded-knee pose off in the same frame, no easing.
+      this.sitBlend = 0;
+      this.uniform.value = 0;
+      this.groundSit = false;
+    } else {
+      this.groundSit = ground;
+    }
     if (seated) {
       this.action = "sit";
       this.emote = null;
@@ -225,9 +232,10 @@ export class ChibiCharacter {
     else if (this.wasAirborne) { this.wasAirborne = false; this.landedAt = now; }
 
     const moving = moveAmount > 0.02;
-    if (this.action === "sit" && moving && this.groundSit) {
-      // Walking away cancels a ground sit emote.
-      this.sitTarget = 0; this.groundSit = false; this.action = moving ? "walk" : "idle";
+    if (this.action === "sit" && moving) {
+      // Moving away cancels any sit pose (ground emote or lingering bench sit) at once: never move with folded knees.
+      this.sitTarget = 0; this.sitBlend = 0; this.uniform.value = 0; this.groundSit = false;
+      this.action = moveAmount > 0.72 ? "run" : "walk";
     }
     if (this.action !== "jump" && this.action !== "mine" && this.action !== "deposit" && this.action !== "emote" && this.action !== "sit") {
       this.action = moving ? (moveAmount > 0.72 ? "run" : "walk") : "idle";

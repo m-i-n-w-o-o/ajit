@@ -384,16 +384,21 @@ class AjitGame {
 
   private updateMovement(input: ReturnType<InputController["frame"]>, dt: number): number {
     const intentLength = Math.hypot(input.moveX, input.moveZ);
-    if (this.seated) {
-      const target = this.seatPosition(this.seated);
-      const k = Math.min(1, dt * 16);
-      this.playerPosition.lerp(target, k);
-      this.velocityY = 0;
-      this.grounded = true;
-      this.player.root.position.copy(this.playerPosition);
-      this.player.root.rotation.y = this.seated.facing;
-      if (this.started && (intentLength > 0.5 || input.jumpPressed)) this.standUp();
-      return 0;
+    if (this.seated || this.player.getAction() === "sit") {
+      if (this.started && (intentLength > 0.02 || input.jumpPressed)) {
+        // Movement or jump while sitting: stand up at once (snaps the sit pose upright) before moving/jumping.
+        if (this.seated) this.standUp();
+        else this.player.setSeated(false, false);
+      } else if (this.seated) {
+        const target = this.seatPosition(this.seated);
+        const k = Math.min(1, dt * 16);
+        this.playerPosition.lerp(target, k);
+        this.velocityY = 0;
+        this.grounded = true;
+        this.player.root.position.copy(this.playerPosition);
+        this.player.root.rotation.y = this.seated.facing;
+        return 0;
+      }
     }
     if (this.started) {
       // Camera offset is (sin yaw, -cos yaw). Screen right is forward × up.
