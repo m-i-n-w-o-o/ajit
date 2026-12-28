@@ -1,3 +1,4 @@
+import {House,brickMatrix} from "./house";
 import {attendant,type ChibiCharacter} from "./character";
 import {loadModel} from "./assets";
 import {goods,bricks} from "./economy";
@@ -27,12 +28,10 @@ export class AjitWorld {
   readonly staff: Array<{ shop: boolean; npc: THREE.Group; character:ChibiCharacter }> = [];
   private readonly surfaces: Surface[] = [];
   readonly plotMeshes = new Map<string, THREE.Mesh>();
-  readonly playerPlotId = "PLOT-001";
+  readonly house:House;
+  private chosen?:Plot;
+  private wall="";
   private readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
-  private readonly brickCounts = new Map<ResourceKind, number>();
-  private readonly brickRecords: Array<{ plotId: string; kind: ResourceKind; index: number; x: number; y: number; z: number }> = [];
-  private readonly plotOrdinals = new Map<string, number>();
-
   private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
@@ -142,6 +141,7 @@ export class AjitWorld {
     this.buildMiningNodes();
     this.buildTrees();
     this.buildBrickBatches();
+    this.house=new House(scene);
   }
 
   private mat(color: number | string, roughness = 0.9): THREE.MeshStandardMaterial {
@@ -487,9 +487,9 @@ export class AjitWorld {
     }
     positions.forEach((position, index) => {
       const id = `PLOT-${String(index + 1).padStart(3, "0")}`;
-      const plot: Plot = { id, plotGroupId: id, x: position.x, z: position.z, ownerId: index === 0 ? "local-player" : null };
+      const plot: Plot = { id, plotGroupId: id, x: position.x, z: position.z, ownerId: null };
       this.plots.push(plot);
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(PLOT_SIZE, 0.15, PLOT_SIZE), this.mat(index === 0 ? "#e9b873" : "#c59e6c"));
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(PLOT_SIZE, 0.15, PLOT_SIZE), this.mat("#c59e6c"));
       pad.name = `plot-pad-${id}`;
       pad.position.set(plot.x, 0.055, plot.z);
       pad.receiveShadow = true;
@@ -502,7 +502,7 @@ export class AjitWorld {
       }
 
       const borderGeo = new THREE.BoxGeometry(0.22, 0.2, PLOT_SIZE + 0.2);
-      const borderMat = this.mat(index === 0 ? "#6c8a70" : "#e1d2b9");
+      const borderMat = this.mat("#e1d2b9");
       for (const side of [-1, 1]) {
         const border = new THREE.Mesh(borderGeo, borderMat);
         border.position.set(plot.x + side * PLOT_SIZE / 2, 0.18, plot.z);
@@ -514,7 +514,7 @@ export class AjitWorld {
         border.position.set(plot.x, 0.18, plot.z + side * PLOT_SIZE / 2);
         this.scene.add(border);
       }
-      const post = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), this.mat(index === 0 ? "#f0c783" : "#bdc3a8"));
+      const post = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), this.mat("#bdc3a8"));
       post.position.set(plot.x - 6.25, 0.48, plot.z - 6.25);
       this.scene.add(post);
     });
@@ -698,12 +698,8 @@ export class AjitWorld {
       instances.receiveShadow = true;
       this.scene.add(instances);
       this.brickMeshes.set(kind, instances);
-      this.brickCounts.set(kind, 0);
-    }
-  }
 
-  getOwnPlot(): Plot {
-    return this.plots[0];
+    }
   }
 
   nearestMiningNode(position: THREE.Vector3, maxDistance = 4.5): THREE.Group | null {
@@ -733,70 +729,39 @@ export class AjitWorld {
     }
     this.dust.instanceMatrix.needsUpdate=true;
   }
-  lastBrick(){return this.brickRecords.at(-1)?.kind}
-
-  placeBrick(kind: ResourceKind, plot = this.getOwnPlot()): boolean {
-    const mesh = this.brickMeshes.get(kind)!;
-    const index = this.brickCounts.get(kind)!;
-    if (index >= BRICKS_PER_MATERIAL) return false;
-    const ordinal = this.plotOrdinals.get(plot.id) ?? 0;
-    const columns = 16;
-    const row = Math.floor(ordinal / columns);
-    const column = ordinal % columns;
-    const x = plot.x - 6.1 + column * 0.77+(row%2)*.385;
-    const y = 0.32 + row * 0.35;
-    const z = plot.z - 4.7;
-    const dummy = new THREE.Object3D();
-    dummy.position.set(x, y, z);
-    mesh.boundingSphere=null;
-    dummy.updateMatrix();
-    mesh.setMatrixAt(index, dummy.matrix);
-    mesh.count = index + 1;
-    mesh.instanceMatrix.needsUpdate = true;
-    this.brickCounts.set(kind, index + 1);
-    this.plotOrdinals.set(plot.id, ordinal + 1);
-    if(row===0)this.block(x,z,.76,.38);
-    this.brickRecords.push({ plotId: plot.id, kind, index, x, y, z });
-    return true;
-  }
-
-  removeBrick(plot = this.getOwnPlot()): ResourceKind | null {
-    let recordIndex = -1;
-    for (let i = this.brickRecords.length - 1; i >= 0; i--) {
-      if (this.brickRecords[i].plotId === plot.id) { recordIndex = i; break; }
+  syncHouse(plot:Plot,wall:string,label:string){
+    if(!this.chosen){
+      this.chosen=plot;
+      const pad=this.plotMeshes.get(plot.id)!;
+      (pad.material as THREE.MeshStandardMaterial).color.set("#edbb73");
+      for(const mesh of this.brickMeshes.values())mesh.position.set(plot.x,0,plot.z);
     }
-    if (recordIndex < 0) return null;
-    const [record] = this.brickRecords.splice(recordIndex, 1);
-    if(record.y===.32){
-      const index=this.obstacles.findIndex(b=>b.x===record.x&&b.z===record.z&&b.w===.38);
-      if(index>=0)this.obstacles.splice(index,1);
+    this.house.update(plot,wall.length,label);
+    if(this.wall===wall)return;
+    if(this.wall.length<224&&wall.length>=224){
+      this.block(plot.x,plot.z-5.605,11.4,.11);
+      for(const side of [-1,1]){
+        this.block(plot.x+side*5.605,plot.z,.11,11.4);
+        this.block(plot.x+side*3.325,plot.z+5.605,4.75,.11);
+      }
     }
-    const mesh = this.brickMeshes.get(record.kind)!;
-    const empty = new THREE.Matrix4().makeScale(0, 0, 0);
-    mesh.setMatrixAt(record.index, empty);
-    mesh.instanceMatrix.needsUpdate = true;
-    this.plotOrdinals.set(plot.id, Math.max(0, (this.plotOrdinals.get(plot.id) ?? 1) - 1));
-    return record.kind;
-  }
-
-  replaceBrick(kind: ResourceKind, plot = this.getOwnPlot()): ResourceKind | null {
-    const record = [...this.brickRecords].reverse().find((brick) => brick.plotId === plot.id);
-    if (!record) return null;
-    if (record.kind === kind) return kind;
-    const targetMesh = this.brickMeshes.get(kind)!;
-    const targetIndex = this.brickCounts.get(kind)!;
-    if (targetIndex >= BRICKS_PER_MATERIAL) return null;
-    const sourceMesh = this.brickMeshes.get(record.kind)!;
-    sourceMesh.setMatrixAt(record.index, new THREE.Matrix4().makeScale(0, 0, 0));
-    sourceMesh.instanceMatrix.needsUpdate = true;
-    const dummy = new THREE.Object3D();
-    dummy.position.set(record.x, record.y, record.z); dummy.updateMatrix();
-    targetMesh.setMatrixAt(targetIndex, dummy.matrix); targetMesh.count = targetIndex + 1;
-    targetMesh.instanceMatrix.needsUpdate = true;
-    this.brickCounts.set(kind, targetIndex + 1);
-    const old=record.kind;
-    targetMesh.boundingSphere=null;
-    record.kind = kind; record.index = targetIndex;
-    return old;
+    if(this.wall.length>=224&&wall.length<224){
+      for(let i=this.obstacles.length-1;i>=0;i--){
+        const b=this.obstacles[i];
+        if((b.w===.055||b.d===.055)&&Math.abs(b.x-plot.x)<6&&Math.abs(b.z-plot.z)<6)this.obstacles.splice(i,1);
+      }
+    }
+    // Rebuild only on undo/replace. Ordinary placement appends one instance.
+    let first=this.wall.length;
+    if(!wall.startsWith(this.wall)){
+      first=0;
+      for(const mesh of this.brickMeshes.values())mesh.count=0;
+    }
+    for(let i=first;i<wall.length;i++){
+      const mesh=this.brickMeshes.get(bricks[Number(wall[i])])!;
+      mesh.setMatrixAt(mesh.count++,brickMatrix(i));
+      mesh.boundingSphere=null;mesh.instanceMatrix.needsUpdate=true;
+    }
+    this.wall=wall;
   }
 }

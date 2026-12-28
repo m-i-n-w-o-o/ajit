@@ -1,3 +1,4 @@
+import {samples} from "./wardrobe";
 import {goods,bricks,expansionPrices,won} from "./economy";
 import type {GameSnapshot,ResourceStack} from "./types";
 
@@ -23,15 +24,15 @@ function slots(items:ResourceStack[],count:number,bank:boolean,dual:boolean,sele
  }).join("")}</div>`
 }
 export function inventory(s:GameSnapshot,dual:boolean,selected:number){
- const pack=slots(s.backpack,20,false,dual,selected),item=s.backpack[selected]
+ const pack=slots(s.backpack,Math.max(s.packSize,s.backpack.length),false,dual,selected),item=s.backpack[selected]
  if(dual)return `<div class="storage"><section><strong>보관함　${s.bank.length} / ${s.capacity}</strong>${slots(s.bank,s.capacity,true,true)}</section>
- <section><strong>내 봇짐　${s.backpack.length} / 20</strong>${pack}
+ <section><strong>내 봇짐　${s.backpack.length} / ${s.packSize}</strong>${pack}
  <p>↑ 넣기　·　↓ 꺼내기　자원을 한 번 눌러 이동</p>
  <button class="primary-button wide" data-action="deposit">일괄 보관</button>
  <button class="expand" data-action="expand" ${s.capacity>=130?"disabled":""}>${s.capacity>=130?'확장 완료':'+10칸 · '+won(expansionPrices[(s.capacity-100)/10])}　${(s.capacity-100)/10} / 3</button>
  <button class="expand" disabled>유료 +10칸 × 2회 · 준비 중</button></section></div>`
- return `<strong>장비</strong><div class="gear">${["shoes","shirt","tool"].map((k,i)=>`<button data-gear="${i}" aria-pressed="${s.equipped[i]}">${icon(k)}<b>${["신발","옷",s.activeTool][i]}</b><small>${["속도 +15%","15% 두 배 획득","채굴 속도 ↑"][i]}</small>${s.equipped[i]?"해제":"장착"}</button>`).join("")}</div>
- <strong>소지품　${s.backpack.length} / 20</strong>${pack}
+ return `<strong>장비</strong><div class="gear">${["shoes","shirt","tool"].map((k,i)=>`<button data-gear="${i}" aria-pressed="${s.equipped[i]}">${icon(k)}<b>${["신발","옷",s.activeTool][i]}</b><small>${samples[s.wardrobe.selected[i]]?.option??"기본 장비"}</small>${s.equipped[i]?"해제":"장착"}</button>`).join("")}</div>
+ <strong>소지품　${s.backpack.length} / ${s.packSize}</strong>${pack}
  <div class="detail">${item?`<b>${goods[item.kind][0]} × ${item.amount}</b><p>${bricks.includes(item.kind)?'건축용 · ':''}판매가 ${won(goods[item.kind][1])} / 개</p><button class="primary-button" data-move="${selected}">은행 보관</button> <button class="expand" data-inspect="-1">닫기</button>`:"산자락 암벽에서 채굴한 자원을 눌러 살펴보세요."}</div>
  <button class="expand" data-panel="build">내 부지에 벽돌 쌓기</button>`
 }

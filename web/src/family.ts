@@ -1,0 +1,225 @@
+import qr from "qrcode-generator";
+
+import type {Plot} from "./types";
+import type {Profile} from "./session";
+
+export const BRICKS_PER_FLOOR=15000;
+type Consent="approved"|"pending"|"off";
+type Store={storeId:string;name:string;couponTitle:string;discountText:string;qrPrefix:string;consentStatus:Consent;storeType:"independent"|"franchise"};
+export const stores:Store[]=[
+  ["호매실 햇살베이커리","아메리카노 할인","아메리카노 1,000원 할인"],
+  ["권선 달빛분식","튀김 증정","떡볶이 주문 시 튀김 1개 증정"],
+  ["수원 솔숲카페","음료 할인","전 음료 15% 할인"],
+  ["탑동 정원국수","곱빼기 서비스","잔치국수 곱빼기 무료 업그레이드"],
+  ["금곡 바른떡집","미니 설기 증정","1만원 이상 구매 시 미니 설기 증정"]
+].map(([name,couponTitle,discountText],i)=>({name,couponTitle,discountText,storeId:"local-"+i,qrPrefix:"AJIT-DEMO-"+i,consentStatus:"approved",storeType:"independent"}));
+
+type Coupon={id:string;issued:number;used:boolean};
+interface State {
+  ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
+  approval:boolean;requests:string[];members:string[];wall:string;coupons:Record<string,Coupon>;
+}
+type Hooks={pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;enter:()=>void;inside:()=>boolean;rank:()=>void};
+const day=86400000;
+const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
+const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+export class Family {
+  private key:string;
+  private region:string;
+  private dialog=document.createElement("dialog");
+  private timer=0;
+  private couponStore="";
+  state:State;
+  constructor(profile:Profile,private plots:Plot[],private hooks:Hooks){
+    this.region="ajit.phase1.fam."+profile.province+"."+profile.city+".";
+    this.key=this.region+localStorage.getItem("ajit.phase1.session")+"."+profile.nickname;
+    this.state=JSON.parse(localStorage.getItem(this.key)??"null")??{
+      ticket:false,plot:"",base:profile.nickname+"팸",trade:false,storeId:"",consentStatus:"off",
+      approval:false,requests:[],members:[],wall:"",coupons:{}
+    };
+    this.dialog.id="fam";
+    document.body.append(this.dialog);
+    this.dialog.onclose=()=>clearInterval(this.timer);
+    this.dialog.onclick=e=>{
+      const button=(e.target as HTMLElement).closest("button");
+      if(e.target===this.dialog&&!button&&(e as MouseEvent).clientX<this.dialog.getBoundingClientRect().left)this.dialog.close();
+      if(button?.dataset.fam)void this.click(button.dataset.fam,button);
+    };
+    this.dialog.onchange=e=>{
+      const t=e.target as HTMLSelectElement;
+      if(t.id==="store-choice"){
+        this.remember();this.state.storeId=t.value;
+        this.state.consentStatus=t.value?"pending":"off";
+        this.save();this.manage();
+      }
+    };
+    this.occupancy();
+  }
+  private occupancy(){
+    for(const p of this.plots)p.ownerId=localStorage.getItem(this.region+p.id);
+  }
+  get plot(){return this.plots.find(p=>p.id===this.state.plot)}
+  get complete(){return this.state.wall.length===BRICKS_PER_FLOOR}
+  get store(){return stores.find(s=>s.storeId===this.state.storeId)}
+  get linked(){return this.complete&&this.state.consentStatus==="approved"&&this.store?.consentStatus==="approved"?this.store:undefined}
+  get name(){return this.state.trade&&this.linked?this.linked.name:this.state.base}
+  get progress(){return this.state.wall.length.toLocaleString("ko-KR")+" / 15,000장"}
+  save(){
+    localStorage.setItem(this.key,JSON.stringify(this.state));
+    this.hooks.sync();
+  }
+  private page(title:string,body:string){
+    clearInterval(this.timer);
+    this.dialog.innerHTML=`<header><h2>${title}</h2>${btn("close","닫기")}</header><section>${body}</section>`;
+    if(!this.dialog.open)this.dialog.showModal();
+    this.dialog.scrollTop=0;
+  }
+  menu(){
+    this.page("아지트",btn("manage","팸 관리　›")+btn("wallet","내 쿠폰　›")+btn("ranking","랭킹　›"));
+  }
+  buy(){
+    if(!this.plot&&!this.state.ticket&&this.hooks.pay()){
+      this.state.ticket=true;this.save();
+    }
+    this.manage();
+  }
+  private naming(){
+    const s=this.state;
+    return `<h3>팸 이름</h3><div>${btn("direct","직접 팸명",!s.trade)}${btn("trade","등록 상호명",s.trade)}</div>
+      <label>기본 팸명<input maxlength="16" id="fam-name" value="${escapeText(s.base)}"></label>
+      <label>가상 업체 선택<select id="store-choice"><option value="">연결 안 함</option>${stores.map(x=>`<option value="${x.storeId}" ${s.storeId===x.storeId?"selected":""}>${x.name}</option>`).join("")}</select></label>
+      <p>독립 점포는 점주 동의, 프랜차이즈는 본사 승인이 필요해요. 완공 후 등록할 수 있고 비노출 시 기본 팸명으로 돌아가요.</p>`;
+  }
+  manage(){
+    const s=this.state;
+    if(!this.plot){
+      this.occupancy();
+      this.page("팸 관리",s.ticket?this.naming()+`<h3>빈 부지 선택</h3><p>번호 아래는 동서(X) · 남북(Z) 좌표예요. 선택 후 개설하면 자리가 확정돼요.</p>
+        <div class="plots">${this.plots.map(p=>`<button data-fam="plot" data-id="${p.id}" ${p.ownerId?"disabled":""}>${p.id.slice(5)}<small>${p.ownerId?"선점":p.x+" · "+p.z}</small></button>`).join("")}</div>
+        <output></output>${btn("claim","선택한 부지에 팸 개설")}`:
+        '<h3>아직 만든 팸이 없어요</h3><p>구매권 한 장으로 원하는 빈 부지에 팸을 만들 수 있어요.</p>'+btn("buy","팸 만들기 구매권 · 50,000원"));
+      return;
+    }
+    this.page("팸 관리",`<article><small>${this.complete?"1층 완공":"건설 중"} · ${s.plot}</small><h2>${escapeText(this.name)}</h2>
+      ${s.trade?"등록 상호명":"직접 팸명"} · ${s.approval?"승인 후 가입":"자유 가입"}
+      <progress max="${BRICKS_PER_FLOOR}" value="${s.wall.length}"></progress>1층　${this.progress}<small>하루 500장 기준 30일</small>
+      <p>업체 · ${this.linked?.name??"미등록"}　간판 · ${this.linked?"노출":"없음"}</p></article>
+      <div>${btn("visit","부지 이동")}${btn("build","건설 진입")}</div>
+      ${this.complete?btn("enter","1층 실내 입장"):btn("fill","로컬 테스트 · 1층 완공")}
+      ${btn("settings","팸 설정 · 가입 신청 "+s.requests.length+"건")}
+      ${this.naming()}${btn("save","팸명 저장")}
+      <p>${this.store?.name??"선택한 업체 없음"} · ${s.consentStatus==="approved"?"동의 완료":s.consentStatus==="pending"?"등록 대기":"비노출"}</p>
+      ${this.complete&&this.store?btn("link","동의 업체 등록"):""}
+      <div>${btn("hide","비노출")}${btn("unlink","연결 해제")}</div>${btn("wallet","내 쿠폰")}`);
+  }
+  private settings(){
+    const s=this.state;
+    this.page("팸 설정",`<h3>가입 방식</h3><div>${btn("free","자유 가입",!s.approval)}${btn("approval","승인 후 가입",s.approval)}</div>
+      <h3>승인 대기 · ${s.requests.length}</h3>${s.requests.map((n,i)=>escapeText(n)+'<div>'+btn("yes"+i,"수락")+btn("no"+i,"거절")+'</div>').join("")}
+      <p>가입 멤버 · ${s.members.map(escapeText).join(", ")||"없음"}</p>${btn("request","로컬 테스트 · 가입 신청 추가")}${btn("manage","팸 관리")}`);
+  }
+  private remember(){
+    const name=this.dialog.querySelector<HTMLInputElement>("#fam-name")?.value.trim();
+    if(name)this.state.base=name.slice(0,16);
+  }
+  private async click(id:string,source:HTMLButtonElement){
+    const s=this.state;
+    this.remember();
+    if(id==="close")return this.dialog.close();
+    if(id==="ranking"){this.dialog.close();return this.hooks.rank()}
+    if(id==="buy")return this.buy();
+    if(id==="plot"){
+      const current=source;
+      if(!current)return;
+      this.dialog.querySelectorAll(".plots button").forEach(b=>b.setAttribute("aria-pressed",String(b===current)));
+      this.dialog.querySelector("output")!.textContent=current.dataset.id+" 선택";
+      return;
+    }
+    if(id==="claim"){
+      const p=this.dialog.querySelector<HTMLButtonElement>('.plots [aria-pressed=true]')?.dataset.id;
+      if(!p||!s.ticket){this.dialog.querySelector("output")!.textContent="빈 부지를 선택해 주세요.";return}
+      await this.exclusive(this.region,()=>{
+        if(localStorage.getItem(this.region+p)||this.read().plot||!this.read().ticket)return;
+        localStorage.setItem(this.region+p,this.key);
+        s.plot=p;s.ticket=false;this.occupancy();this.save();
+      });
+      this.state=this.read();
+      return this.manage();
+    }
+    if(id==="visit"||id==="build"||id==="enter"){
+      this.dialog.close();this.hooks.move(id==="build");
+      if(id==="enter"&&this.complete)this.hooks.enter();
+      return;
+    }
+    if(id==="direct"||id==="trade"){
+      s.trade=id==="trade";
+      for(const k of ["direct","trade"])this.dialog.querySelector('[data-fam='+k+']')!.setAttribute("aria-pressed",String(k===id));
+      this.save();if(this.plot)this.manage();return;
+    }
+    if(id==="settings")return this.settings();
+    if(["free","approval","request"].includes(id)||/^(yes|no)\d+$/.test(id)){
+      if(id==="free"||id==="approval")s.approval=id==="approval";
+      else if(id==="request")(s.approval?s.requests:s.members).push("이웃"+(s.requests.length+s.members.length+1));
+      else{
+        const [name]=s.requests.splice(Number(id.replace(/\D/g,"")),1);
+        if(name&&id.startsWith("yes"))s.members.push(name);
+      }
+      this.save();return this.settings();
+    }
+    // 로컬 테스트 전용. 실서버에서는 완공 버튼과 모의 신청을 제거한다.
+    if(id==="fill"&&this.plot&&!this.hooks.inside())s.wall=s.wall.padEnd(BRICKS_PER_FLOOR,"012345");
+    if(id==="link"&&this.complete&&this.store?.consentStatus==="approved")s.consentStatus="approved";
+    if(id==="hide"||id==="unlink")s.consentStatus="off";
+    if(id==="unlink")s.storeId="";
+    if(id==="wallet"){
+      this.page("내 쿠폰",stores.filter(x=>s.coupons[x.storeId]).map(x=>btn("show"+x.storeId,x.name)).join("")||"<p>등록된 업체 간판을 눌러 쿠폰을 받아 보세요.</p>");return;
+    }
+    if(id.startsWith("show"))return this.coupon(id.slice(4));
+    if(id==="use"){
+      await this.exclusive(this.key,()=>{
+        const c=this.read().coupons[this.couponStore];
+        if(!c||c.used||localStorage.getItem(this.key+".used."+c.id)||Date.now()>=c.issued+day)return;
+        localStorage.setItem(this.key+".used."+c.id,"1");
+        c.used=true;s.coupons[this.couponStore]=c;this.save();
+      });
+      return this.coupon(this.couponStore);
+    }
+    this.save();this.manage();
+  }
+  private read():State{return JSON.parse(localStorage.getItem(this.key)??"null")??this.state}
+  private async exclusive(key:string,fn:()=>void){
+    if(navigator.locks)await navigator.locks.request(key,fn);
+    else fn();
+  }
+  async issue(){
+    const store=this.linked;
+    if(!store)return;
+    await this.exclusive(this.key,()=>{
+      const id=store.storeId;
+      this.state.coupons[id]=this.read().coupons[id]??{id:store.qrPrefix+"-"+crypto.randomUUID(),issued:Date.now(),used:false};
+      this.save();
+    });
+    this.coupon(store.storeId);
+  }
+  private coupon(id:string){
+    this.couponStore=id;
+    const store=stores.find(x=>x.storeId===id)!;
+    const c=this.state.coupons[id];
+    const title=store.name;
+    const detail=`<h3>${store.couponTitle}</h3><p>${store.discountText} · 로컬 테스트 전용</p>`;
+    const used=c.used||localStorage.getItem(this.key+".used."+c.id);
+    if(used||Date.now()>=c.issued+day){
+      this.page(title,detail+"<article>"+(used?"사용 완료(소멸)":"기간 만료")+"</article>");return;
+    }
+    const code=qr(0,"M");code.addData(c.id);code.make();
+    const src=code.createDataURL(6,24);
+    this.page(title,detail+`<img alt="1회용 QR 쿠폰" src="${src}"><output></output>
+      <a download="ajit-coupon.gif" href="${src}">QR 이미지 다운로드</a>${btn("use","사장님 QR 확인(사용 처리)")}`);
+    const tick=()=>{
+      const left=Math.ceil((c.issued+day-Date.now())/1000);
+      if(left<=0||localStorage.getItem(this.key+".used."+c.id))return this.coupon(id);
+      this.dialog.querySelector("output")!.textContent="남은 시간　"+[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,"0")).join(":");
+    };
+    this.timer=window.setInterval(tick,500);tick();
+  }
+}

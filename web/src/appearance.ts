@@ -20,37 +20,39 @@ function decal(name:EmoteName){
     c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x-w,y);
     c.quadraticCurveTo(x,y+h,x+w,y);c.stroke();
   }
-  for(const s of [-1,1]){
-    const x=128+s*54;
+  // Opaque beneath both the original brows and eyes. Feather only outside
+  // the features. Redraw one pair of eyes and a single brow per side.
+  for(const side of [-1,1]){
+    const x=128+side*54;
+    const base=c.createRadialGradient(x,109,56,x,109,71);
+    base.addColorStop(0,"#facba5");base.addColorStop(1,"#facba500");
+    c.fillStyle=base;c.fillRect(x-71,38,142,142);
+    c.strokeStyle="#513028";c.lineWidth=6;c.beginPath();
+    const tilt=name==="angry"?12:name==="cry"?-10:0;
+    c.moveTo(x-side*24,79+tilt);c.quadraticCurveTo(x,68,x+side*24,79-tilt);c.stroke();
     if(name==="heart"){
-      c.fillStyle="#e92856";c.beginPath();c.moveTo(x,154);
-      c.bezierCurveTo(x-69,108,x-13,87,x,116);
-      c.bezierCurveTo(x+13,87,x+69,108,x,154);c.fill();
-      oval(x-12,116,5,4,"white");
-    }
-    if(name==="bow"||name==="dance"){
-      oval(x,126,33,35,"#f5c49d");
-      arc(x,128,25,name==="bow"?19:-34,"#2d1716",10);
+      c.fillStyle="#df2c55";c.beginPath();c.moveTo(x,151);
+      c.bezierCurveTo(x-56,108,x-13,94,x,114);
+      c.bezierCurveTo(x+13,94,x+56,108,x,151);c.fill();
+      oval(x-12,116,4,4,"white");
+    }else if(name==="bow"||name==="dance"||(name==="wave"&&side===1)){
+      arc(x,128,21,name==="bow"?17:-27,"#34201c",8);
+    }else{
+      oval(x,126,24,26,"#fff8eb");oval(x,127,17,25,"#492e24");
+      oval(x,125,12,19,"#241918");oval(x-5,114,6,6,"white");
+      oval(x+6,135,3,3,"#ffe2b8");
     }
     if(name==="cry"){
-      arc(x,85,25,9,"#68402e");
-      oval(x+s*8,168,9,23,"#67caff");
-      oval(x+s*8,173,3,8,"white");
-    }else if(name==="angry"){
-      c.strokeStyle="#482822";c.lineWidth=11;c.beginPath();
-      c.moveTo(x-s*28,111);c.lineTo(x+s*27,77);c.stroke();
-      oval(x+s*13,166,22,10,"#ff584d99");
-    }else{
-      oval(x+s*19,166,21,10,"#fe68867f");
-      if(name==="wave")oval(x+6,130,6,6,"white");
-    }
+      oval(x+side*8,161,8,21,"#67caff");oval(x+side*8,165,3,8,"white");
+    }else oval(x+side*16,161,19,8,"#fe68867f");
   }
-  if(name==="cry"||name==="angry"){
-    oval(128,186,31,14,"#f4bc93");arc(128,192,21,-21);
-  }else if(name!=="bow"){
-    oval(128,191,23,name==="dance"?21:13,"#822c34");
-    oval(128,197,15,6,"#ff8892");
-  }
+  c.save();c.translate(128,187);c.scale(1,.55);
+  const lip=c.createRadialGradient(0,0,24,0,0,44);
+  lip.addColorStop(0,"#f5c199");lip.addColorStop(1,"#f5c19900");
+  c.fillStyle=lip;c.fillRect(-44,-44,88,88);c.restore();
+  if(name==="cry"||name==="angry")arc(128,192,19,-20);
+  else if(name==="bow")arc(128,185,18,10);
+  else{oval(128,189,21,name==="dance"?18:11,"#822c34");oval(128,194,13,5,"#ff8892")}
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
   faces.set(name,texture);
@@ -64,6 +66,9 @@ export class Appearance {
   private shoes={value:new T.Color()};
   private bag={value:new T.Color()};
   private cap=new T.Group();
+  private variants:{slot:number;style:number;group:T.Group}[]=[];
+  private coat=new T.MeshStandardMaterial();
+  private pack=new T.MeshStandardMaterial();
   private trainers:T.Group[]=[];
   private upper=new T.MeshStandardMaterial();
   private fabric=new T.MeshStandardMaterial();
@@ -91,10 +96,17 @@ export class Appearance {
         if(p.y>waist-.02 && p.y<waist+.53 && abs(p.x)<.26 && length(vec2(p.x,p.y-waist-.53))>.14){
           diffuseColor.rgb*=p.z<-.15 ? bag : shirt;
         }
+      `).replace("#include <tonemapping_fragment>",`#include <tonemapping_fragment>
+        // Composite after lighting: the GLBs also sculpt the original brows,
+        // so changing only albedo would leave a second specular outline.
         if(expression>0. && p.z>.18){
-          vec2 point=(p.xy-eye)/.8+.5;
+          vec2 delta=p.xy-eye;
+          delta.x*=1.+.14*delta.x*delta.x;
+          // Keep marks out of the fringe and align the mask with the brow ridge.
+          delta.y+=.012*smoothstep(.06,.15,delta.y);
+          vec2 point=delta/.8+.5;
           vec4 mark=texture2D(face,point);
-          diffuseColor.rgb=mix(diffuseColor.rgb,mark.rgb,mark.a*expression);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,mark.rgb,mark.a*expression);
         }`);
     };
     const head=rig.joint("Head").bone;
@@ -108,7 +120,51 @@ export class Appearance {
     brim.scale.set(.43,.032,.32);brim.position.set(0,y,.4);
     const band=new T.Mesh(new T.CylinderGeometry(.513,.518,.065,48),this.fabric);
     band.position.y=y-.018;
-    this.cap.add(crown,brim,band);
+    const variant=(slot:number,style:number,parent:T.Group)=>{
+      const group=new T.Group();
+      group.visible=false;parent.add(group);this.variants.push({slot,style,group});
+      return group;
+    };
+    const ivory=new T.MeshStandardMaterial({color:"#fff4d8"});
+    const round=(group:T.Group,material:T.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+      const m=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,.065),material);
+      m.position.set(x,y,z);group.add(m);return m;
+    };
+    this.cap.add(crown,band);
+    variant(3,0,this.cap).add(brim);
+    const sunhat=new T.Mesh(new T.CylinderGeometry(.64,.66,.045,48),this.fabric);
+    sunhat.position.y=y;variant(3,1,this.cap).add(sunhat);
+    const winter=variant(3,2,this.cap);
+    const pom=new T.Mesh(new T.SphereGeometry(.109,16,12),ivory);
+    pom.position.y=y+.39;winter.add(pom);
+    const cuff=new T.Mesh(new T.CylinderGeometry(.537,.55,.105,48),this.fabric);
+    cuff.position.y=y;winter.add(cuff);
+
+    const chest=rig.joint("Spine1");
+    const trunk=new T.Group();
+    trunk.scale.setScalar(1/chest.bone.getWorldScale(new T.Vector3()).x);
+    trunk.quaternion.copy(chest.bone.getWorldQuaternion(new T.Quaternion())).invert();
+    chest.bone.add(trunk);
+    const mid=(female?.84:.77)-chest.point.y;
+    for(let style=0;style<3;style++){
+      const coat=variant(1,style,trunk),bag=variant(4,style,trunk);
+      if(style===2){
+        for(let j=-1;j<=1;j++)round(coat,this.coat,0,mid+j*.157,0,.593,.18,.48);
+      }else{
+        for(const sign of [-1,1]){
+          round(coat,this.coat,sign*.144,mid,0,.239,.42+style*.08,.402);
+          if(style===1)round(coat,ivory,sign*.109,mid+.136,.21,.088,.19,.037).rotation.z=-sign*.46;
+        }
+      }
+      round(coat,ivory,0,mid,.244,.017,.4,.015);
+      round(bag,this.pack,0,mid,-.32,.51+style*.04,.41+style*.081,.25);
+      round(bag,this.pack,0,mid-.062,-.475,.39,.19,.099);
+      if(style===1)for(const sign of [-1,1])round(bag,ivory,sign*.29,mid,-.34,.086,.25,.15);
+      if(style===2){
+        const roll=new T.Mesh(new T.CylinderGeometry(.107,.107,.62,16),ivory);
+        roll.rotation.z=Math.PI/2;roll.position.set(0,mid+.233,-.407);bag.add(roll);
+      }
+    }
     for(const side of ["Left","Right"]){
       const {bone,point}=rig.joint(side+"Foot");
       const shoe=new T.Group();
@@ -126,6 +182,11 @@ export class Appearance {
       part(width,.128,depth,.076,0,this.upper);
       part(width+.004,.037,depth+.003,.0185,0,sole);
       for(const dz of [.005,.048])part(.115,.012,.017,.143,dz,sole);
+      for(const style of [1,2]){
+        const ankle=variant(0,style,shoe);
+        round(ankle,this.upper,x,.14-point.y+style*.024,-.005,width,.079+style*.058,.198);
+        if(style===2)round(ankle,sole,x,.28-point.y,-.005,width+.015,.055,.21);
+      }
       shoe.visible=false;
       this.trainers.push(shoe);
     }
@@ -153,6 +214,9 @@ export class Appearance {
 
   wear(state:Wardrobe){
     const tint=(i:number)=>state.equipped[i]?samples[state.selected[i]]?.color:undefined;
+    for(const {slot,style,group} of this.variants)
+      group.visible=state.equipped[slot]&&samples[state.selected[slot]]?.style===style;
+    this.coat.color.set(tint(1)??"white");this.pack.color.set(tint(4)??"white");
     this.shirt.value.set(tint(1)??"white");
     this.shoes.value.set(tint(0)??"white");
     this.bag.value.set(tint(4)??"white");
@@ -163,6 +227,6 @@ export class Appearance {
   }
   express(name:EmoteName|null,age:number){
     if(name)this.face.value=decal(name);
-    this.opacity.value=name?T.MathUtils.clamp(Math.min(age,1.95-age)/.13,0,1):0;
+    this.opacity.value=name&&age>=0?1:0;
   }
 }

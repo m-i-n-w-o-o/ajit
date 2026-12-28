@@ -118,6 +118,7 @@ export class ChibiCharacter {
     grip.children[1].visible=!item&&!purchasedTool;
     grip.children[2].visible=!grip.children[1].visible;
     const tip=grip.children[2].children[0] as THREE.Mesh<THREE.ConeGeometry,THREE.MeshStandardMaterial>;
+    grip.children[2].scale.setScalar(1+(item?.style??0)*.22);
     tip.material.color.set(item?.color??"#727d89");
   }
 
