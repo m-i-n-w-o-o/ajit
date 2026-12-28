@@ -164,6 +164,12 @@ export class Onboarding{
     this.enterWorld(profile);
   }
 
+  saveWardrobe(outfit:Profile["wardrobe"]){
+    if(!this.profile)return;
+    this.profile.wardrobe=outfit;
+    saveState(this.id,{profile:this.profile});
+  }
+
   saveXP(xp:number){
     if(!this.profile)return;
     this.profile.xp=xp;

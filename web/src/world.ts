@@ -653,17 +653,31 @@ export class AjitWorld {
   }
 
   private buildBrickBatches(): void {
-    const outline=new THREE.Shape();
-    outline.moveTo(-.38,-.19);outline.lineTo(.38,-.19);outline.lineTo(.38,.19);outline.lineTo(-.38,.19);outline.closePath();
-    const extrude=()=>new THREE.ExtrudeGeometry(outline,{depth:.34,bevelEnabled:false,curveSegments:10}).rotateX(-Math.PI/2).center();
-    const solid=extrude();
-    for(const x of [-.24,0,.24]){
-      const hole=new THREE.Path();hole.absarc(x,0,.079,0,Math.PI*2,true);outline.holes.push(hole);
-    }
-    const clay=extrude();
+    const extrude=(perforated:boolean)=>{
+      const outline=new THREE.Shape();
+      outline.moveTo(-.38,-.19);outline.lineTo(.38,-.19);outline.lineTo(.38,.19);outline.lineTo(-.38,.19);outline.closePath();
+      if(perforated)for(const x of [-.245,0,.245]){
+        const hole=new THREE.Path();
+        hole.absarc(x,0,.105,0,Math.PI*2,true);
+        outline.holes.push(hole);
+      }
+      const geometry=new THREE.ExtrudeGeometry(outline,{depth:.34,bevelEnabled:false,curveSegments:16});
+      geometry.rotateX(-Math.PI/2).center();
+      // Darken only the bore walls, preserving the top rim and exterior.
+      const pos=geometry.attributes.position;
+      const colors=[];
+      for(let i=0;i<pos.count;i+=3){
+        const bore=[0,1,2].every(j=>Math.abs(pos.getX(i+j))<.36&&Math.abs(pos.getZ(i+j))<.12)
+          && (pos.getY(i)!==pos.getY(i+1)||pos.getY(i)!==pos.getY(i+2));
+        for(let k=0;k<9;k++)colors.push(bore?.29:1);
+      }
+      geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+      return geometry;
+    };
+    const solid=extrude(false),clay=extrude(true);
     for (const kind of bricks) {
       const geometry=["brick","ochre","blue"].includes(kind)?clay:solid;
-      const material=new THREE.MeshPhysicalMaterial({color:goods[kind][2],roughness:.83});
+      const material=new THREE.MeshPhysicalMaterial({color:goods[kind][2],vertexColors:true,roughness:.83});
       if(kind==="glass"||kind==="crystal"){
         Object.assign(material,{transparent:true,depthWrite:false,opacity:kind==="glass"?.47:.74,roughness:.1,clearcoat:1});
         if(kind==="crystal")material.emissive.set("#492665");

@@ -1,3 +1,4 @@
+import {displayRack} from "./wardrobe";
 import {icon,inventory} from "./inventory";
 import {goods,bricks,won} from "./economy";
 import { EMOTES, type EmoteName } from "./character";
@@ -11,6 +12,7 @@ export interface UIHandlers {
   onRemoveBrick: () => void;
   onReplaceBrick: (kind: ResourceKind) => void;
   onSell: (kind: ResourceKind) => void;
+  onSample:(id:number)=>void;
   onBuyTool: () => void;
   onTransfer:(bank:boolean,index:number)=>void;
   onGear:(index:number)=>void;
@@ -136,6 +138,7 @@ export class GameUI {
       const button = target.closest<HTMLButtonElement>("button");
       if (!button) return;
       const d=button.dataset;
+      if(d.sample!==undefined){this.handlers.onSample(+d.sample);return}
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
       if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");return}
@@ -287,7 +290,7 @@ export class GameUI {
     const views: Record<string, { title: string; kicker: string; content: string }> = {
       bag:{kicker:"",title:"내 봇짐",content:name==="bag"?inventory(this.snapshot,false,this.selected):""},
       bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
-      shop:{kicker:this.city+" 광장",title:"상점",content:`<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}팸 만들기<b>50,000원</b></button></div><h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
+      shop:{kicker:this.city+" 광장",title:"상점",content:`${name==="shop"?displayRack(this.snapshot.wardrobe):""}<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}팸 만들기<b>50,000원</b></button></div><h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
       build:{kicker:"PLOT-001",title:"한 장씩 쌓는 건축",content:`<p class="panel-copy">내 부지 중심은 서쪽 64m · 북쪽 66m입니다. 부지 안에서 작업하세요.</p><div class="build-actions"><button data-action="remove">마지막 한 장 빼기</button>${bricks.map(k=>`<div>${goods[k][0]} × ${this.snapshot.backpack.filter(i=>i.kind===k).reduce((a,i)=>a+i.amount,0)}</div><div class="shop-grid"><button data-action="build" data-kind="${k}">놓기</button><button data-action="replace" data-kind="${k}">교체</button></div>`).join("")}</div>`},
       chat: { kicker: "LOCAL PREVIEW", title: "광장 채팅", content: `<div class="chat-tabs"><span class="selected">채널</span><span>팸</span><span>귓속말</span></div><div id="chat-lines" class="chat-lines"></div><form id="chat-form" class="chat-form"><input maxlength="120" placeholder="짧게 인사해 볼까요?"/><button class="primary-button">보내기</button></form><p class="tiny-note">서버 채팅·팸 채팅·귓속말과 금칙어/도배/차단은 Supabase 연결 후 서버 검증으로 활성화합니다.</p>` },
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },

@@ -1,3 +1,4 @@
+import {wardrobe,samples} from "./wardrobe";
 import {miningRoute} from "./navigation";
 import {drop,goods,won,expansionPrices} from "./economy";
 import * as THREE from "three";
@@ -23,6 +24,7 @@ const handlers: UIHandlers = {
   onRemoveBrick: () => game?.removeBrick(),
   onReplaceBrick: (kind) => game?.replaceBrick(kind),
   onSell: (kind) => game?.sellResource(kind),
+  onSample:id=>game?.sample(id),
   onBuyTool: () => game?.buyTool(),
   onTransfer: (bank,index)=>game?.transfer(bank,index),
   onExpand: ()=>game?.expand(),
@@ -65,16 +67,35 @@ class AjitGame {
   private gender: Gender = "male";
   private level = 1;
   private xp = 0;
-  private money = 0;
+  // 테스트 모드 전용. 실서버에서는 운영자 전용으로 분리하고 서버에서 잔액을 검증한다.
+  private money = 999_999_999;
   private activeTool = "호미";
-  private equipped = [false,false,true];
+  private outfit=wardrobe();
+  private get equipped(){return this.outfit.equipped}
+
+  sample(id:number){
+    const item=samples[id];
+    if(!item)return;
+    const {owned,selected,equipped}=this.outfit;
+    if(!owned.includes(id))owned.push(id);
+    equipped[item.slot]=selected[item.slot]!==id||!equipped[item.slot];
+    selected[item.slot]=id;
+    if(item.slot===2)this.activeTool=item.name;
+    this.applyGear();
+    ui.toast(item.name+(equipped[item.slot]?" 장착":" 해제"));
+  }
+
+  private applyGear(){
+    this.player.wear(this.outfit,this.activeTool==="초급 곡괭이");
+    arrival.saveWardrobe(this.outfit);
+    this.updateUI();
+  }
   private expansions=0;
   private get capacity(){return 100+10*this.expansions}
 
   gear(index:number){
     this.equipped[index]=!this.equipped[index];
-    this.player.hoe.visible=this.equipped[2];
-    this.updateUI();
+    this.applyGear();
   }
 
   expand(){
@@ -151,7 +172,11 @@ class AjitGame {
     arrival.savePosition({x,y,z,yaw:this.input.yaw,facing:this.player.root.rotation.y});
   };
 
-  start({nickname,gender,city,xp,location}:Profile):void{
+  start(profile:Profile):void{
+    const {nickname,gender,city,xp,location}=profile;
+    this.outfit=wardrobe(profile.wardrobe);
+    this.activeTool=samples[this.outfit.selected[2]]?.name??"호미";
+    this.player.wear(this.outfit);
     if(location&&[location.x,location.y,location.z,location.yaw].every(Number.isFinite)){
       this.playerPosition.copy(this.world.safePosition(location.x,location.z,location.y));
       this.input.yaw=location.yaw;
@@ -411,7 +436,7 @@ class AjitGame {
     if (this.activeTool === "초급 곡괭이") { ui.toast("이미 초급 곡괭이를 갖고 있어요."); return; }
     if (this.money < 10000) { ui.toast("초급 곡괭이는 10,000원이 필요해요."); return; }
     this.money -= 10000;
-    this.activeTool = "초급 곡괭이"; this.equipped[2]=true; this.player.hoe.visible=true;
+    this.activeTool = "초급 곡괭이"; this.equipped[2]=true; this.outfit.selected[2]=-1; this.player.wear(this.outfit,true);
     ui.toast("초급 곡괭이를 샀어요. (로컬 시제품)");
     this.updateUI();
   }
@@ -480,7 +505,7 @@ class AjitGame {
       const moveX=-cos*input.moveX+sin*input.moveZ;
       const moveZ=-sin*input.moveX-cos*input.moveZ;
       const running = input.running || intentLength > 0.91;
-      const speed = (running ? 6.1 : 4.0)*(this.equipped[0]?1.15:1);
+      const speed = (running ? 3.65 : 2.65)*(this.equipped[0]?1.15:1);
       const {x,z}=this.playerPosition;
       let dx=moveX*speed*dt,dz=moveZ*speed*dt;
       if(waypoint){
@@ -624,7 +649,7 @@ class AjitGame {
   private resourceName(kind:ResourceKind){return goods[kind][0]}
 
   private updateUI(): void {
-    const snapshot: GameSnapshot = { level: this.level, xp: this.xp, money: this.money, backpack: this.pack, bank: this.bank, capacity:this.capacity,equipped:this.equipped,activeTool: this.activeTool };
+    const snapshot: GameSnapshot = { level: this.level, xp: this.xp, money: this.money, backpack: this.pack, bank: this.bank, capacity:this.capacity,wardrobe:this.outfit,equipped:this.equipped,activeTool: this.activeTool };
     ui.update(snapshot);
   }
 

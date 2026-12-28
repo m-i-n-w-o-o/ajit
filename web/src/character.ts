@@ -1,3 +1,5 @@
+import {Appearance} from "./appearance";
+import {samples,wardrobe,type Wardrobe} from "./wardrobe";
 import {clone} from "three/addons/utils/SkeletonUtils.js";
 import {Rig} from "./rig";
 import * as THREE from "three";
@@ -20,7 +22,7 @@ export const EMOTES: Array<{ id: EmoteName; label: string; icon: string }> = [
 /** Height in metres after normalization of the skinned bind pose. */
 export const CHARACTER_HEIGHT = 2.1;
 
-interface BuiltModel { group: THREE.Group; rig?: Rig }
+interface BuiltModel { group: THREE.Group; rig: Rig; appearance:Appearance }
 
 export class ChibiCharacter {
   readonly root = new THREE.Group();
@@ -32,6 +34,7 @@ export class ChibiCharacter {
   private actionStarted = 0;
   private gender: Gender = "male";
   private pending = new Map<Gender, Promise<BuiltModel>>();
+  private outfit=wardrobe();
   private current?: BuiltModel;
   private sitBlend = 0;
   private groundSit = false;
@@ -67,7 +70,7 @@ export class ChibiCharacter {
     if (!(mesh instanceof THREE.SkinnedMesh) || mesh.skeleton.bones.length!==65) throw Error("65본 리그가 필요합니다.");
     const rig = new Rig(mesh, group);
 
-    return { group, rig };
+    return { group, rig, appearance:new Appearance(mesh,rig,gender) };
   }
 
   private attachHoe(rig: Rig) {
@@ -78,8 +81,8 @@ export class ChibiCharacter {
     hand.add(this.hoe);
     if(this.hoe.children.length)return;
     const grip = new THREE.Group();
-    grip.position.set(-0.035, -0.047, 0.04);
-    grip.rotation.x = 1.22;
+    grip.position.set(-.027, -.047, .055);
+    grip.rotation.set(1.22,-.28,0,"YXZ");
     const handle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.019, 0.023, 0.56, 10),
       new THREE.MeshStandardMaterial({ color: 0x995627 }),
@@ -92,8 +95,30 @@ export class ChibiCharacter {
     blade.position.set(0, 0.41, 0.062);
     blade.rotation.x = -0.25;
     blade.castShadow = handle.castShadow = true;
-    grip.add(handle, blade);
+    const pick=new THREE.Group();
+    const steel=new THREE.MeshStandardMaterial({metalness:.35,roughness:.45});
+    for(const sign of [-1,1]){
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(.051,.21,8),steel);
+      tip.rotation.x=sign*1.8;
+      tip.position.set(0,.38,sign*.095);
+      tip.castShadow=true;
+      pick.add(tip);
+    }
+    grip.add(handle, blade, pick);
     this.hoe.add(grip);
+  }
+
+  wear(state:Wardrobe,purchasedTool=false){
+    this.outfit=state;
+    this.current?.appearance.wear(state);
+    this.hoe.visible=state.equipped[2];
+    const grip=this.hoe.children[0];
+    if(!grip)return;
+    const item=samples[state.selected[2]];
+    grip.children[1].visible=!item&&!purchasedTool;
+    grip.children[2].visible=!grip.children[1].visible;
+    const tip=grip.children[2].children[0] as THREE.Mesh<THREE.ConeGeometry,THREE.MeshStandardMaterial>;
+    tip.material.color.set(item?.color??"#727d89");
   }
 
   get hipHeight() {
@@ -105,10 +130,11 @@ export class ChibiCharacter {
     const built = await this.ensureModel(gender);
     if (this.gender !== gender) return;
     if (this.current) this.visual.remove(this.current.group);
+    built.rig.reset();
+    this.attachHoe(built.rig);
     this.current = built;
     this.visual.add(built.group);
-    built.rig?.reset();
-    if(built.rig)this.attachHoe(built.rig);
+    this.wear(this.outfit);
   }
 
   getAction() {
@@ -156,8 +182,9 @@ export class ChibiCharacter {
     }
     if (this.action !== "emote") this.emote = null;
     if (this.action === "sit") this.sitBlend = Math.min(1, this.sitBlend + dt * 7);
+    this.current?.appearance.express(this.emote,age);
     if (this.hoe.children.length)
-      this.hoe.children[0].visible = this.action==="mine" || (this.gender==="male" && this.action !== "emote" && this.action !== "sit");
+      this.hoe.children[0].visible = this.action==="mine" || (this.action !== "emote" && this.action !== "sit");
     this.current?.rig?.pose(
       this.action,
       this.emote,
@@ -169,6 +196,7 @@ export class ChibiCharacter {
       this.sitBlend,
       this.groundSit,
     );
+    this.current?.appearance.alignSoles(this.root,grounded&&this.action!=="sit");
   }
 }
 
@@ -176,6 +204,7 @@ export class ChibiCharacter {
 export async function attendant(shop: boolean) {
   const doll = new ChibiCharacter("female");
   await doll.ready;
+  doll.hoe.visible=false;
   const accent = shop ? "#386044" : "#29394e";
   function piece(color: string, x: number, y: number, z: number, w: number, h: number, d: number) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color, roughness: .82 }));

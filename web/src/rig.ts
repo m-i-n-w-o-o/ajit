@@ -88,7 +88,7 @@ export class Rig {
           const t=i/48,beat=s*Math.cos(tau*t);
           const wind=smooth(t/.3)*(1-smooth((t-.3)/.2));
           const hit=smooth((t-.3)/.22)*(1-smooth((t-.55)/.27));
-          let arm=beat*(run?.85:.53),elbow=(run?-.84:-.32)+beat*.16,wrist=beat*.15;
+          let arm=beat*(run?.57:.53),elbow=(run?-.65:-.32)+beat*.16,wrist=beat*.15;
           if(name==="mine"){
             arm=s<0?-1.32*wind-.68*hit:-.58*hit;
             elbow=-.08-.66*wind;
@@ -146,7 +146,7 @@ export class Rig {
     const hip = this.joint("Hips").point;
     const pivotZ = (a.y - hip.y) * Math.sin(hipPitch) + (a.z - hip.z) * (Math.cos(hipPitch) - 1);
     const z = -pivotZ + stride * (swing ? smooth(t) - 0.5 : 0.5 - t) * 0.5;
-    const down = a.y - c.y - drop - lift * (run ? 0.15 : 0.095);
+    const down = a.y - c.y - drop - lift * (run ? 0.09 : 0.095);
     const reach = clamp(Math.hypot(z, down), Math.abs(l1 - l2) + 0.001, l1 + l2 - 0.0001);
     const knee = Math.acos(clamp((reach * reach - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1));
     const thigh = Math.atan2(z, down) + Math.atan2(l2 * Math.sin(knee), l1 + l2 * Math.cos(knee));
@@ -154,7 +154,7 @@ export class Rig {
     const lower = knee - thigh + Math.atan2(c.z - b.z, b.y - c.y);
     this.turn(side + "UpLeg", upper - hipPitch);
     this.turn(side + "Leg", lower - upper);
-    this.turn(side + "Foot", -lower + lift * (run ? 0.48 : 0.26));
+    this.turn(side + "Foot", -lower + lift * (run ? 0.28 : 0.26));
   }
 
   // Author the silhouette in the same forward frame for both rigs.
@@ -190,7 +190,7 @@ export class Rig {
     onFloor: boolean,
   ) {
     const run = action === "run",
-      stride = run ? 1.02 : 0.78;
+      stride = run ? .96 : 0.78;
     const moving = run || action === "walk";
     if (moving) this.phase = (this.phase + distance / stride) % 1;
     const clip=this.clips.get(action);
@@ -228,9 +228,9 @@ export class Rig {
     const twist = moving ? beat * 0.1 : dance * groove * 0.28;
     const lean = moving
       ? run
-        ? 0.16
+        ? 0.095
         : 0.065
-      : 0.013 * breath +
+      : (onFloor ? 0 : sit * .49) + 0.013 * breath +
         bow * 0.76 +
         cry * 0.25 +
         angry * 0.18 +
@@ -240,9 +240,9 @@ export class Rig {
         (jump ? 0.16 * air : 0) +
         (action === "deposit" ? 0.38 * Math.sin(age * 3.7) : 0);
     this.turn("Hips", hipPitch, dance * groove * 0.15, dance * groove * 0.08);
-    this.turn("Spine", lean - hipPitch - sit * 0.06, twist, dance * 0.16 * groove);
+    this.turn("Spine", lean - hipPitch, twist, dance * 0.16 * groove);
     this.turn("Spine1", lean * 0.22, angry * 0.08 * Math.sin(age * 24), cry * 0.035 * Math.sin(age * 15));
-    this.turn("Head", cry * 0.25 + bow * 0.17 - lean * 0.18, breath * 0.035, dance * groove * 0.12);
+    this.turn("Head", cry * 0.25 + bow * 0.17 - lean * (sit ? .84 : .18), breath * 0.035, dance * groove * 0.12);
 
     // Short chibi legs require a lower pelvis at the extremes of a stride.
     const span = this.joint("LeftUpLeg").point.y - this.joint("LeftFoot").point.y;
@@ -281,6 +281,7 @@ export class Rig {
         arm = -0.4 + fall * 0.55;
         elbow = -0.38;
       }
+      if(action==="idle"&&s<0){spread=.095;arm-=.21;elbow=-.28}
       if (sit) {
         arm = -0.65 * sit;
         elbow = -0.35 * sit;
@@ -300,6 +301,13 @@ export class Rig {
       this.turn(side + "Arm", arm, s * yaw, s * spread);
       this.turn(side + "ForeArm", elbow);
       this.turn(side + "Hand", wrist, 0, s * handRoll);
+      if(sit&&!onFloor){
+        // Reach toward the upper knee in the forward-leaning chest frame.
+        const unlean=new T.Euler(-lean*1.22,0,0);
+        this.directArm(side,new T.Vector3(-s*.02,-.18,-.015).applyEuler(unlean),
+          new T.Vector3(-s*.076,-.158,.077).applyEuler(unlean),sit);
+        this.turn(side+"Hand",-.48*sit,0,s*.25*sit);
+      }
       if (wave || heart) {
         const sweep = Math.sin(age * 15);
         const upper = wave ? new T.Vector3(-0.16, 0.035, 0.06) : new T.Vector3(s * 0.015, -0.12, 0.13);

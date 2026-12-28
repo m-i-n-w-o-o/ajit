@@ -29,6 +29,7 @@ export interface GameSnapshot {
   backpack: ResourceStack[];
   bank: ResourceStack[];
   capacity:number;
+  wardrobe:import("./wardrobe").Wardrobe;
   equipped:boolean[];
   activeTool: string;
 }

@@ -301,3 +301,9 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
   .world-tag { top: 70px; bottom: auto; max-width: calc(100vw - 320px); }
   .chat-dock { width: min(38vw, 320px); }
 }
+.rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 14px}
+.rack button{display:grid;justify-items:center;gap:5px;background:#f4f6f5;padding:9px 2px;font-size:12px;border-radius:12px}
+.rack button[aria-pressed=true]{background:#daf4e7;box-shadow:inset 0 0 0 1px #268867}
+.rack i{width:20px;height:14px;border-radius:5px}
+.rack small{font-size:11px;color:#276654}
+@media(max-width:480px){.coin-pill small,.coin-icon{display:none}.coin-pill strong{font-size:11px}}

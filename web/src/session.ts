@@ -26,7 +26,7 @@ export const previewAuth: AuthAdapter={
 };
 
 export type LocationState={x:number;y:number;z:number;yaw:number;facing:number};
-export type Profile=Region & {location?:LocationState;nickname:string;gender:Gender;xp:number};
+export type Profile=Region & {wardrobe?:import("./wardrobe").Wardrobe;location?:LocationState;nickname:string;gender:Gender;xp:number};
 type RecordState={profile?:Profile;pending?:Region};
 const key=(id:string)=>prefix+"character."+id;
 const valid=(r:Region)=>regions.get(r.province)?.includes(r.city);
