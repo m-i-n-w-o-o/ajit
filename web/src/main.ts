@@ -85,7 +85,7 @@ class AjitGame {
     this.updateUI();
   }
   private familyName = "";
-  private lastMineAt = 0;
+  private lastMineAt = -Infinity;
   private lastInteractAt = 0;
   private fpsFrames = 0;
   private fpsTime = 0;
@@ -129,6 +129,7 @@ class AjitGame {
       if(event.target instanceof HTMLInputElement)return;
       if (event.key.toLowerCase() === "v") this.resetCamera();
     });
+    window.addEventListener("blur",()=>this.stopMining());
     this.updateUI();
     this.animate();
   }
@@ -136,7 +137,7 @@ class AjitGame {
   start(nickname: string): void {
     this.nickname = nickname;
     this.started = true;
-    ui.setMessage(`${nickname} · 수원 광장에 도착했어요`);
+    ui.setMessage(`${nickname} · 수원 광장에 도착했어요`,1800);
   }
 
   setGender(gender: Gender): void {
@@ -146,6 +147,7 @@ class AjitGame {
 
   jump(): void {
     if (!this.started || !this.grounded) return;
+    this.stopMining();
     this.velocityY = 6.8;
     this.grounded = false;
     this.player.trigger("jump");
@@ -155,11 +157,19 @@ class AjitGame {
   private required=5+Math.floor(Math.random()*6);
   private pending:ResourceStack|null=null;
 
+  private miningNode:THREE.Group|null=null;
+
+  private stopMining(){
+    if(!this.miningNode)return;
+    this.miningNode=null;
+    ui.mining(false);
+    if(this.player.getAction()==="mine")this.player.trigger("idle");
+    ui.setMessage("자동 채굴 중단",1100);
+  }
+
   mine(): void {
-    if(!this.started)return;
-    const now=performance.now();
-    const delay=this.equipped[2]?(this.activeTool==="호미"?1200:800):1600;
-    if(now-this.lastMineAt<delay)return;
+    if(this.miningNode){this.stopMining();return}
+    if(!this.started||!this.grounded)return;
     const node=this.world.nearestMiningNode(this.playerPosition,4.7);
     if(!node){
       const p=this.playerPosition;
@@ -167,19 +177,32 @@ class AjitGame {
       const v=nearest.position.clone().sub(p);
       const angle=Math.atan2(v.x,-v.z)-this.input.yaw+Math.PI;
       const arrow=["↑","↗","→","↘","↓","↙","←","↖"][(Math.round(angle*4/Math.PI)+16)%8];
-      ui.toast("가까운 채굴 바위 "+arrow+" "+Math.round(v.length())+"m");return;
+      ui.toast("가까운 산자락 암벽 "+arrow+" "+Math.round(v.length())+"m");return;
     }
+    this.miningNode=node;
+    ui.mining(true);
+    ui.setMessage("자동 채굴 시작");
+  }
+
+  private updateMining(now:number,movement:number){
+    const node=this.miningNode;
+    if(!node)return;
+    if(movement>.02 || !this.grounded || node.position.distanceTo(this.playerPosition)>4.7){
+      this.stopMining();return;
+    }
+    const delay=this.equipped[2]?(this.activeTool==="호미"?1200:800):1600;
+    if(now-this.lastMineAt<delay)return;
     if(!this.pending){
       this.lastMineAt=now;
       this.player.root.rotation.y=Math.atan2(node.position.x-this.playerPosition.x,node.position.z-this.playerPosition.z);
       this.player.trigger("mine",now);
-      this.world.scatter(node.position,now);
-      if(++this.hits<this.required){ui.setMessage("채굴 "+this.hits+" / "+this.required);return}
+      this.world.scatter(this.playerPosition.clone().lerp(node.position,.4),now);
+      if(++this.hits<this.required){ui.setMessage("자동 채굴 "+this.hits+" / "+this.required);return}
       const kind=drop();
       this.pending={kind,amount:this.equipped[1]&&Math.random()<.15?2:1};
     }
     const {kind,amount}=this.pending;
-    if(this.room(kind)<amount){ui.toast("봇짐을 비운 뒤 채굴을 눌러 받아 주세요.");return}
+    if(this.room(kind)<amount){this.stopMining();ui.toast("봇짐을 비운 뒤 채굴을 눌러 받아 주세요.");return}
     this.addResource(kind,amount);this.pending=null;
     this.hits=0;this.required=5+Math.floor(Math.random()*6);
     this.xp++;this.level=1+Math.floor(this.xp/20);
@@ -285,7 +308,7 @@ class AjitGame {
     if (this.playerPosition.distanceTo(bank) < 12) { ui.openPanel("bank"); return; }
     const node = this.world.nearestMiningNode(this.playerPosition, 4.7);
     if (node) { this.mine(); return; }
-    ui.toast("가까이 있는 시설이나 바위가 없어요.");
+    ui.toast("가까이 있는 시설이나 암벽이 없어요.");
   }
 
   private updateMovement(input: ReturnType<InputController["frame"]>, dt: number): number {
@@ -427,6 +450,7 @@ class AjitGame {
     const dt = Math.min(0.05, this.clock.getDelta());
     const input = this.input.frame();
     const moveAmount = this.updateMovement(input, dt);
+    this.updateMining(performance.now(),moveAmount);
     this.sun.target.position.set(this.playerPosition.x, 0, this.playerPosition.z);
     this.sun.position.set(this.playerPosition.x - 45, 85, this.playerPosition.z + 35);
     this.player.update(dt, performance.now(), moveAmount, this.grounded);

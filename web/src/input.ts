@@ -51,12 +51,13 @@ export class InputController {
     window.addEventListener("keyup", (event) => this.pressed.delete(event.key.toLowerCase()));
     window.addEventListener("blur", () => {
       this.pressed.clear();
-      this.resetJoystick();
+      this.resetJoystick(); this.joystickId=null;
       this.pointers.clear(); this.previousPinch=0;
     });
 
     this.joystick.addEventListener("pointerdown", (event) => {
       event.preventDefault();
+      if(this.joystickId!==null)return;
       this.joystick.setPointerCapture(event.pointerId);
       this.joystickId = event.pointerId;
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind: "joystick" });
@@ -66,6 +67,7 @@ export class InputController {
       if (event.pointerId === this.joystickId) this.updateJoystick(event.clientX, event.clientY);
     });
     this.joystick.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));
+    this.joystick.addEventListener("lostpointercapture",event=>this.releasePointer(event.pointerId));
     this.joystick.addEventListener("pointercancel", (event) => this.releasePointer(event.pointerId));
 
     for(const type of ["gesturestart","gesturechange","gestureend","touchmove"]){
@@ -97,7 +99,7 @@ export class InputController {
         this.updatePinchDistance();
         return;
       }
-      this.yaw -= dx * 0.0075;
+      this.yaw += dx * 0.0075;
       this.pitch = Math.max(.04, Math.min(1.32, this.pitch + dy * 0.0055));
     });
     this.canvas.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));

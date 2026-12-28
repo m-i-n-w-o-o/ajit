@@ -63,13 +63,14 @@ export class ChibiCharacter {
   private gender: Gender = "male";
   private readonly models = new Map<Gender,Promise<THREE.Group>>();
 
+  readonly ready:Promise<void>;
   constructor(gender: Gender = "male") {
     this.root.add(this.bodyPivot,this.headPivot,this.leftArm,this.rightArm,this.leftLeg,this.rightLeg,this.backpack);
     this.headPivot.position.y=1.475;
     this.leftArm.position.set(-.267,.928,0); this.rightArm.position.set(.267,.928,0);
     this.leftLeg.position.set(-.138,.49,0); this.rightLeg.position.set(.138,.49,0);
     this.backpack.position.set(0,.742,-.292);
-    this.setGender(gender);
+    this.ready=this.setGender(gender);
   }
 
   async setGender(gender:Gender) {
@@ -179,4 +180,41 @@ export class ChibiCharacter {
     this.root.updateMatrixWorld(true);
     void elapsed;
   }
+}
+
+
+
+// Standalone NPCs use a ground-level origin, independent of the player rig.
+export async function attendant(shop:boolean){
+  const custom=await slot(shop?"npc_shop":"npc_bank");
+  if(custom){
+    custom.traverse(m=>{if(m instanceof THREE.Mesh)m.castShadow=true});
+    return custom;
+  }
+  const doll=new ChibiCharacter(shop?"female":"male");
+  await doll.ready;
+  doll.update(0,0,0,true);
+  doll.hoe.visible=doll.backpack.visible=false;
+  const accent=shop?"#386044":"#29394e";
+  function piece(color:string,x:number,y:number,z:number,w:number,h:number,d:number){
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),new THREE.MeshStandardMaterial({color}));
+    mesh.position.set(x,y,z);mesh.scale.set(w,h,d);
+    doll.root.add(mesh);
+    return mesh;
+  }
+  if(shop){
+    piece(accent,0,1.87,0,.558,.292,.52);
+    piece(accent,0,1.91,.4,.46,.052,.34);
+    piece("#edc277",0,2.01,.494,.065,.064,.021);
+    piece(accent,0,.694,.14,.283,.32,.115);
+    piece("#e3b877",0,.665,.253,.129,.077,.018);
+  }else{
+    for(const side of [-1,1]){
+      piece(accent,side*.13,.761,.133,.132,.267,.105).rotation.z=-side*.18;
+    }
+    piece("#a43138",0,.835,.231,.042,.135,.026);
+    piece("#bf4540",0,.956,.227,.06,.046,.035);
+    piece("#e1c277",.16,.84,.243,.058,.023,.012);
+  }
+  return doll.root;
 }

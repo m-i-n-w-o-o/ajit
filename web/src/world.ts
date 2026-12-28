@@ -1,3 +1,4 @@
+import {attendant} from "./character";
 import {slot} from "./slots";
 import {goods,bricks} from "./economy";
 import * as THREE from "three";
@@ -289,6 +290,13 @@ export class AjitWorld {
     fixture(.89,.54,.12,1.96,1.74,-2,"#364345");
     fixture(.21,.34,.23,1.96,1.51,-2,"#383838");
     this.scene.add(group);
+    // Keep staff outside the replaceable building group.
+    this.addBox("staff-step",centerX,.44,centerZ-3.46,1.05,.44,1.1,"#846b50");
+    this.block(centerX,centerZ-3.46,1.05,1.1);
+    void attendant(centerX<0).then(npc=>{
+      npc.position.set(centerX,.66,centerZ-3.46);
+      this.scene.add(npc);
+    });
     void slot(centerX<0?"shop_tools":"bank_plaza").then(model=>{
       if(!model)return;
       const previous=new Set<THREE.Mesh>();
@@ -301,22 +309,22 @@ export class AjitWorld {
 
   private makeLabel(text: string): THREE.Sprite {
     const canvas = document.createElement("canvas");
-    canvas.width = 512; canvas.height = 160;
+    canvas.width = 320; canvas.height = 160;
     const ctx = canvas.getContext("2d")!;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#3d514a"; ctx.beginPath(); ctx.roundRect(16, 16, 480, 128, 34); ctx.fill();
+    ctx.fillStyle = "#3d514a"; ctx.beginPath(); ctx.roundRect(16, 16, 288, 128, 34); ctx.fill();
     ctx.font = "bold 58px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fffdf3";
-    ctx.fillText(text, 256, 82);
+    ctx.fillText(text, 160, 82);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
-    sprite.scale.set(5, 1.56, 1);
+    sprite.scale.set(2.65, 1.12, 1);
     return sprite;
   }
 
   private buildFacilities(): void {
-    this.addFacility("resource-shop-open", -22, 12, "#ad8968", "도구·자원 상점");
-    this.addFacility("plaza-bank-open", 22, 12, "#779186", "광장 은행");
+    this.addFacility("resource-shop-open", -22, 12, "#ad8968", "상점");
+    this.addFacility("plaza-bank-open", 22, 12, "#779186", "은행");
     // Empty marked pads reserve future public facilities without imposing a closed town layout.
     for (let i = 0; i < 7; i++) {
       const angle = (i / 7) * Math.PI * 2;
@@ -429,26 +437,37 @@ export class AjitWorld {
   }
 
   private buildMiningNodes(): void {
-    const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
-    const rockMaterial = this.mat("#9a9b91"); rockMaterial.flatShading = true;
-    const positions: Array<[number, number, number]> = [];
-    for(const s of [-1,1])for(const n of [-78,-56,-38,-18,18,38,56,78]){
-      positions.push([s*89,.9,n],[n,.9,s*89]);
-    }
-    positions.forEach(([x, y, z], index) => {
-      const group = new THREE.Group();
-      group.name = `mining-node-${index + 1}`;
-      group.position.set(x, 0, z);
-      for (let n = 0; n < 3; n++) {
-        const rock = new THREE.Mesh(rockGeometry, rockMaterial);
-        rock.position.set((n - 1) * 0.72, y * (n === 1 ? 1.15 : 0.74), (n % 2) * 0.25);
-        rock.scale.set(0.72 + (n % 2) * 0.2, 0.72 + ((n + 1) % 2) * 0.2, 0.78);
-        rock.rotation.set(n * 0.17, n * 0.6, n * 0.11);
-        rock.castShadow = true; rock.receiveShadow = true; group.add(rock);
+    // Node origins sit on the inward face, not at the buried centre of the cliff.
+    const stone=new THREE.IcosahedronGeometry(1,1);
+    const materials=["#807368","#9b8b78","#736c62"].map(color=>new THREE.MeshStandardMaterial({color,flatShading:true}));
+    const outcrop=(x:number,z:number)=>{
+      const face=new THREE.Group();
+      face.name="cliff-"+this.miningNodes.length;
+      face.position.set(x,0,z);
+      const eastWest=Math.abs(x)>Math.abs(z);
+      face.rotation.y=eastWest?-Math.sign(x)*Math.PI/2:z>0?Math.PI:0;
+      for(let i=-1;i<=1;i++){
+        const slab=new THREE.Mesh(stone,materials[i+1]);
+        slab.scale.set(1.69,i===0?5.7:4.2,6.3);
+        slab.position.set(i*2.03,.58,-6.25-Math.abs(i)*.42);
+        slab.castShadow=slab.receiveShadow=true;
+        face.add(slab);
       }
-      this.scene.add(group);
-      this.miningNodes.push(group); this.round(x,z,1.36,group);
-    });
+      for(let i=-2;i<=2;i++){
+        const ore=new THREE.Mesh(stone,this.mat(i%2?"#d3b078":"#f1cd83"));
+        ore.scale.set(.32,.17,.23);
+        ore.rotation.z=.6;
+        ore.position.set(i*.36,2.18+i*.19,-.4-i*i*.16);
+        face.add(ore);
+      }
+      this.scene.add(face);
+      this.miningNodes.push(face);
+      this.block(eastWest?Math.sign(x)*100:x,eastWest?z:Math.sign(z)*100,eastWest?12:7.4,eastWest?7.4:12);
+    };
+    for(const side of [-1,1]){
+      for(const n of [-81,-45,-27,27,45,81])outcrop(94*side,n);
+      for(const n of [-81,-54,-36,-18,18,36,54,81])outcrop(n,94*side);
+    }
   }
 
   private buildBrickBatches(): void {

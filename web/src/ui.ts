@@ -61,14 +61,14 @@ export class GameUI {
 
       <div id="emote-bubble" class="emote-bubble" aria-live="polite"></div>
       <section class="side-menu" aria-label="게임 메뉴">
-        <button data-panel="shop"><span>${icon("shop")}</span><small>도구점</small></button>
+        <button data-panel="shop"><span>${icon("shop")}</span><small>상점</small></button>
         <button data-panel="bank"><span>${icon("bank")}</span><small>은행</small></button>
         <button data-panel="chat"><span>${icon("chat")}</span><small>채팅</small></button>
         <button data-panel="report"><span>${icon("report")}</span><small>신고</small></button>
       </section>
 
       <section class="panel hidden" id="panel" aria-live="polite">
-        <div class="panel-head"><div><small id="panel-kicker">아지트</small><h2 id="panel-title">도구·자원 상점</h2></div><button id="panel-close" class="close-button" aria-label="닫기">×</button></div>
+        <div class="panel-head"><div><small id="panel-kicker">아지트</small><h2 id="panel-title">상점</h2></div><button id="panel-close" class="close-button" aria-label="닫기">×</button></div>
         <div id="panel-body"></div>
       </section>
 
@@ -104,6 +104,23 @@ export class GameUI {
   }
 
   private bind(): void {
+    // Secondary touches don't reliably synthesize clicks in mobile Safari.
+    const actions: Record<string,()=>void>={
+      "jump-button":this.handlers.onJump,
+      "mine-button":this.handlers.onMine,
+      "emote-button":()=>this.root.querySelector("#emote-palette")?.classList.toggle("hidden")
+    };
+    for(const [id,activate] of Object.entries(actions)){
+      const button=this.root.querySelector<HTMLButtonElement>("#"+id)!;
+      button.addEventListener("pointerdown",event=>{
+        if(event.button!==0)return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        activate();
+      });
+      // Retain keyboard and assistive activation without replaying a pointer tap.
+      button.addEventListener("click",event=>{if(event.detail===0)activate()});
+    }
     this.root.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
       const button = target.closest<HTMLButtonElement>("button");
@@ -115,9 +132,6 @@ export class GameUI {
       if(d.action==="expand"){this.handlers.onExpand();return}
       if (button.dataset.panel) { this.openPanel(button.dataset.panel); return; }
       if (button.id === "panel-close") { this.closePanel(); return; }
-      if (button.id === "jump-button") { this.handlers.onJump(); return; }
-      if (button.id === "mine-button") { this.handlers.onMine(); return; }
-      if (button.id === "emote-button") { this.root.querySelector("#emote-palette")?.classList.toggle("hidden"); return; }
       if (button.dataset.emote) {
         const emote = EMOTES.find((item) => item.id === button.dataset.emote);
         if (emote) { this.handlers.onEmote(emote.id); this.showEmote(emote.icon); }
@@ -170,7 +184,7 @@ export class GameUI {
     this.nickname = value;
     this.handlers.onNickname(value);
     this.root.querySelector("#onboarding")?.classList.add("hidden");
-    this.toast(`${this.nickname}님, 광장에 온 걸 환영해요!`);
+
   }
 
   openPanel(name: string): void {
@@ -184,8 +198,8 @@ export class GameUI {
     panel.classList.toggle("sheet",sheet); panel.classList.toggle("dual",name==="bank");
     const views: Record<string, { title: string; kicker: string; content: string }> = {
       bag:{kicker:"",title:"내 봇짐",content:name==="bag"?inventory(this.snapshot,false,this.selected):""},
-      bank:{kicker:"",title:"광장 은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
-      shop:{kicker:"수원 광장",title:"도구·자원 상점",content:`<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}팸 만들기<b>50,000원</b></button></div><h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산 근처 바위에서 자원을 채굴해 보세요."}</div>`},
+      bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
+      shop:{kicker:"수원 광장",title:"상점",content:`<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}팸 만들기<b>50,000원</b></button></div><h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
       build:{kicker:"PLOT-001",title:"한 장씩 쌓는 건축",content:`<p class="panel-copy">내 부지 중심은 서쪽 64m · 북쪽 66m입니다. 부지 안에서 작업하세요.</p><div class="build-actions"><button data-action="remove">마지막 한 장 빼기</button>${bricks.map(k=>`<div>${goods[k][0]} × ${this.snapshot.backpack.filter(i=>i.kind===k).reduce((a,i)=>a+i.amount,0)}</div><div class="shop-grid"><button data-action="build" data-kind="${k}">놓기</button><button data-action="replace" data-kind="${k}">교체</button></div>`).join("")}</div>`},
       chat: { kicker: "LOCAL PREVIEW", title: "광장 채팅", content: `<div class="chat-tabs"><span class="selected">채널</span><span>팸</span><span>귓속말</span></div><div id="chat-lines" class="chat-lines"><div class="chat-line"><strong>운영안내</strong><span>이곳은 로컬 미리보기 채팅입니다.</span></div></div><form id="chat-form" class="chat-form"><input maxlength="120" placeholder="짧게 인사해 볼까요?"/><button class="primary-button">보내기</button></form><p class="tiny-note">서버 채팅·팸 채팅·귓속말과 금칙어/도배/차단은 Supabase 연결 후 서버 검증으로 활성화합니다.</p>` },
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
@@ -235,7 +249,21 @@ export class GameUI {
     window.setTimeout(()=>banner.classList.add("hidden"),5200);
   }
 
-  setMessage(message: string): void { this.setText("#world-message", message); }
+  private messageTimer=0;
+  setMessage(message:string, duration=0){
+    clearTimeout(this.messageTimer);
+    const tag=this.root.querySelector(".world-tag")!;
+    this.setText("#world-message",message);
+    tag.classList.remove("dismissed");
+    if(duration)this.messageTimer=window.setTimeout(()=>tag.classList.add("dismissed"),duration);
+  }
+
+  mining(active:boolean){
+    const button=this.root.querySelector<HTMLButtonElement>("#mine-button")!;
+    button.setAttribute("aria-pressed",String(active));
+    button.setAttribute("aria-label",active?"자동 채굴 중단":"자동 채굴 시작");
+    button.querySelector("small")!.textContent=active?"중단":"채굴";
+  }
 
   showEmote(icon: string): void {
     const bubble = this.root.querySelector<HTMLElement>("#emote-bubble")!;

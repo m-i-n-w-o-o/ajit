@@ -32,6 +32,6 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number){
  <button class="expand" disabled>유료 +10칸 × 2회 · 준비 중</button></section></div>`
  return `<strong>장비</strong><div class="gear">${["shoes","shirt","tool"].map((k,i)=>`<button data-gear="${i}" aria-pressed="${s.equipped[i]}">${icon(k)}<b>${["신발","옷",s.activeTool][i]}</b><small>${["속도 +15%","15% 두 배 획득","채굴 속도 ↑"][i]}</small>${s.equipped[i]?"해제":"장착"}</button>`).join("")}</div>
  <strong>소지품　${s.backpack.length} / 20</strong>${pack}
- <div class="detail">${item?`<b>${goods[item.kind][0]} × ${item.amount}</b><p>${bricks.includes(item.kind)?'건축용 · ':''}판매가 ${won(goods[item.kind][1])} / 개</p><button class="primary-button" data-move="${selected}">은행 보관</button> <button class="expand" data-inspect="-1">닫기</button>`:"산길에서 채굴한 자원을 눌러 살펴보세요."}</div>
+ <div class="detail">${item?`<b>${goods[item.kind][0]} × ${item.amount}</b><p>${bricks.includes(item.kind)?'건축용 · ':''}판매가 ${won(goods[item.kind][1])} / 개</p><button class="primary-button" data-move="${selected}">은행 보관</button> <button class="expand" data-inspect="-1">닫기</button>`:"산자락 암벽에서 채굴한 자원을 눌러 살펴보세요."}</div>
  <button class="expand" data-panel="build">내 부지에 벽돌 쌓기</button>`
 }

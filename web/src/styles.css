@@ -255,3 +255,13 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
 .track i{min-height:5px}
 @media (min-width:600px) and (orientation:landscape){.key{background-size:cover,cover}}
 @media (max-width:520px){.sheet .slot{min-height:0}.sheet .slot svg{display:block;margin:auto}}
+
+
+.action-button { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+.action-button > * { pointer-events:none }
+.mine-action[aria-pressed=true] { background:#ffd382; color:#513722; box-shadow:0 0 0 4px #ffdb8b66 }
+.world-tag { transition:opacity .25s }
+.world-tag.dismissed { opacity:0 }
+@media (orientation:landscape) {
+  .world-tag { top:auto; bottom:76px; max-width:calc(100vw - 300px); white-space:normal; text-align:center }
+}
