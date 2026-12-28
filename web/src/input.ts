@@ -41,7 +41,7 @@ export class InputController {
 
   private bind(): void {
     window.addEventListener("keydown", (event) => {
-      if(event.target instanceof HTMLInputElement)return;
+      if(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || document.querySelector("#arrival,dialog[open]"))return;
       const key = event.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "e"].includes(key)) event.preventDefault();
       this.pressed.add(key);

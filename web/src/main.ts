@@ -6,6 +6,8 @@ import type { ResourceKind, ResourceStack, GameSnapshot } from "./types";
 import { GameUI, type UIHandlers } from "./ui";
 import { AjitWorld, type Bench } from "./world";
 import "./styles.css";
+import {Onboarding} from "./onboarding";
+import type {Profile} from "./session";
 
 const root = document.querySelector<HTMLElement>("#game-shell")!;
 const worldRoot = document.querySelector<HTMLElement>("#world")!;
@@ -26,13 +28,17 @@ const handlers: UIHandlers = {
   onGear: index=>game?.gear(index),
   onDeposit: () => game?.deposit(),
   onCreateFam: () => game?.createFam(),
-  onGender: (gender) => game?.setGender(gender),
-  onNickname: (nickname) => game?.start(nickname),
   onChat: (message) => game?.sendChat(message),
   onSitToggle: () => game?.toggleSit(),
 };
 
 const ui = new GameUI(overlay, handlers);
+
+const arrival=new Onboarding(profile=>game?.start(profile));
+const ready=new Promise<void>(resolve=>{
+  THREE.DefaultLoadingManager.onProgress=(_,done,total)=>arrival.loading(.92*done/total);
+  THREE.DefaultLoadingManager.onLoad=()=>resolve();
+});
 
 class AjitGame {
   private readonly scene = new THREE.Scene();
@@ -96,8 +102,6 @@ class AjitGame {
   private fpsTime = 0;
 
   constructor() {
-    THREE.DefaultLoadingManager.onProgress=(_,done,total)=>ui.progress(done/total);
-    THREE.DefaultLoadingManager.onLoad=()=>ui.progress(1);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -136,13 +140,18 @@ class AjitGame {
     });
     window.addEventListener("blur",()=>this.stopMining());
     this.updateUI();
-    this.animate();
   }
 
-  start(nickname: string): void {
+  start({nickname,gender,city,xp}:Profile):void{
+    this.xp=xp;
+    this.level=1+Math.floor(xp/20);
+    this.setGender(gender);
+    ui.setProfile(nickname,city);
+    this.updateUI();
     this.nickname = nickname;
     this.started = true;
-    ui.setMessage(`${nickname} · 수원 광장에 도착했어요`,1800);
+    this.animate();
+    ui.setMessage(`${nickname} · ${city} 광장에 도착했어요`,1800);
   }
 
   setGender(gender: Gender): void {
@@ -267,7 +276,7 @@ class AjitGame {
     if(this.room(kind)<amount){this.stopMining();ui.toast("봇짐을 비운 뒤 채굴을 눌러 받아 주세요.");return}
     this.addResource(kind,amount);this.pending=null;
     this.hits=0;this.required=5+Math.floor(Math.random()*6);
-    this.xp++;this.level=1+Math.floor(this.xp/20);
+    this.xp++;arrival.saveXP(this.xp);this.level=1+Math.floor(this.xp/20);
     ui.setMessage(goods[kind][0]+" × "+amount+" · XP +1");
     if(goods[kind][1]>=6000)ui.celebrate(this.nickname,goods[kind][0]);
     this.updateUI();
@@ -585,6 +594,7 @@ class AjitGame {
 
 try {
   game = new AjitGame();
+  void arrival.ready(ready);
 } catch (error) {
   console.error(error);
   root.innerHTML = `<div style="padding:2rem;color:#33443c;font-family:system-ui"><h1>3D 월드를 시작하지 못했어요</h1><p>WebGL을 지원하는 최신 브라우저에서 열어 주세요.</p></div>`;
