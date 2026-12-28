@@ -48,7 +48,7 @@
 #turntable canvas {width:100%;height:100%;display:block}
 .creation-card {padding:clamp(16px,2.35vh,26px) clamp(20px,5.4vw,32px) max(18px,env(safe-area-inset-bottom));border-radius:23px 23px 0 0}
 .creation-card strong,.creation-card label {font-size:14px;font-weight:550;color:#374151;margin-bottom:6px}
-.creation-card :is(input,.switch-gender),.region-fields select {
+.creation-card :is(input,.switch-gender,#region-choice) {
   height:clamp(39px,5vh,48px);border:none;background:#f3f4f6;color:#191c21;flex-shrink:0;min-width:0;
   border-radius:10px;letter-spacing:inherit;padding:0 14px;font-size:15px
 }
@@ -57,15 +57,12 @@
 .creation-card .switch-gender {display:grid;grid-template-columns:1fr 1fr;border-radius:99px;padding:3px}
 .switch-gender button {border-radius:99px;background:transparent;color:#545c68}
 .switch-gender [aria-pressed=true] {color:#fff;background:#202125;font-weight:600}
-.region-fields {display:flex;gap:9px}
-.region-fields select {appearance:none;width:auto;max-width:49%;padding-right:30px;background:#f3f4f6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1h10L6 7z' fill='%23596370'/%3E%3C/svg%3E") right 12px center/11px no-repeat}
 .creation-card small {color:#707986;margin:6px 0 12px;font-size:12.5px}
 #name-error {color:#b33027;font-size:13px;margin-bottom:8px}
 #name-error:empty {display:none}
 .emerald {background:#24733a;color:#fff;font-weight:700;font-size:17px;border-radius:12px;min-height:clamp(46px,6.35vh,58px);margin-top:auto;flex-shrink:0}
 .channel-dialog {border:none;background:white;border-radius:22px;padding:24px;width:min(92%,390px)}
 .channel-dialog::backdrop {background:#10162280}
-.channel-dialog .region-fields {margin-top:18px}
 .channel-dialog p {color:#515961;font-size:14px;margin:16px 0 22px}
 .confirm-row {display:flex;gap:10px}
 .confirm-row button {flex:1;min-height:46px;border-radius:10px;font-size:15px;font-weight:600}
@@ -95,3 +92,52 @@
   .splash-title {font-size:clamp(11px,2.7vh,17px)}
   .splash-title strong {font-size:clamp(30px,10vh,60px)}
 }
+
+#arrival {height:100dvh;height:min(100dvh,var(--visible,100dvh));bottom:auto;container-type:size}
+.creation {grid-template-rows:minmax(0,1fr) auto}
+.creation-card {
+  --gap:clamp(6px,1.35dvh,12px);
+  padding-block:clamp(12px,2dvh,20px) calc(12px + env(safe-area-inset-bottom,0px));
+  overflow:visible;gap:0;
+}
+.creation-card :is(input,.switch-gender,#region-choice) {height:clamp(36px,4.8dvh,44px);margin-bottom:var(--gap)}
+.creation-card :is(label,strong){margin:0 0 4px;font-size:13px}
+.creation-card #region-choice {margin:0;text-align:left;font-size:14px}
+#region-choice::after {content:"⌄";float:right;color:#536256}
+.creation-card small {margin:5px 0 var(--gap);font-size:12px}
+.creation-card .emerald {min-height:clamp(42px,5.6dvh,52px)}
+#nickname-input {scroll-margin-block:16px}
+@media(orientation:landscape) and (min-width:570px){
+  .creation {grid-template-rows:100%}
+  .creation-card {max-height:none}
+}
+@container (max-height:530px){
+  .creation-card {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:7px 10px;padding:10px 15px calc(8px + env(safe-area-inset-bottom,0px))}
+  .creation-card :is(input,.switch-gender,#region-choice,label,strong,small,#name-error){margin:0;min-width:0}
+  .creation-card :is(small,#name-error,.emerald){grid-column:1/-1}
+  .creation-card small {font-size:11px;text-align:center}
+}
+@container (max-height:315px){
+  .creation header {display:none}
+  .creation-card {gap:4px 8px;padding-block:6px}
+  .creation-card :is(input,.switch-gender,#region-choice){height:32px}
+  .creation-card .emerald {min-height:34px}
+}
+.region-sheet {position:fixed;inset:auto 0 0;margin:0 auto;padding:20px 18px calc(16px + env(safe-area-inset-bottom));width:min(100%,510px);max-width:none;height:min(580px,85dvh,var(--available));max-height:none;border:0;border-radius:24px 24px 0 0;color:#171d23;background:white;font:14px/1.4 system-ui,sans-serif}
+.region-sheet[open]{display:flex;flex-direction:column;gap:14px;animation:sheet-rise .33s cubic-bezier(.22,1.18,.46,1)}
+.region-sheet::backdrop {background:#10162270}
+@keyframes sheet-rise {from{transform:translateY(100%)}to{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.region-sheet[open]{animation:none}}
+.region-sheet header {display:flex;justify-content:space-between;align-items:center}
+.region-sheet h2 {margin:0;font-size:19px}
+.region-sheet button {border:0;background:none;white-space:nowrap;color:inherit}
+.region-sheet header button {font-size:24px;width:36px}
+.region-sheet input {border:none;background:#f3f5f6;border-radius:12px;font:inherit;font-size:16px;padding:11px 14px}
+.region-sheet nav {display:flex;gap:12px;overflow-x:auto;touch-action:pan-x;flex:none;scrollbar-width:none;border-bottom:1px solid #eee}
+.region-sheet nav button {padding:8px 3px 10px;color:#727b84}
+.region-sheet nav [aria-pressed=true] {color:#196939;font-weight:bold;border-bottom:2px solid}
+.districts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:auto;touch-action:pan-y;align-content:start;overscroll-behavior:contain;padding-bottom:8px}
+.districts button {border-radius:12px;background:#f4f5f6;padding:12px 2px;white-space:normal;word-break:keep-all}
+.districts small {display:block;font-size:11px;color:#61686c}
+.districts [aria-pressed=true] {background:#e0f4e8;color:#115e31;font-weight:700}
+.districts [aria-pressed=true]::after {content:" ✓"}

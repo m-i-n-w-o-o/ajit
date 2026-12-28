@@ -25,7 +25,8 @@ export const previewAuth: AuthAdapter={
   async signOut(){localStorage.removeItem(sessionKey)}
 };
 
-export type Profile=Region & {nickname:string;gender:Gender;xp:number};
+export type LocationState={x:number;y:number;z:number;yaw:number;facing:number};
+export type Profile=Region & {location?:LocationState;nickname:string;gender:Gender;xp:number};
 type RecordState={profile?:Profile;pending?:Region};
 const key=(id:string)=>prefix+"character."+id;
 const valid=(r:Region)=>regions.get(r.province)?.includes(r.city);

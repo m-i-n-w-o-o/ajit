@@ -142,7 +142,21 @@ class AjitGame {
     this.updateUI();
   }
 
-  start({nickname,gender,city,xp}:Profile):void{
+  private lastSave=0;
+  private savePosition=()=>{
+    if(!this.started)return;
+    const {x,y,z}=this.playerPosition;
+    arrival.savePosition({x,y,z,yaw:this.input.yaw,facing:this.player.root.rotation.y});
+  };
+
+  start({nickname,gender,city,xp,location}:Profile):void{
+    if(location&&[location.x,location.y,location.z,location.yaw].every(Number.isFinite)){
+      this.playerPosition.copy(this.world.safePosition(location.x,location.z,location.y));
+      this.input.yaw=location.yaw;
+      this.player.root.rotation.y=Number.isFinite(location.facing)?location.facing:0;
+    }
+    window.addEventListener("pagehide",this.savePosition);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)this.savePosition()});
     this.xp=xp;
     this.level=1+Math.floor(xp/20);
     this.setGender(gender);
@@ -579,6 +593,7 @@ class AjitGame {
     this.sun.position.set(this.playerPosition.x - 45, 85, this.playerPosition.z + 35);
     this.player.update(dt, performance.now(), moveAmount, this.grounded);
     this.updateCamera(input);
+    if(performance.now()-this.lastSave>700){this.savePosition();this.lastSave=performance.now()}
     this.world.updateDust(performance.now());
     this.renderer.render(this.scene, this.camera);
     this.fpsFrames++;

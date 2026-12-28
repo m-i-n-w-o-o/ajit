@@ -39,12 +39,39 @@ export class AjitWorld {
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
   private addCircleSurface(x:number,z:number,r:number,top:number){this.surfaces.push({x,z,r,top})}
 
+  readonly limit=105;
+
+  blocked(x:number,z:number,y=0,r=.34){
+    if(Math.abs(x)>this.limit||Math.abs(z)>this.limit)return true;
+    return this.obstacles.some(b=>{
+      if((b.node&&!b.node.visible)||(b.top!==undefined&&y>=b.top-.06))return false;
+      const dx=Math.abs(x-b.x),dz=Math.abs(z-b.z);
+      return b.circle?dx*dx+dz*dz<(b.w+r)**2:dx<b.w+r&&dz<b.d+r;
+    });
+  }
+
+  safePosition(x:number,z:number,y:number){
+    const sx=THREE.MathUtils.clamp(x,-this.limit,this.limit);
+    const sz=THREE.MathUtils.clamp(z,-this.limit,this.limit);
+    // Test the exact location first, then successively wider rings.
+    for(let ring=0;ring<=160;ring++){
+      const count=Math.max(1,ring*6);
+      for(let i=0;i<count;i++){
+        const a=2*Math.PI*i/count;
+        const px=sx+ring*.125*Math.cos(a),pz=sz+ring*.125*Math.sin(a);
+        const floor=this.supportHeight(px,pz,y+.06);
+        if(!this.blocked(px,pz,floor,.36))return new THREE.Vector3(px,floor,pz);
+      }
+    }
+    return new THREE.Vector3(-21,.04,23);
+  }
+
   slide(p:THREE.Vector3,dx:number,dz:number){
     const steps=Math.ceil(Math.hypot(dx,dz)/.1);
     for(let i=0;i<steps;i++){
       for(const axis of ["x","z"] as const){
         const value=p[axis];
-        p[axis]=THREE.MathUtils.clamp(value+(axis==="x"?dx:dz)/steps,-105,105);
+        p[axis]=THREE.MathUtils.clamp(value+(axis==="x"?dx:dz)/steps,-this.limit,this.limit);
         for(const b of this.obstacles){
           if(b.node&&!b.node.visible)continue;
           // Once the feet are on top of a low walkable surface (bench, rock), the player walks across it.

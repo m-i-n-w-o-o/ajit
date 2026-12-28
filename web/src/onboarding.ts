@@ -1,11 +1,10 @@
 import type {Gender} from "./character";
-import {picker, type Region} from "./regions";
-import {previewAuth,providers,readState,saveState,nicknameError,type Profile,type AuthAdapter} from "./session";
+import {chooseRegion, type Region} from "./regions";
+import {previewAuth,providers,readState,saveState,nicknameError,type LocationState,type Profile,type AuthAdapter} from "./session";
 import {createPreview,models} from "./preview";
 import {loadModel} from "./assets";
 import "./onboarding.css";
 
-const selects='<select aria-label="시·도"></select><select aria-label="시·군·구"></select>';
 const warning="다른 지역으로 옮기면 Lv.1부터 다시 시작해요";
 const art=new URL("assets/loading-rich-v3.webp",document.baseURI).href;
 const loginLabels=["카카오로 계속하기","네이버로 계속하기","Google로 계속하기","Apple로 계속하기","이메일로 계속하기"];
@@ -20,7 +19,7 @@ export class Onboarding{
   private preview?:Awaited<ReturnType<typeof createPreview>>;
   private progress=0;
   private started=performance.now();
-  private readRegion!:()=>Region;
+  private region!:Region;
   private get<T extends HTMLElement=HTMLElement>(selector:string){return this.root.querySelector<T>(selector)!}
 
   constructor(private enterWorld:(profile:Profile)=>void,private auth:AuthAdapter=previewAuth){
@@ -52,7 +51,7 @@ export class Onboarding{
           <button type="button" data-gender="male" aria-pressed="true">남자</button>
           <button type="button" data-gender="female" aria-pressed="false">여자</button></div>
           <label for="nickname-input">닉네임</label><input id="nickname-input" placeholder="2~8자" autocomplete="off" maxlength="8" value="새싹이">
-          <strong>지역 (채널)</strong><div class="region-fields">${selects}</div>
+          <strong>지역 (채널)</strong><button type="button" id="region-choice" aria-haspopup="dialog"></button>
           <small>${warning}</small><div role="alert" id="name-error"></div>
           <button id="start-button" class="emerald">입장하기</button>
         </form>
@@ -75,6 +74,27 @@ export class Onboarding{
     this.root.querySelectorAll<HTMLButtonElement>("[data-gender]").forEach(button=>{
       button.onclick=()=>this.select(button.dataset.gender as Gender);
     });
+    this.get("#region-choice").onclick=()=>chooseRegion(this.region,r=>this.setRegion(r));
+    const viewport=window.visualViewport;
+    const fit=()=>{
+      const height=viewport?.height??window.innerHeight;
+      this.root.style.setProperty("--visible",height+"px");
+      this.root.style.top=(viewport?.offsetTop??0)+"px";
+      if(document.activeElement===this.get("#nickname-input")){
+        this.get("form").scrollTop=0;
+        this.root.scrollTop=0;
+      }
+    };
+    this.get("#nickname-input").onfocus=()=>requestAnimationFrame(fit);
+    viewport?.addEventListener("resize",fit);
+    viewport?.addEventListener("scroll",fit);
+    window.addEventListener("resize",fit);
+    this.stopViewport=()=>{
+      viewport?.removeEventListener("resize",fit);
+      viewport?.removeEventListener("scroll",fit);
+      window.removeEventListener("resize",fit);
+    };
+    fit();
     this.get("#nickname-input").oninput=()=>this.get("#name-error").textContent="";
     this.get("form").onsubmit=e=>{
       e.preventDefault();
@@ -82,10 +102,17 @@ export class Onboarding{
       const error=nicknameError(nickname,this.id);
       this.get("#name-error").textContent=error;
       if(error)return;
-      const profile={...this.readRegion(),gender:this.gender,nickname,xp:0};
+      const profile={...this.region,gender:this.gender,nickname,xp:0};
       try{saveState(this.id,{profile});this.enter(profile)}catch{this.error()}
     };
     document.querySelector<HTMLElement>("#change-region")!.onclick=()=>this.move();
+  }
+
+  private stopViewport:()=>void;
+
+  private setRegion(region:Region){
+    this.region=region;
+    this.get("#region-choice").textContent=region.province+"  ·  "+region.city;
   }
 
   private error(){
@@ -124,12 +151,12 @@ export class Onboarding{
     this.select("male");
     this.get<HTMLInputElement>("#nickname-input").value="새싹이";
     this.get("#name-error").textContent="";
-    this.get(".region-fields").innerHTML=selects;
-    this.readRegion=picker(this.get(".region-fields"),pending??{province:"경기도",city:"수원시"});
+    this.setRegion(pending??{province:"경기도",city:"수원시"});
     this.root.dataset.stage="create";
   }
 
   private enter(profile:Profile){
+    this.stopViewport();
     this.profile=profile;
     this.preview?.dispose();this.preview=undefined;
     this.root.replaceChildren();this.root.remove();
@@ -143,33 +170,33 @@ export class Onboarding{
     saveState(this.id,{profile:this.profile});
   }
 
-  private move(){
+  savePosition(location:LocationState){
     if(!this.profile)return;
+    const last=this.profile.location;
+    if(last&&last.x===location.x&&last.y===location.y&&last.z===location.z&&last.yaw===location.yaw&&last.facing===location.facing)return;
+    this.profile.location=location;
+    saveState(this.id,{profile:this.profile});
+  }
+
+  private move(){
     const current=this.profile;
-    const dialog=document.createElement("dialog");
-    dialog.className="channel-dialog";
-    dialog.innerHTML=`<h2>지역(채널) 변경</h2><div class="region-fields">${selects}</div>
-      <p>${warning}</p><div class="confirm-row"><button>취소</button><button class="emerald" disabled>지역 변경</button></div>`;
-    document.body.append(dialog);
-    const selected=picker(dialog,current);
-    const [cancel,apply]=dialog.querySelectorAll("button");
-    cancel.onclick=()=>dialog.close();
-    dialog.onclose=()=>dialog.remove();
-    dialog.onchange=()=>{
-      const next=selected();
-      apply.disabled=next.province===current.province&&next.city===current.city;
-    };
-    apply.onclick=()=>{
-      const next=selected();
-      dialog.querySelector(".region-fields")!.remove();
-      dialog.querySelector("p")!.textContent=next.province+" "+next.city+"로 옮길까요? 기존 캐릭터와 진행도가 초기화되고 Lv.1부터 다시 시작합니다.";
-      apply.textContent="초기화하고 이동";
+    if(!current)return;
+    chooseRegion(current,next=>{
+      if(next.province===current.province&&next.city===current.city)return;
+      const dialog=document.createElement("dialog");
+      dialog.className="channel-dialog";
+      dialog.innerHTML=`<h2>지역 변경</h2><p>${next.province} ${next.city}로 옮길까요? 기존 캐릭터와 진행도가 초기화되고 Lv.1부터 다시 시작합니다.</p>
+        <div class="confirm-row"><button>취소</button><button class="emerald">초기화하고 이동</button></div>`;
+      document.body.append(dialog);
+      const [cancel,apply]=dialog.querySelectorAll("button");
+      cancel.onclick=()=>dialog.close();
+      dialog.onclose=()=>dialog.remove();
       apply.onclick=()=>{
-        // Replace this identity's profile only. Reload clears in-memory inventory, world and chat.
         saveState(this.id,{pending:next});
+        this.profile=undefined; // pagehide must not overwrite the pending transfer
         location.reload();
       };
-    };
-    dialog.showModal();
+      dialog.showModal();
+    });
   }
 }

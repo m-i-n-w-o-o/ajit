@@ -22,15 +22,59 @@ const districts: Record<string,string> = {
 export const regions = new Map(Object.entries(districts).map(([key,value])=>[key,value.split(" ")]));
 export type Region = {province:string; city:string};
 
-export function picker(container:HTMLElement, initial:Region){
-  const [province,city]=container.querySelectorAll("select");
-  for(const name of regions.keys())province.add(new Option(name,name));
-  province.value=initial.province;
-  const refresh=()=>{
-    city.replaceChildren(...regions.get(province.value)!.map(name=>new Option(name,name)));
-  };
-  province.onchange=refresh;
-  refresh();
-  city.value=initial.city;
-  return ():Region=>({province:province.value,city:city.value});
+/** A selection is committed only when a district chip is pressed. */
+export function chooseRegion(initial:Region, select:(value:Region)=>void){
+  const sheet=document.createElement("dialog");
+  sheet.className="region-sheet";
+  sheet.setAttribute("aria-label","지역 선택");
+  sheet.innerHTML=`<header><h2>지역 선택</h2><button aria-label="닫기">×</button></header>
+    <input type="search" aria-label="지역 검색" placeholder="시·도 또는 시·군·구 검색">
+    <nav aria-label="시·도"></nav><div class="districts" aria-label="시·군·구"></div>`;
+  document.body.append(sheet);
+  const input=sheet.querySelector("input")!;
+  const tabs=sheet.querySelector("nav")!;
+  const grid=sheet.querySelector<HTMLElement>(".districts")!;
+  let active=initial.province;
+  function render(){
+    const query=input.value.replace(/\s/g,"");
+    for(const tab of tabs.querySelectorAll("button"))
+      tab.setAttribute("aria-pressed",String(!query&&active===tab.textContent));
+    grid.replaceChildren();
+    for(const [province,cities] of regions){
+      if(!query&&province!==active)continue;
+      for(const city of cities){
+        if(query&&!(province+city).includes(query))continue;
+        const button=document.createElement("button");
+        button.textContent=city;
+        if(query){
+          const label=document.createElement("small");
+          label.textContent=province;
+          button.prepend(label);
+        }
+        button.setAttribute("aria-pressed",String(initial.province===province&&initial.city===city));
+        button.onclick=()=>{sheet.close();select({province,city})};
+        grid.append(button);
+      }
+    }
+    if(!grid.childElementCount)grid.textContent="검색 결과가 없어요.";
+    grid.scrollTop=0;
+  }
+  for(const province of regions.keys()){
+    const tab=document.createElement("button");
+    tab.textContent=province;
+    tab.onclick=()=>{
+      active=province;input.value="";input.blur();render();
+      tab.scrollIntoView({inline:"center",block:"nearest"});
+    };
+    tabs.append(tab);
+  }
+  const resize=()=>sheet.style.setProperty("--available",(visualViewport?.height??innerHeight)+"px");
+  resize();
+  visualViewport?.addEventListener("resize",resize);
+  sheet.onclose=()=>{visualViewport?.removeEventListener("resize",resize);sheet.remove()};
+  sheet.querySelector("button")!.onclick=()=>sheet.close();
+  input.oninput=render;
+  render();
+  sheet.showModal();
+  tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({inline:"center",block:"nearest"});
 }
