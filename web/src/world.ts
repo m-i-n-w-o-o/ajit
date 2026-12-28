@@ -1,5 +1,5 @@
 import {attendant} from "./character";
-import {slot} from "./slots";
+import {loadModel} from "./assets";
 import {goods,bricks} from "./economy";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -9,12 +9,20 @@ const WORLD_EDGE = 130;
 const PLAZA_EDGE = 80;
 const PLOT_SIZE = 14;
 const BRICKS_PER_MATERIAL = 16_000;
+const SEAT_TOP = 0.685;
+const FACILITY_FLOOR = 0.22;
+
+interface Surface { x: number; z: number; hx?: number; hz?: number; r?: number; top: number }
+export interface Bench { x: number; z: number; seatY: number; facing: number }
 
 export class AjitWorld {
   readonly plots: Plot[] = [];
   readonly miningNodes: THREE.Group[] = [];
   readonly fadeables: THREE.Mesh[] = [];
   readonly walls: THREE.Object3D[] = [];
+  readonly benches: Bench[] = [];
+  readonly staff: Array<{ shop: boolean; npc: THREE.Group }> = [];
+  private readonly surfaces: Surface[] = [];
   readonly plotMeshes = new Map<string, THREE.Mesh>();
   readonly playerPlotId = "PLOT-001";
   private readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
@@ -22,9 +30,11 @@ export class AjitWorld {
   private readonly brickRecords: Array<{ plotId: string; kind: ResourceKind; index: number; x: number; y: number; z: number }> = [];
   private readonly plotOrdinals = new Map<string, number>();
 
-  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group}>=[];
-  private block(x:number,z:number,w:number,d:number){this.obstacles.push({x,z,w:w/2,d:d/2})}
-  private round(x:number,z:number,r:number,node?:THREE.Group){this.obstacles.push({x,z,w:r,d:r,circle:true,node})}
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number}>=[];
+  private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
+  private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
+  private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
+  private addCircleSurface(x:number,z:number,r:number,top:number){this.surfaces.push({x,z,r,top})}
 
   slide(p:THREE.Vector3,dx:number,dz:number){
     const steps=Math.ceil(Math.hypot(dx,dz)/.1);
@@ -34,6 +44,8 @@ export class AjitWorld {
         p[axis]=THREE.MathUtils.clamp(value+(axis==="x"?dx:dz)/steps,-105,105);
         for(const b of this.obstacles){
           if(b.node&&!b.node.visible)continue;
+          // Once the feet are on top of a low walkable surface (bench, rock), the player walks across it.
+          if(b.top!==undefined&&p.y>=b.top-.06)continue;
           const x=Math.abs(p.x-b.x),z=Math.abs(p.z-b.z);
           if(x>b.w+.34||z>b.d+.34)continue;
           if(b.circle && x*x+z*z>=(b.w+.34)**2)continue;
@@ -43,13 +55,42 @@ export class AjitWorld {
     }
   }
 
+  private baseGround(x:number,z:number):number{
+    let h=Math.max(Math.abs(x),Math.abs(z))<40?.04:0;
+    if(Math.abs(Math.abs(x)-22)<7.5&&Math.abs(z-12)<6)h=FACILITY_FLOOR;
+    const r=Math.hypot(x,z);
+    if(r<7.1)h=r<5.9?.52:r<6.5?.36:.20;
+    return h;
+  }
+
+  /** Highest walkable surface at (x,z) whose top is not above maxTop. */
+  supportHeight(x:number,z:number,maxTop:number):number{
+    let h=this.baseGround(x,z);
+    for(const s of this.surfaces){
+      if(s.top>maxTop||s.top<=h)continue;
+      if(s.r!==undefined){if((x-s.x)**2+(z-s.z)**2<=s.r*s.r)h=s.top}
+      else if(Math.abs(x-s.x)<=s.hx!&&Math.abs(z-s.z)<=s.hz!)h=s.top;
+    }
+    return h;
+  }
+
+  nearestBench(position:THREE.Vector3,maxDistance=2.35):Bench|null{
+    let best:Bench|null=null,distance=maxDistance;
+    for(const b of this.benches){
+      const d=Math.hypot(position.x-b.x,position.z-b.z);
+      if(d<distance){distance=d;best=b}
+    }
+    return best;
+  }
+
   constructor(readonly scene: THREE.Scene) {
     this.buildTerrain();
     this.buildRoadsAndPlaza();
     this.buildFacilities();
     this.buildPlots();
-    this.buildTrees();
+    this.buildClimbRocks();
     this.buildMiningNodes();
+    this.buildTrees();
     this.buildBrickBatches();
   }
 
@@ -198,7 +239,9 @@ export class AjitWorld {
     }
     for(const sign of [-1,1])for(const z of [-32,-12,20,33]){
       const x=sign*30;
-      this.block(x,z,2,4);this.block(x,z+3,3,.9);this.round(x-sign*1.6,z,.13);
+      this.block(x,z,2,4);this.block(x,z+3,3,.9,SEAT_TOP);this.round(x-sign*1.6,z,.13);
+      this.addRectSurface(x,z+3,1.45,.36,SEAT_TOP);
+      this.benches.push({x,z:z+3,seatY:SEAT_TOP,facing:0});
       this.addBox("planter",x,.41,z,2,.8,4,"#eadfc9");
       for(const dz of [-1,0,1]){
         const hedge=new THREE.Mesh(new THREE.IcosahedronGeometry(.93,2),this.mat(dz?"#79a040":"#90b83a"));
@@ -226,38 +269,33 @@ export class AjitWorld {
       this.block(centerX+s*4.91,centerZ+5.29,4.8,.3);
       this.block(centerX+s*3.19,centerZ+6.46,1.22,1.22);
     }
+    this.block(centerX,centerZ+5.86,5.4,.42);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(15, 0.22, 12), this.mat("#ddd5c6"));
     slab.position.y = 0.11;
     slab.receiveShadow = true;
     group.add(slab);
 
-    // Open-front, roofless shop shell; the player sees all interior fixtures.
+    // Procedural fallback shell (hidden once the Tripo GLB building is ready).
+    const shell = new THREE.Group();
+    group.add(shell);
     const wallMat = this.mat("#f4e6cd");
     const back = new THREE.Mesh(new THREE.BoxGeometry(15, 2.4, 0.35), wallMat);
-    back.position.set(0, 1.32, -5.7); back.castShadow = true; group.add(back); this.fadeables.push(back); this.walls.push(back);
+    back.position.set(0, 1.32, -5.7); back.castShadow = true; shell.add(back); this.fadeables.push(back); this.walls.push(back);
     for (const x of [-7.3, 7.3]) {
       const side = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 11.3), wallMat);
-      side.position.set(x, 1.32, 0); side.castShadow = true; group.add(side); this.fadeables.push(side); this.walls.push(side);
+      side.position.set(x, 1.32, 0); side.castShadow = true; shell.add(side); this.fadeables.push(side); this.walls.push(side);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 3.1, 10), this.mat("#7a5b43"));
-      post.position.set(x, 1.6, 5.15); post.castShadow = true; group.add(post);
+      post.position.set(x, 1.6, 5.15); post.castShadow = true; shell.add(post);
     }
-
     const counter = new THREE.Mesh(new THREE.BoxGeometry(7, 1.05, 1.35), this.mat(color));
-    counter.position.set(0, 0.75, -2.1); counter.castShadow = true; group.add(counter); this.fadeables.push(counter); this.walls.push(counter);
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(15.1, 0.16, 12.2), this.mat("#d3ddd2"));
-    canopy.position.set(0, 3.2, 0); canopy.name = `${name}-removed-canopy-placeholder`; canopy.visible = false; group.add(canopy);
-
+    counter.position.set(0, 0.75, -2.1); counter.castShadow = true; shell.add(counter); this.fadeables.push(counter); this.walls.push(counter);
     const trim = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.26, 0.18), this.mat("#758d78"));
-    trim.position.set(0, 2.62, -5.5); group.add(trim);
-    const labelSprite = this.makeLabel(label);
-    labelSprite.position.set(0, 3.38, -5.55);
-    group.add(labelSprite);
+    trim.position.set(0, 2.62, -5.5); shell.add(trim);
 
     const fixture = (sx: number, sy: number, sz: number, x: number, y: number, z: number, tint: string) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), this.mat(tint));
-      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; shell.add(mesh);
     };
-    // Cream plaster, timber frames, display shelves and a metal safe.
     fixture(15.2, 0.18, 0.48, 0, 2.55, -5.7, "#765641");
     for (const x of [-6.9, -3.5, 0, 3.5, 6.9]) fixture(0.16, 2.35, 0.16, x, 1.4, -5.46, "#8b694d");
     for (const y of [0.72, 1.48, 2.18]) fixture(10.5, 0.12, 0.75, -1.5, y, -4.95, "#986e49");
@@ -266,11 +304,10 @@ export class AjitWorld {
     fixture(1.16, 1.04, 0.08, 5.5, 0.95, -3.99, "#849795");
     fixture(0.16, 0.35, 0.14, 5.86, 0.96, -3.91, "#d1b27e");
     for (const x of [-7.25, 7.25]) fixture(0.28, 0.2, 11.5, x, 2.55, 0, "#765641");
-
     const wood=centerX<0?"#97552e":"#426565";
     for(const side of [-1,1]){
       const glass=new THREE.Mesh(new THREE.BoxGeometry(4.55,2.48,.07),new THREE.MeshStandardMaterial({color:"#94dbed",transparent:true,opacity:.25,depthWrite:false}));
-      glass.position.set(side*4.91,1.51,5.29); group.add(glass);
+      glass.position.set(side*4.91,1.51,5.29); shell.add(glass);
       fixture(4.7,.46,.24,side*4.91,.43,5.29,wood);
       fixture(4.7,.17,.24,side*4.91,2.81,5.29,wood);
       for(const x of [2.59,4.9,7.21]) fixture(.105,2.68,.14,side*x,1.5,5.29,wood);
@@ -279,7 +316,7 @@ export class AjitWorld {
       fixture(1.22,.82,1.22,side*3.19,.54,6.46,"#ce8354");
       for(let j=0;j<4;j++){
         const leaf=new THREE.Mesh(new THREE.SphereGeometry(.52,12,9),this.mat(j%2?"#629435":"#90b741"));
-        leaf.position.set(side*3.19+Math.cos(j*1.6)*.26,1.19+j*.11,6.46+Math.sin(j*1.6)*.23);group.add(leaf);
+        leaf.position.set(side*3.19+Math.cos(j*1.6)*.26,1.19+j*.11,6.46+Math.sin(j*1.6)*.23);shell.add(leaf);
       }
     }
     for(let i=0;i<17;i++)for(const y of [.8,1.56]){
@@ -289,21 +326,64 @@ export class AjitWorld {
     for(let i=0;i<12;i++)fixture(.49,.91,.07,-3.12+.57*i,.76,-1.39,wood);
     fixture(.89,.54,.12,1.96,1.74,-2,"#364345");
     fixture(.21,.34,.23,1.96,1.51,-2,"#383838");
+
+    const labelSprite = this.makeLabel(label);
+    labelSprite.position.set(0, 3.38, -5.55);
+    group.add(labelSprite);
     this.scene.add(group);
-    // Keep staff outside the replaceable building group.
-    this.addBox("staff-step",centerX,.44,centerZ-3.46,1.05,.44,1.1,"#846b50");
     this.block(centerX,centerZ-3.46,1.05,1.1);
-    void attendant(centerX<0).then(npc=>{
-      npc.position.set(centerX,.66,centerZ-3.46);
+
+    const isShop = centerX < 0;
+    const assetName = isShop ? "shop_tools" : "bank_plaza";
+    const targetHeight = isShop ? 4.9 : 4.4;
+    const floorFraction = isShop ? 0.127 : 0.164;
+    void Promise.all([attendant(isShop), loadModel(assetName)]).then(([npc, model]) => {
+      if (!model) {
+        npc.position.set(centerX, 0.66, centerZ - 3.46);
+        this.scene.add(npc);
+        this.staff.push({ shop: isShop, npc });
+        return;
+      }
+      const shellMeshes = new Set<THREE.Mesh>();
+      shell.traverse((o) => { if (o instanceof THREE.Mesh && o !== slab) shellMeshes.add(o); });
+      for (let i = this.fadeables.length - 1; i >= 0; i--) if (shellMeshes.has(this.fadeables[i])) this.fadeables.splice(i, 1);
+      shell.visible = false;
+
+      // Tripo building: front door faces model -X, so rotate +90° around Y to face plaza +Z.
+      const inner = new THREE.Group();
+      inner.rotation.y = Math.PI / 2;
+      inner.add(model.clone(true));
+      const outer = new THREE.Group();
+      outer.add(inner);
+      outer.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(outer);
+      const size = bounds.getSize(new THREE.Vector3());
+      const sx = 15 / size.x, sz = 12 / size.z, sy = targetHeight / size.y;
+      outer.scale.set(sx, sy, sz);
+      outer.updateMatrixWorld(true);
+      const scaled = new THREE.Box3().setFromObject(outer);
+      outer.position.set(-(scaled.min.x + scaled.max.x) / 2, FACILITY_FLOOR - scaled.min.y, -(scaled.min.z + scaled.max.z) / 2);
+      group.add(outer);
+      outer.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.castShadow = true; o.receiveShadow = true;
+        this.fadeables.push(o);
+      });
+      labelSprite.position.set(0, FACILITY_FLOOR + targetHeight + 0.52, 2.2);
+      labelSprite.scale.set(2.5, 1.06, 1);
+      const floorY = FACILITY_FLOOR + floorFraction * targetHeight;
+      npc.position.set(centerX, floorY, centerZ + 4.85);
       this.scene.add(npc);
-    });
-    void slot(centerX<0?"shop_tools":"bank_plaza").then(model=>{
-      if(!model)return;
-      const previous=new Set<THREE.Mesh>();
-      group.traverse(o=>{if(o instanceof THREE.Mesh)previous.add(o)});
-      for(let i=this.fadeables.length-1;i>=0;i--)if(previous.has(this.fadeables[i]))this.fadeables.splice(i,1);
-      group.clear().add(model,labelSprite);
-      model.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;this.fadeables.push(o)}});
+      this.staff.push({ shop: isShop, npc });
+      // Visible front counter just inside the glass door, with the staff behind it.
+      const counterBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.8, 0.66), this.mat(isShop ? "#9c6238" : "#5b6e74"));
+      counterBody.position.set(centerX, floorY + 0.4, centerZ + 5.16);
+      counterBody.castShadow = counterBody.receiveShadow = true;
+      group.add(counterBody);
+      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.09, 0.82), this.mat(isShop ? "#d9b485" : "#cfd6d4"));
+      counterTop.position.set(centerX, floorY + 0.84, centerZ + 5.16);
+      counterTop.castShadow = true;
+      group.add(counterTop);
     });
   }
 
@@ -384,8 +464,80 @@ export class AjitWorld {
     });
   }
 
+  private buildClimbRocks(): void {
+    // Low walkable rock shelves beside the nearest cliff faces (jump up, land on top, walk off).
+    const stone = this.mat("#8f8576");
+    stone.flatShading = true;
+    const rocks: Array<[number, number]> = [[89.8, 27], [89.8, -27], [-89.8, 27], [-89.8, -27]];
+    for (const [x, z] of rocks) {
+      const rock = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.68, .75, 7, 1), stone);
+      rock.name = "climb-rock";
+      rock.position.set(x, .245, z);
+      rock.rotation.y = x * 0.13 + z;
+      rock.castShadow = rock.receiveShadow = true;
+      this.scene.add(rock);
+      this.round(x, z, 1.42, undefined, 0.62);
+      this.addCircleSurface(x, z, 1.22, 0.62);
+      const chip = new THREE.Mesh(new THREE.IcosahedronGeometry(.4, 0), stone);
+      chip.position.set(x + Math.sign(x) * 1.9, .2, z + 1.5);
+      chip.castShadow = true;
+      this.scene.add(chip);
+    }
+  }
+
   private buildTrees(): void {
-    // Original CC0 glTF trees, instanced to keep draw calls low.
+    const pineInner: Array<[number, number]> = [];
+    const pineOuter: Array<[number, number]> = [];
+    const broadInner: Array<[number, number]> = [];
+    const broadOuter: Array<[number, number]> = [];
+    for (const s of [-1, 1]) {
+      for (const z of [-10, 19, 36]) pineInner.push([s * 37, z]);
+      for (const x of [-29, 29]) pineInner.push([x, s * 37]);
+      for (const z of [-10, 19, 36]) broadInner.push([s * 33, z]);
+      for (const x of [-34, 34]) broadInner.push([x, s * 33]);
+      for (const n of [-90, -60, -30, 30, 60, 90]) {
+        pineOuter.push([n, s * 103]);
+        broadOuter.push([s * 103, n]);
+      }
+    }
+    const clearOfCliffs = (x: number, z: number) =>
+      this.miningNodes.every((node) => Math.hypot(node.position.x - x, node.position.z - z) > 9);
+    const place = (name: "tree_pine" | "tree_broadleaf", inner: Array<[number, number]>, outer: Array<[number, number]>) =>
+      loadModel(name).then((scene) => {
+        if (!scene) return false;
+        const mesh = scene.getObjectByProperty("isMesh", true) as THREE.Mesh | undefined;
+        if (!mesh) return false;
+        const batchOf = (points: Array<[number, number]>, baseY: number, cast: boolean) => {
+          if (!points.length) return;
+          const batch = new THREE.InstancedMesh(mesh.geometry, mesh.material as THREE.Material, points.length);
+          batch.name = `${name}-${cast ? "near" : "far"}`;
+          const d = new THREE.Object3D();
+          points.forEach(([x, z], i) => {
+            const scale = name === "tree_pine" ? 5.2 + (i % 5) * 0.4 : 5.4 + (i % 5) * 0.4;
+            d.position.set(x, baseY, z);
+            d.rotation.set(0, i * 1.7 + x * 0.31, 0);
+            d.scale.setScalar(scale);
+            d.updateMatrix();
+            batch.setMatrixAt(i, d.matrix);
+            this.round(x, z, .5);
+          });
+          batch.castShadow = cast;
+          batch.receiveShadow = false;
+          this.scene.add(batch);
+        };
+        batchOf(inner, 0.04, true);
+        batchOf(outer.filter(([x, z]) => clearOfCliffs(x, z)), -0.1, false);
+        return true;
+      });
+    void Promise.all([
+      place("tree_pine", pineInner, pineOuter),
+      place("tree_broadleaf", broadInner, broadOuter),
+    ]).then(([pineOk, broadOk]) => {
+      if (!pineOk && !broadOk) this.spruceFallback();
+    });
+  }
+
+  private spruceFallback(): void {
     new GLTFLoader().load(`${new URL("assets/ajit-spruce.glb",document.baseURI).href}`, (asset) => {
       const locations: Array<[number, number]> = [];
       for (let n = -108; n <= 108; n += 6) {
@@ -408,32 +560,6 @@ export class AjitWorld {
         this.scene.add(trees);
       });
     }, undefined, (error) => console.error("CC0 tree asset could not be loaded", error));
-    for(const file of ["tree_default","tree_pineRoundC"]){
-      const pine=file.includes("pine");
-      void slot(pine?"tree_pine":"tree_broadleaf",file).then(scene=>{
-        if(!scene)return;
-        scene.updateMatrixWorld(true);
-        const points:number[][]=[];
-        for(const s of [-1,1]){
-          for(let n=-96;n<=96;n+=6)if(Math.abs(n)>9)points.push([n,s*(pine?104:101)],[s*(pine?104:101),n]);
-          for(const z of [-35,-23,-8,6,19,29,36])points.push([s*(pine?37:33),z]);
-          for(const x of [-29,-20,-11,11,20,29])points.push([x,s*(pine?38:34)]);
-          if(!pine)for(const x of [-31.5,-12.5,12.5,31.5])points.push([x,12+s*4]);
-        }
-        for(const [x,z] of points)this.round(x,z,.48);
-        scene.traverse(part=>{
-          if(!(part instanceof THREE.Mesh))return;
-          if(scene.userData.original && part.material.metalness>.65){part.material.metalness=0;part.material.color.multiply(new THREE.Color("#9bb860"))}
-          const batch=new THREE.InstancedMesh(part.geometry,part.material,points.length);
-          const d=new THREE.Object3D();
-          points.forEach(([x,z],i)=>{
-            d.position.set(x,0,z);d.scale.setScalar(scene.userData.original?(pine?4:2.45)+i%4*.4:1+i%4*.08);d.rotation.y=i*1.7;d.updateMatrix();
-            batch.setMatrixAt(i,d.matrix.clone().multiply(part.matrixWorld));
-          });
-          batch.castShadow=true; this.scene.add(batch);
-        });
-      });
-    }
   }
 
   private buildMiningNodes(): void {

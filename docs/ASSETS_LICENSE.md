@@ -25,3 +25,17 @@ web/public/assets/에 아래 이름으로 자체 포함된 GLB를 넣고 web에�
 - 각각 완성된 정적 포즈의 독립 모델이며 +Z 정면, +Y 위, 발바닥 원점, 키 약 2.1m입니다. 시설 중심 기준 (0, 0.66, -3.46)에 배치합니다. 건물 모델에 직원은 포함하지 않습니다.
 - 누락 또는 로드 실패 시 기존 SD 캐릭터에 각 복장을 덧붙여 표시합니다.
 
+
+## v3.2 코어 GLB 팩 (Tripo Studio 생성)
+
+| 파일 | 출처 | 라이선스 |
+|---|---|---|
+| char_male.glb, char_female.glb, char_female_rigged.glb | Tripo Studio (Tripo Pro) H3.5 생성·리토폴로지·자동리깅 | 프로젝트 원본 |
+| shop_tools.glb, bank_plaza.glb | Tripo Studio (Tripo Pro) H3.5 생성·리토폴로지 | 프로젝트 원본 |
+| tree_pine.glb, tree_broadleaf.glb | Tripo Studio (Tripo Pro) H3.5 생성·리토폴로지 | 프로젝트 원본 |
+| npc_shop.glb, npc_bank.glb | 미제공 시 기존 여성 캐릭터 + 앞치마·모자/조끼·넥타이 오버레이 폴백 | 프로젝트 원본 |
+
+- 내보내기 원본은 키 1.0 기준이며, 로드 시 `web/src/character.ts`·`world.ts`에서 캐릭터 2.1m, 건물 15×12m(상점 4.9m·은행 4.4m 높이), 나무 5.2~7m로 정규화합니다.
+- 건물 GLB는 정면 출입구가 모델 -X 방향이라 +90° 회전해 광장(+Z)을 향하게 하고, 받침은 기존 `y=0.22` 슬래브 위에 `Box3`로 정확히 내립니다.
+- 텍스처는 모바일 메모리를 위해 로드 시 최대 1024px로 줄입니다(`web/src/assets.ts`).
+- 로드 실패 시 기존 절차적 건물·캐릭터·나무 폴백을 그대로 표시합니다.

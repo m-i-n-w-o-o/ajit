@@ -19,7 +19,12 @@ export interface UIHandlers {
   onCreateFam: () => void;
   onGender: (gender: Gender) => void;
   onNickname: (nickname: string) => void;
+  onChat: (message: string) => void;
+  onSitToggle: () => void;
 }
+
+interface ChatEntry { name: string; text: string; own?: boolean }
+const CHAT_SIZES = ["접힘", "기본", "넓게"];
 
 export class GameUI {
   readonly root: HTMLElement;
@@ -30,6 +35,9 @@ export class GameUI {
   private current="";
   private selected=-1;
   private toastTimer = 0;
+  private speechTimer = 0;
+  private chatSize = 0;
+  private readonly messages: ChatEntry[] = [{ name: "운영안내", text: "이곳은 로컬 미리보기 채팅입니다." }];
 
   constructor(root: HTMLElement, handlers: UIHandlers) {
     this.root = root;
@@ -38,6 +46,8 @@ export class GameUI {
     this.joystick = this.root.querySelector("#joystick")!;
     this.knob = this.root.querySelector("#joystick-knob")!;
     this.bind();
+    this.renderChat();
+    this.setChatSize(0);
     this.root.querySelector<HTMLInputElement>("#nickname-input")!.oninput=e=>{
       const v=(e.target as HTMLInputElement).value;
       this.setText("#length",v.length+" / "+(/[가-힣]/.test(v)?6:10));
@@ -60,6 +70,8 @@ export class GameUI {
       <div class="demo-ribbon">게임 내 가상 재화·현금 환전 불가</div>
 
       <div id="emote-bubble" class="emote-bubble" aria-live="polite"></div>
+      <div id="speech-bubble" class="speech-bubble" aria-live="polite"><span></span></div>
+      <button id="sit-button" class="sit-button hidden" aria-label="의자 앉기"><span class="sit-icon">🪑</span><span id="sit-label">앉기</span></button>
       <section class="side-menu" aria-label="게임 메뉴">
         <button data-panel="shop"><span>${icon("shop")}</span><small>상점</small></button>
         <button data-panel="bank"><span>${icon("bank")}</span><small>은행</small></button>
@@ -87,6 +99,17 @@ export class GameUI {
       </div>
       <div id="emote-palette" class="emote-palette hidden">${emotes}</div>
 
+      <section id="chat-dock" class="chat-dock" data-size="0" aria-label="실시간 채팅">
+        <button id="chat-dock-handle" class="chat-dock-handle" aria-label="채팅창 크기 조절">
+          <span class="chat-dock-grip"></span><span class="chat-dock-title">채팅</span><span id="chat-dock-size" class="chat-dock-size">기본</span><span class="chat-dock-chevron">▾</span>
+        </button>
+        <div id="chat-dock-log" class="chat-dock-log" aria-live="polite"></div>
+        <form id="chat-dock-form" class="chat-dock-form">
+          <input id="chat-dock-input" maxlength="120" placeholder="메시지 입력" autocomplete="off"/>
+          <button type="submit" class="chat-dock-send" aria-label="보내기">보내기</button>
+        </form>
+      </section>
+
       <footer class="bottom-hud">
         <span>PC: WASD · 우클릭 드래그 · 휠 · Space</span>
         <span id="fps-indicator">60fps 목표</span>
@@ -108,7 +131,8 @@ export class GameUI {
     const actions: Record<string,()=>void>={
       "jump-button":this.handlers.onJump,
       "mine-button":this.handlers.onMine,
-      "emote-button":()=>this.root.querySelector("#emote-palette")?.classList.toggle("hidden")
+      "emote-button":()=>this.root.querySelector("#emote-palette")?.classList.toggle("hidden"),
+      "sit-button":this.handlers.onSitToggle
     };
     for(const [id,activate] of Object.entries(actions)){
       const button=this.root.querySelector<HTMLButtonElement>("#"+id)!;
@@ -154,19 +178,112 @@ export class GameUI {
     });
 
     this.root.addEventListener("submit", (event) => {
-      const form = (event.target as HTMLElement).closest<HTMLFormElement>("#chat-form");
+      const form = (event.target as HTMLElement).closest<HTMLFormElement>("#chat-form, #chat-dock-form");
       if (!form) return;
       event.preventDefault();
       const input = form.querySelector<HTMLInputElement>("input");
-      const list = this.root.querySelector("#chat-lines");
       const message = input?.value.trim();
-      if (!message || !list) return;
-      const item = document.createElement("div"); item.className = "chat-line";
-      const name = document.createElement("strong"); name.textContent = this.nickname || "새싹01";
-      const text = document.createElement("span"); text.textContent = message;
-      item.append(name, text); list.append(item); input!.value = "";
-      this.toast("로컬 미리보기 채팅에 표시했어요.");
+      if (!message) return;
+      input!.value = "";
+      this.handlers.onChat(message);
     });
+
+    // Chat dock height: tap cycles 접힘 → 기본 → 넓게, drag resizes smoothly and snaps on release.
+    const handle = this.root.querySelector<HTMLButtonElement>("#chat-dock-handle")!;
+    let drag: { id: number; y: number; from: number; moved: boolean } | null = null;
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, y: event.clientY, from: this.chatSize, moved: false };
+    });
+    handle.addEventListener("pointermove", (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const dy = drag.y - event.clientY;
+      if (Math.abs(dy) > 10) drag.moved = true;
+      if (!drag.moved) return;
+      const dock = this.root.querySelector<HTMLElement>("#chat-dock")!;
+      const raw = Math.max(0, Math.min(132, (drag.from >= 1 ? 62 : 0) + dy));
+      dock.style.setProperty("--chat-log-h", raw + "px");
+    });
+    const finishDrag = (event: PointerEvent) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const moved = drag.moved;
+      drag = null;
+      const dock = this.root.querySelector<HTMLElement>("#chat-dock")!;
+      if (!moved) {
+        this.setChatSize((this.chatSize + 1) % 3);
+        return;
+      }
+      const raw = parseFloat(dock.style.getPropertyValue("--chat-log-h")) || 0;
+      dock.style.removeProperty("--chat-log-h");
+      this.setChatSize(raw < 28 ? 0 : raw < 100 ? 1 : 2);
+    };
+    handle.addEventListener("pointerup", finishDrag);
+    handle.addEventListener("pointercancel", finishDrag);
+  }
+
+  setChatSize(size: number): void {
+    this.chatSize = Math.max(0, Math.min(2, size));
+    const dock = this.root.querySelector<HTMLElement>("#chat-dock");
+    if (!dock) return;
+    dock.dataset.size = String(this.chatSize);
+    this.setText("#chat-dock-size", CHAT_SIZES[this.chatSize]);
+    const log = this.root.querySelector<HTMLElement>("#chat-dock-log");
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  addChat(name: string, text: string, own = false): void {
+    this.messages.push({ name, text, own });
+    if (this.messages.length > 40) this.messages.shift();
+    this.renderChat();
+  }
+
+  private renderChat(): void {
+    const rows = this.messages.map((m) => {
+      const line = document.createElement("div");
+      line.className = "chat-line" + (m.own ? " own" : "");
+      const who = document.createElement("strong");
+      who.textContent = m.name;
+      const body = document.createElement("span");
+      body.textContent = m.text;
+      line.append(who, body);
+      return line;
+    });
+    for (const host of [this.root.querySelector<HTMLElement>("#chat-dock-log"), this.root.querySelector<HTMLElement>("#chat-lines")]) {
+      if (!host) continue;
+      host.replaceChildren(...rows.map((row) => row.cloneNode(true)));
+      host.scrollTop = host.scrollHeight;
+    }
+  }
+
+  showSpeech(text: string): void {
+    const bubble = this.root.querySelector<HTMLElement>("#speech-bubble");
+    if (!bubble) return;
+    const span = bubble.querySelector("span")!;
+    span.textContent = text.length > 46 ? text.slice(0, 45) + "…" : text;
+    bubble.classList.add("show");
+    window.clearTimeout(this.speechTimer);
+    this.speechTimer = window.setTimeout(() => bubble.classList.remove("show"), 4600);
+  }
+
+  positionSpeech(x: number, y: number): void {
+    const bubble = this.root.querySelector<HTMLElement>("#speech-bubble");
+    if (!bubble) return;
+    const half = Math.max(70, bubble.offsetWidth / 2 || 90);
+    const cx = Math.max(half + 6, Math.min(window.innerWidth - half - 6, x));
+    const cy = Math.max(74, Math.min(window.innerHeight - 90, y));
+    bubble.style.left = `${cx}px`;
+    bubble.style.top = `${cy}px`;
+  }
+
+  setSitState(mode: "none" | "near" | "seated"): void {
+    const button = this.root.querySelector<HTMLElement>("#sit-button");
+    if (!button) return;
+    button.classList.toggle("hidden", mode === "none");
+    button.classList.toggle("seated", mode === "seated");
+    this.setText("#sit-label", mode === "seated" ? "일어나기" : "앉기");
+    button.setAttribute("aria-label", mode === "seated" ? "일어나기" : "의자 앉기");
   }
 
   private nickname = "새싹01";
@@ -201,13 +318,14 @@ export class GameUI {
       bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
       shop:{kicker:"수원 광장",title:"상점",content:`<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}팸 만들기<b>50,000원</b></button></div><h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
       build:{kicker:"PLOT-001",title:"한 장씩 쌓는 건축",content:`<p class="panel-copy">내 부지 중심은 서쪽 64m · 북쪽 66m입니다. 부지 안에서 작업하세요.</p><div class="build-actions"><button data-action="remove">마지막 한 장 빼기</button>${bricks.map(k=>`<div>${goods[k][0]} × ${this.snapshot.backpack.filter(i=>i.kind===k).reduce((a,i)=>a+i.amount,0)}</div><div class="shop-grid"><button data-action="build" data-kind="${k}">놓기</button><button data-action="replace" data-kind="${k}">교체</button></div>`).join("")}</div>`},
-      chat: { kicker: "LOCAL PREVIEW", title: "광장 채팅", content: `<div class="chat-tabs"><span class="selected">채널</span><span>팸</span><span>귓속말</span></div><div id="chat-lines" class="chat-lines"><div class="chat-line"><strong>운영안내</strong><span>이곳은 로컬 미리보기 채팅입니다.</span></div></div><form id="chat-form" class="chat-form"><input maxlength="120" placeholder="짧게 인사해 볼까요?"/><button class="primary-button">보내기</button></form><p class="tiny-note">서버 채팅·팸 채팅·귓속말과 금칙어/도배/차단은 Supabase 연결 후 서버 검증으로 활성화합니다.</p>` },
+      chat: { kicker: "LOCAL PREVIEW", title: "광장 채팅", content: `<div class="chat-tabs"><span class="selected">채널</span><span>팸</span><span>귓속말</span></div><div id="chat-lines" class="chat-lines"></div><form id="chat-form" class="chat-form"><input maxlength="120" placeholder="짧게 인사해 볼까요?"/><button class="primary-button">보내기</button></form><p class="tiny-note">서버 채팅·팸 채팅·귓속말과 금칙어/도배/차단은 Supabase 연결 후 서버 검증으로 활성화합니다.</p>` },
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
       ranking: { kicker: "SUWON · CHANNEL 1", title: "들판 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
     };
     const view = views[name] ?? views.shop;
     title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");
     body.innerHTML = view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
+    if (name === "chat") this.renderChat();
     panel.classList.remove("hidden");
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
     reportButton?.addEventListener("click", () => {

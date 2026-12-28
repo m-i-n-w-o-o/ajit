@@ -265,3 +265,39 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
 @media (orientation:landscape) {
   .world-tag { top:auto; bottom:76px; max-width:calc(100vw - 300px); white-space:normal; text-align:center }
 }
+
+
+/* --- v5: speech bubble, live chat dock, sit prompt --- */
+.speech-bubble { position: absolute; z-index: 4; left: 50%; top: 30%; transform: translate(-50%, -100%) scale(.86); opacity: 0; max-width: min(230px, 64vw); padding: 8px 13px; border-radius: 16px; background: #fffdf6; border: 1px solid #e3ddcb; box-shadow: 0 6px 20px rgba(43,58,49,.22); color: #33443c; font-size: 12.5px; font-weight: 700; line-height: 1.35; text-align: center; pointer-events: none; transition: opacity .18s ease, transform .18s ease; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.speech-bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 13px; height: 13px; transform: translateX(-50%) rotate(45deg); background: #fffdf6; border-right: 1px solid #e3ddcb; border-bottom: 1px solid #e3ddcb; }
+.speech-bubble span { position: relative; z-index: 1; }
+.speech-bubble.show { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+
+.chat-dock { --chat-log-h: 44px; position: absolute; z-index: 5; left: 50%; bottom: calc(max(13px, env(safe-area-inset-bottom)) + 54px); width: min(calc(100vw - 228px), 340px); min-width: 120px; transform: translateX(-50%); display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,.7); border-radius: 15px; background: rgba(250,250,241,.9); box-shadow: var(--shadow); overflow: hidden; pointer-events: auto; backdrop-filter: blur(3px); }
+.chat-dock[data-size="2"] { --chat-log-h: 108px; }
+.chat-dock-handle { display: flex; align-items: center; gap: 5px; width: 100%; padding: 5px 8px; border: 0; background: rgba(112,140,112,.14); color: #4c6355; font-size: 9px; font-weight: 800; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.chat-dock-grip { width: 16px; height: 3px; border-radius: 2px; background: #9fb09f; }
+.chat-dock-size { margin-left: auto; color: #708b76; }
+.chat-dock-chevron { font-size: 9px; }
+.chat-dock[data-size="0"] .chat-dock-log { display: none; }
+.chat-dock-log { height: var(--chat-log-h); overflow-y: auto; padding: 5px 8px; display: flex; flex-direction: column; gap: 3px; background: rgba(255,255,250,.65); touch-action: pan-y; overscroll-behavior: contain; }
+.chat-dock-log .chat-line { font-size: 10px; line-height: 1.35; }
+.chat-dock-log .chat-line strong { font-size: 9px; color: #5d7f63; }
+.chat-dock-log .chat-line.own span { color: #2f4b3a; font-weight: 700; }
+.chat-dock-form { display: flex; gap: 4px; padding: 4px 5px; border-top: 1px solid rgba(120,140,120,.16); }
+.chat-dock-form input { flex: 1; min-width: 0; width: auto; padding: 6px 8px; border: 1px solid #d9e1d6; border-radius: 9px; background: white; color: var(--ink); font-size: 11px; outline: none; }
+.chat-dock-send { flex: 0 0 auto; min-height: 30px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--green-dark); color: #fffdf4; font-size: 10px; font-weight: 800; }
+
+.sit-button { position: absolute; z-index: 5; right: max(22px, calc(env(safe-area-inset-right) + 22px)); bottom: calc(max(34px, env(safe-area-inset-bottom)) + 140px); display: flex; align-items: center; gap: 5px; padding: 8px 13px; border: 1px solid rgba(255,255,255,.82); border-radius: 99px; background: #fff6dc; box-shadow: var(--shadow); color: #5a4426; font-size: 11px; font-weight: 800; touch-action: none; user-select: none; -webkit-user-select: none; animation: sit-pop .18s ease both; }
+.sit-button:active { transform: scale(.94); }
+.sit-button.seated { background: #dfeede; color: #38553f; }
+.sit-button > * { pointer-events: none; }
+.sit-icon { font-size: 14px; line-height: 1; }
+@keyframes sit-pop { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
+#overlay:has(#emote-palette:not(.hidden)) .sit-button { display: none; }
+
+.toast { bottom: 124px; }
+@media (orientation: landscape) {
+  .world-tag { top: 70px; bottom: auto; max-width: calc(100vw - 320px); }
+  .chat-dock { width: min(38vw, 320px); }
+}

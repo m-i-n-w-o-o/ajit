@@ -4,7 +4,7 @@ import { ChibiCharacter, type EmoteName, type Gender } from "./character";
 import { InputController } from "./input";
 import type { ResourceKind, ResourceStack, GameSnapshot } from "./types";
 import { GameUI, type UIHandlers } from "./ui";
-import { AjitWorld } from "./world";
+import { AjitWorld, type Bench } from "./world";
 import "./styles.css";
 
 const root = document.querySelector<HTMLElement>("#game-shell")!;
@@ -28,6 +28,8 @@ const handlers: UIHandlers = {
   onCreateFam: () => game?.createFam(),
   onGender: (gender) => game?.setGender(gender),
   onNickname: (nickname) => game?.start(nickname),
+  onChat: (message) => game?.sendChat(message),
+  onSitToggle: () => game?.toggleSit(),
 };
 
 const ui = new GameUI(overlay, handlers);
@@ -48,6 +50,9 @@ class AjitGame {
   private readonly playerPosition = new THREE.Vector3(-21, .04, 23);
   private velocityY = 0;
   private grounded = true;
+  private seated: Bench | null = null;
+  private nearBench: Bench | null = null;
+  private sitUiMode: "none" | "near" | "seated" = "none";
   private started = false;
   private nickname = "새싹01";
   private gender: Gender = "male";
@@ -98,13 +103,13 @@ class AjitGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.16;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     worldRoot.append(this.renderer.domElement);
 
     this.scene.background = new THREE.Color("#d7e9e4");
-    const hemi = new THREE.HemisphereLight("#f5f8ff", "#84946c", 1.8);
+    const hemi = new THREE.HemisphereLight("#ffffff", "#9aa77d", 2.05);
     this.scene.add(hemi);
     const sun = this.sun;
     sun.position.set(-45, 85, 35);
@@ -146,11 +151,68 @@ class AjitGame {
   }
 
   jump(): void {
-    if (!this.started || !this.grounded) return;
+    if (!this.started) return;
+    if (this.seated) { this.standUp(); return; }
+    if (!this.grounded) return;
     this.stopMining();
     this.velocityY = 6.8;
     this.grounded = false;
     this.player.trigger("jump");
+  }
+
+  sendChat(message: string): void {
+    ui.addChat(this.nickname, message, true);
+    ui.showSpeech(message);
+  }
+
+  debugTeleport(x: number, z: number, yaw?: number, pitch?: number, distance?: number): void {
+    if (this.seated) this.standUp();
+    this.playerPosition.set(x, this.world.supportHeight(x, z, 5), z);
+    this.velocityY = 0; this.grounded = true; this.started = true;
+    if (yaw !== undefined) this.input.yaw = yaw;
+    if (pitch !== undefined) this.input.pitch = pitch;
+    if (distance !== undefined) this.input.distance = distance;
+    this.player.root.position.copy(this.playerPosition);
+  }
+
+  debugState() {
+    return { x: this.playerPosition.x, y: this.playerPosition.y, z: this.playerPosition.z, grounded: this.grounded, seated: !!this.seated, nearBench: this.nearBench ? [this.nearBench.x, this.nearBench.z] : null };
+  }
+
+  debugStaff() {
+    return this.world.staff.map((s) => ({ shop: s.shop, pos: s.npc.position.toArray().map((v) => Math.round(v * 100) / 100), children: s.npc.children.length, visible: s.npc.visible }));
+  }
+
+  private seatPosition(bench: Bench): THREE.Vector3 {
+    // Root (feet origin) so the folded hips rest on the seat top with the shins hanging clear of the front edge.
+    const rootY = bench.seatY + 0.095 - 0.25 * 2.1;
+    return new THREE.Vector3(bench.x, rootY, bench.z + 0.05);
+  }
+
+  private sitOn(bench: Bench): void {
+    this.stopMining();
+    this.seated = bench;
+    this.velocityY = 0;
+    this.grounded = true;
+    this.player.root.rotation.y = bench.facing;
+    this.player.setSeated(true, false);
+  }
+
+  standUp(): void {
+    if (!this.seated) return;
+    const bench = this.seated;
+    this.seated = null;
+    this.player.setSeated(false, false);
+    this.playerPosition.set(bench.x, this.world.supportHeight(bench.x, bench.z + 1.1, 1), bench.z + 1.15);
+    this.velocityY = 0;
+    this.grounded = true;
+  }
+
+  toggleSit(): void {
+    if (!this.started) return;
+    if (this.seated) { this.standUp(); return; }
+    const bench = this.world.nearestBench(this.playerPosition, 2.35);
+    if (bench) this.sitOn(bench);
   }
 
   private hits=0;
@@ -217,6 +279,15 @@ class AjitGame {
 
   emote(name: EmoteName): void {
     if (!this.started) return;
+    if (name === "sit") {
+      if (this.seated) { this.standUp(); return; }
+      const bench = this.world.nearestBench(this.playerPosition, 2.35);
+      if (bench) { this.sitOn(bench); return; }
+      if (this.player.getAction() === "sit") { this.player.setSeated(false, true); return; }
+      this.player.playEmote("sit");
+      return;
+    }
+    if (this.seated) this.standUp();
     this.player.playEmote(name);
   }
 
@@ -313,6 +384,17 @@ class AjitGame {
 
   private updateMovement(input: ReturnType<InputController["frame"]>, dt: number): number {
     const intentLength = Math.hypot(input.moveX, input.moveZ);
+    if (this.seated) {
+      const target = this.seatPosition(this.seated);
+      const k = Math.min(1, dt * 16);
+      this.playerPosition.lerp(target, k);
+      this.velocityY = 0;
+      this.grounded = true;
+      this.player.root.position.copy(this.playerPosition);
+      this.player.root.rotation.y = this.seated.facing;
+      if (this.started && (intentLength > 0.5 || input.jumpPressed)) this.standUp();
+      return 0;
+    }
     if (this.started) {
       // Camera offset is (sin yaw, -cos yaw). Screen right is forward × up.
       const sin=Math.sin(input.yaw), cos=Math.cos(input.yaw);
@@ -326,15 +408,37 @@ class AjitGame {
       if (input.interactPressed) this.interact();
     }
 
-    this.velocityY -= 17.5 * dt;
-    this.playerPosition.y += this.velocityY * dt;
-    const {x,z}=this.playerPosition;
-    const floor = Math.abs(Math.abs(x)-22)<7.5 && Math.abs(z-12)<6 ? .22 :
-      Math.hypot(x,z)<7 ? .51 : Math.max(Math.abs(x),Math.abs(z))<40 ? .04 : 0;
-    if (this.playerPosition.y <= floor) {
-      this.playerPosition.y = floor;
-      this.velocityY = 0;
-      this.grounded = true;
+    const { x, z } = this.playerPosition;
+    const STEP = 0.32;
+    if (this.grounded) {
+      // Follow the terrain height: step up small ledges/steps/rings, step down, or start falling off an edge.
+      const support = this.world.supportHeight(x, z, this.playerPosition.y + STEP);
+      const diff = support - this.playerPosition.y;
+      if (diff > 0.001) {
+        this.playerPosition.y = Math.min(support, this.playerPosition.y + Math.max(diff * 12 * dt, 1.2 * dt));
+      } else if (diff < -0.001) {
+        if (-diff <= STEP) {
+          this.playerPosition.y = Math.max(support, this.playerPosition.y - Math.max(-diff * 12 * dt, 1.5 * dt));
+        } else {
+          this.grounded = false;
+          this.velocityY = 0;
+        }
+      }
+      if (this.grounded) this.velocityY = 0;
+    }
+    if (!this.grounded) {
+      const previousY = this.playerPosition.y;
+      this.velocityY -= 17.5 * dt;
+      this.playerPosition.y += this.velocityY * dt;
+      if (this.velocityY <= 0) {
+        // Land cleanly on the highest walkable surface underneath (ground, plaza rings, bench seat, cliff shelf).
+        const landTop = this.world.supportHeight(x, z, previousY + 0.06);
+        if (this.playerPosition.y <= landTop) {
+          this.playerPosition.y = landTop;
+          this.velocityY = 0;
+          this.grounded = true;
+        }
+      }
     }
     this.player.root.position.copy(this.playerPosition);
     return intentLength;
@@ -367,6 +471,8 @@ class AjitGame {
     this.camera.updateMatrixWorld();
     const emotePoint = this.playerPosition.clone().add(new THREE.Vector3(0, 2.45, 0)).project(this.camera);
     ui.positionEmote((emotePoint.x * 0.5 + 0.5) * window.innerWidth, (-emotePoint.y * 0.5 + 0.5) * window.innerHeight);
+    const speechPoint = this.playerPosition.clone().add(new THREE.Vector3(0, 2.72, 0)).project(this.camera);
+    ui.positionSpeech((speechPoint.x * 0.5 + 0.5) * window.innerWidth, (-speechPoint.y * 0.5 + 0.5) * window.innerHeight);
   }
 
   private fadeMesh(mesh: THREE.Mesh): void {
@@ -451,6 +557,10 @@ class AjitGame {
     const input = this.input.frame();
     const moveAmount = this.updateMovement(input, dt);
     this.updateMining(performance.now(),moveAmount);
+    const bench = this.seated ?? (this.started ? this.world.nearestBench(this.playerPosition, 2.35) : null);
+    this.nearBench = bench;
+    const sitMode: "none" | "near" | "seated" = this.seated ? "seated" : bench ? "near" : "none";
+    if (sitMode !== this.sitUiMode) { this.sitUiMode = sitMode; ui.setSitState(sitMode); }
     this.sun.target.position.set(this.playerPosition.x, 0, this.playerPosition.z);
     this.sun.position.set(this.playerPosition.x - 45, 85, this.playerPosition.z + 35);
     this.player.update(dt, performance.now(), moveAmount, this.grounded);
@@ -474,3 +584,13 @@ try {
   console.error(error);
   root.innerHTML = `<div style="padding:2rem;color:#33443c;font-family:system-ui"><h1>3D 월드를 시작하지 못했어요</h1><p>WebGL을 지원하는 최신 브라우저에서 열어 주세요.</p></div>`;
 }
+
+// Lightweight hook for automated preview verification (does nothing in normal play).
+(window as unknown as { __ajit?: unknown }).__ajit = {
+  teleport: (x: number, z: number, yaw?: number, pitch?: number, distance?: number) => game?.debugTeleport(x, z, yaw, pitch, distance),
+  chat: (text: string) => game?.sendChat(text),
+  toggleSit: () => game?.toggleSit(),
+  dock: (size: number) => ui.setChatSize(size),
+  state: () => game?.debugState(),
+  staff: () => game?.debugStaff(),
+};
