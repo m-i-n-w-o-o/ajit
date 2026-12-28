@@ -1,0 +1,119 @@
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to TestFlight when all signing secrets are configured
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build and sync bundled web assets
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          npm ci
+          npm run ios:sync
+          grep -F 'src="./assets/' ios/App/App/public/index.html
+          diff -qr -x cordova.js -x cordova_plugins.js dist ios/App/App/public
+
+      - name: Choose signing mode
+        id: signing
+        env:
+          READY: ${{ inputs.upload && secrets.IOS_DIST_P12_BASE64 != '' && secrets.IOS_DIST_P12_PASSWORD != '' && secrets.IOS_PROFILE_BASE64 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_PRIVATE_KEY_BASE64 != '' }}
+        run: echo "ready=$READY" >> "$GITHUB_OUTPUT"
+
+      - name: Compile for iOS without signing
+        if: steps.signing.outputs.ready != 'true'
+        run: |
+          set -euo pipefail
+          echo "::notice::Upload disabled or signing secrets missing. Compile only."
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+          echo "Unsigned Release compile passed. No TestFlight upload." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Archive and upload to TestFlight
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d "$RUNNER_TEMP/ajit.XXXXXX")
+          keychain="$tmp/signing.keychain-db"
+          cleanup() {
+            security delete-keychain "$keychain" 2>/dev/null || true
+            if [[ -n "${installed_profile:-}" ]]; then rm -f "$installed_profile"; fi
+            rm -rf "$tmp"
+          }
+          trap cleanup EXIT
+
+          printf '%s' "$IOS_DIST_P12_BASE64" | base64 -D > "$tmp/dist.p12"
+          printf '%s' "$IOS_PROFILE_BASE64" | base64 -D > "$tmp/app.mobileprovision"
+          printf '%s' "$ASC_PRIVATE_KEY_BASE64" | base64 -D > "$tmp/AuthKey.p8"
+          unset IOS_DIST_P12_BASE64 IOS_PROFILE_BASE64 ASC_PRIVATE_KEY_BASE64
+          security cms -D -i "$tmp/app.mobileprovision" > "$tmp/profile.plist"
+          uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$tmp/profile.plist")
+          team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$tmp/profile.plist")
+          app=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$tmp/profile.plist")
+          [[ "$app" == *.kr.ajit.app ]] || { echo "::error::Wrong app profile"; exit 1; }
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          installed_profile="$profiles/$uuid.mobileprovision"
+          cp "$tmp/app.mobileprovision" "$installed_profile"
+
+          password=$(openssl rand -hex 32)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$tmp/dist.p12" -k "$keychain" -P "$IOS_DIST_P12_PASSWORD" -T /usr/bin/codesign
+          unset IOS_DIST_P12_PASSWORD
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain"
+
+          # Scope manual signing to the app target, never to Swift packages.
+          sed -i '' "s/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = $team; CODE_SIGN_IDENTITY = \"Apple Distribution\"; PROVISIONING_PROFILE_SPECIFIER = \"$uuid\";/" ios/App/App.xcodeproj/project.pbxproj
+          build_number="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$tmp/App.xcarchive" \
+            CURRENT_PROJECT_VERSION="$build_number" archive
+
+          plutil -create xml1 "$tmp/export.plist"
+          plutil -insert method -string app-store-connect "$tmp/export.plist"
+          plutil -insert destination -string upload "$tmp/export.plist"
+          plutil -insert signingStyle -string manual "$tmp/export.plist"
+          plutil -insert teamID -string "$team" "$tmp/export.plist"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$tmp/export.plist"
+          plutil -insert provisioningProfiles -json "{\"kr.ajit.app\":\"$uuid\"}" "$tmp/export.plist"
+          xcodebuild -exportArchive -archivePath "$tmp/App.xcarchive" \
+            -exportOptionsPlist "$tmp/export.plist" -exportPath "$tmp/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$tmp/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded kr.ajit.app build $build_number to App Store Connect." >> "$GITHUB_STEP_SUMMARY"
