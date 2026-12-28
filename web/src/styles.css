@@ -178,12 +178,18 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
 }
 
 @media (max-height: 500px) {
-  .side-menu { top: 53%; gap: 4px; }
-  .side-menu button { min-height: 41px; }
+  .side-menu { top: 72px; left: max(12px, env(safe-area-inset-left)); gap: 8px; transform: none; }
+  .side-menu button { width: 44px; min-height: 36px; padding: 2px; border-radius: 10px; }
+  .side-menu button span { font-size: 15px; }
+  .side-menu button small { font-size: 8px; }
   .stick-base { width: 88px; height: 88px; bottom: 24px; }
   .action-cluster { bottom: 20px; grid-template-columns: 47px 47px; grid-template-rows: 47px 47px; }
   .action-button { width: 47px; height: 47px; }
   .jump-action { width: 51px; height: 51px; }
   .quick-hud { bottom: 9px; }
   .panel { max-height: 86vh; }
+}
+
+@media (pointer: coarse) {
+  .bottom-hud > span:first-child { display: none; }
 }

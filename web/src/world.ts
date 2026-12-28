@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Plot, ResourceKind } from "./types";
 
 const WORLD_EDGE = 130;
@@ -32,6 +33,33 @@ export class AjitWorld {
     return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02, flatShading: false });
   }
 
+  private surface(kind: "grass" | "paving"): THREE.MeshStandardMaterial {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+    let seed = 9137;
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    ctx.fillStyle = kind === "grass" ? "#9ab777" : "#c8bda9";
+    ctx.fillRect(0, 0, 256, 256);
+    if (kind === "grass") {
+      for (let i = 0; i < 13000; i++) {
+        ctx.fillStyle = ["#8da96d", "#a5c285", "#95b374", "#b0c78a"][Math.floor(random() * 4)];
+        ctx.fillRect(random() * 256, random() * 256, 1 + random() * 2, 1 + random() * 3);
+      }
+    } else {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        ctx.fillStyle = ["#cfc4b0", "#c4b9a7", "#d3c8b5", "#c8bfaf"][Math.floor(random() * 4)];
+        ctx.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
+      }
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(kind === "grass" ? 52 : 10, kind === "grass" ? 52 : 10);
+    map.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({ map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  }
+
   private addBox(
     name: string,
     x: number,
@@ -61,7 +89,7 @@ export class AjitWorld {
     this.scene.background = new THREE.Color("#d7e9e4");
     this.scene.fog = new THREE.Fog("#d7e9e4", 185, 410);
 
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_EDGE * 2, WORLD_EDGE * 2), this.mat("#b4c89e"));
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_EDGE * 2, WORLD_EDGE * 2), this.surface("grass"));
     grass.name = "world-ground";
     grass.rotation.x = -Math.PI / 2;
     grass.position.y = -0.13;
@@ -101,14 +129,15 @@ export class AjitWorld {
 
   private buildRoadsAndPlaza(): void {
     const asphalt = this.mat("#6f7978");
-    const walk = this.mat("#d7d1c4");
+    const walk = this.surface("paving");
     const stone = this.mat("#c7c2b5");
 
     // Two loop roads leave generous access lanes around the protected centre.
     this.addBox("road-north", 0, 0.01, -52, 210, 0.04, 7, "#5c6766");
     this.addBox("road-south", 0, 0.01, 52, 210, 0.04, 7, "#5c6766");
-    this.addBox("road-east", 52, 0.01, 0, 7, 0.04, 210, "#5c6766");
-    this.addBox("road-west", -52, 0.01, 0, 7, 0.04, 210, "#5c6766");
+    for (const x of [-52, 52]) for (const [z, length] of [[0, 97], [-79.25, 47.5], [79.25, 47.5]]) {
+      this.addBox("road-vertical", x, 0.01, z, 7, 0.04, length, "#505c60");
+    }
 
     // Paving sits 0.04 m above the grass to keep overlapping surfaces apart.
     const plaza = new THREE.Mesh(new THREE.PlaneGeometry(PLAZA_EDGE, PLAZA_EDGE), walk);
@@ -130,10 +159,10 @@ export class AjitWorld {
     this.addBox("landmark-edge-w", -12, 0.12, 0, 0.22, 0.12, 24, "#a9a397");
 
     // Small entrance roads and white zebra marks.
-    this.addBox("entry-road-n", 0, 0.015, -47, 10, 0.04, 11, "#697372");
-    this.addBox("entry-road-s", 0, 0.015, 47, 10, 0.04, 11, "#697372");
-    this.addBox("entry-road-e", 47, 0.015, 0, 11, 0.04, 10, "#697372");
-    this.addBox("entry-road-w", -47, 0.015, 0, 11, 0.04, 10, "#697372");
+    this.addBox("entry-road-n", 0, 0.015, -46, 10, 0.04, 5, "#505c60");
+    this.addBox("entry-road-s", 0, 0.015, 46, 10, 0.04, 5, "#505c60");
+    this.addBox("entry-road-e", 46, 0.015, 0, 5, 0.04, 10, "#505c60");
+    this.addBox("entry-road-w", -46, 0.015, 0, 5, 0.04, 10, "#505c60");
     const stripeGeo = new THREE.BoxGeometry(0.65, 0.035, 0.11);
     const stripe = new THREE.InstancedMesh(stripeGeo, this.mat("#f4f1e7"), 48);
     stripe.name = "crosswalk-stripes";
@@ -151,6 +180,18 @@ export class AjitWorld {
     stripe.instanceMatrix.needsUpdate = true;
     stripe.receiveShadow = true;
     this.scene.add(stripe);
+
+    const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(2.1, 0.018, 0.13), this.mat("#eee9d8"), 160);
+    let dashCount = 0;
+    for (const edge of [-52, 52]) for (let n = -101; n <= 101; n += 4) {
+      if (Math.abs(Math.abs(n) - 52) < 8 || Math.abs(n) < 7) continue;
+      for (const vertical of [false, true]) {
+        dummy.position.set(vertical ? edge : n, 0.05, vertical ? n : edge);
+        dummy.rotation.y = vertical ? Math.PI / 2 : 0;
+        dummy.updateMatrix(); dashes.setMatrixAt(dashCount++, dummy.matrix);
+      }
+    }
+    dashes.count = dashCount; dashes.instanceMatrix.needsUpdate = true; this.scene.add(dashes);
 
     // Sidewalk around the plaza, slightly above the road surface.
     this.addBox("walkway-north", 0, 0.045, -43, 80, 0.04, 1.4, "#c8c4b9");
@@ -195,6 +236,20 @@ export class AjitWorld {
     const labelSprite = this.makeLabel(label);
     labelSprite.position.set(0, 2.05, 5.96);
     group.add(labelSprite);
+
+    const fixture = (sx: number, sy: number, sz: number, x: number, y: number, z: number, tint: string) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), this.mat(tint));
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+    };
+    // Cream plaster, timber frames, display shelves and a metal safe.
+    fixture(15.2, 0.18, 0.48, 0, 2.55, -5.7, "#765641");
+    for (const x of [-6.9, -3.5, 0, 3.5, 6.9]) fixture(0.16, 2.35, 0.16, x, 1.4, -5.46, "#8b694d");
+    for (const y of [0.72, 1.48, 2.18]) fixture(10.5, 0.12, 0.75, -1.5, y, -4.95, "#986e49");
+    fixture(7.35, 0.16, 1.55, 0, 1.32, -2.1, "#d4b38a");
+    fixture(1.5, 1.4, 1.05, 5.5, 0.95, -4.55, "#667b7a");
+    fixture(1.16, 1.04, 0.08, 5.5, 0.95, -3.99, "#849795");
+    fixture(0.16, 0.35, 0.14, 5.86, 0.96, -3.91, "#d1b27e");
+    for (const x of [-7.25, 7.25]) fixture(0.28, 0.2, 11.5, x, 2.55, 0, "#765641");
 
     // Shelves and resource props.
     for (let n = 0; n < 5; n++) {
@@ -286,6 +341,29 @@ export class AjitWorld {
   }
 
   private buildTrees(): void {
+    // Original CC0 glTF trees, instanced to keep draw calls low.
+    new GLTFLoader().load(`${new URL('../', import.meta.url).pathname}assets/ajit-spruce.glb`, (asset) => {
+      const locations: Array<[number, number]> = [];
+      for (let n = -108; n <= 108; n += 6) {
+        if (Math.abs(n) < 12) continue;
+        locations.push([n, -109], [n, 109], [-109, n], [109, n]);
+      }
+      asset.scene.updateMatrixWorld(true);
+      asset.scene.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        const trees = new THREE.InstancedMesh(part.geometry, part.material, locations.length);
+        const dummy = new THREE.Object3D();
+        locations.forEach(([x, z], i) => {
+          dummy.position.set(x, -0.12, z);
+          dummy.rotation.y = i * 2.4;
+          dummy.scale.setScalar(0.85 + (i % 5) * 0.12);
+          dummy.updateMatrix();
+          trees.setMatrixAt(i, dummy.matrix.clone().multiply(part.matrixWorld));
+        });
+        trees.castShadow = true; trees.receiveShadow = true;
+        this.scene.add(trees);
+      });
+    }, undefined, (error) => console.error("CC0 tree asset could not be loaded", error));
     const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.35, 3.2, 7);
     const crownGeometry = new THREE.IcosahedronGeometry(2.2, 1);
     const trunkMaterial = this.mat("#806047");

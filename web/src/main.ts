@@ -37,6 +37,7 @@ class AjitGame {
   private readonly input: InputController;
   private readonly raycaster = new THREE.Raycaster();
   private readonly clock = new THREE.Clock();
+  private readonly sun = new THREE.DirectionalLight("#fff0d1", 2.65);
   private readonly fades = new Map<THREE.Material, { opacity: number; transparent: boolean; depthWrite: boolean }>();
   private readonly pack: ResourceStack[] = [];
   private readonly bank: ResourceStack[] = [];
@@ -62,23 +63,25 @@ class AjitGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     worldRoot.append(this.renderer.domElement);
 
     this.scene.background = new THREE.Color("#d7e9e4");
-    const hemi = new THREE.HemisphereLight("#f2f8ef", "#70816f", 2.15);
+    const hemi = new THREE.HemisphereLight("#f5f8ff", "#84946c", 1.8);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight("#fff0d1", 3.15);
+    const sun = this.sun;
     sun.position.set(-45, 85, 35);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
-    sun.shadow.camera.top = 95; sun.shadow.camera.bottom = -95;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -52; sun.shadow.camera.right = 52;
+    sun.shadow.camera.top = 52; sun.shadow.camera.bottom = -52;
     sun.shadow.camera.near = 1; sun.shadow.camera.far = 220;
-    sun.shadow.bias = -0.00025;
-    this.scene.add(sun);
+    sun.shadow.bias = -0.00008;
+    sun.shadow.normalBias = 0.035;
+    sun.shadow.camera.updateProjectionMatrix();
+    this.scene.add(sun, sun.target);
 
     this.world = new AjitWorld(this.scene);
     this.player.root.position.copy(this.playerPosition);
@@ -383,6 +386,8 @@ class AjitGame {
     const dt = Math.min(0.05, this.clock.getDelta());
     const input = this.input.frame();
     const moveAmount = this.updateMovement(input, dt);
+    this.sun.target.position.set(this.playerPosition.x, 0, this.playerPosition.z);
+    this.sun.position.set(this.playerPosition.x - 45, 85, this.playerPosition.z + 35);
     this.player.update(dt, performance.now(), moveAmount, this.grounded);
     this.updateCamera(input);
     this.renderer.render(this.scene, this.camera);

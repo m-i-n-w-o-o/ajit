@@ -43,6 +43,8 @@ export class ChibiCharacter {
   private landedAt = -10_000;
   private gender: Gender = "male";
   private readonly bodyMesh: THREE.Mesh;
+  private readonly shortHair = new THREE.Group();
+  private readonly longHair = new THREE.Group();
 
   constructor(gender: Gender = "male") {
     this.gender = gender;
@@ -86,6 +88,28 @@ export class ChibiCharacter {
     fringe.scale.set(1.2, 0.43, 0.44);
     fringe.position.set(0, 0.24, 0.36);
     this.headPivot.add(fringe);
+    this.headPivot.add(this.shortHair, this.longHair);
+    const lockGeometry = new THREE.SphereGeometry(1, 10, 8);
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI * 2 / 9;
+      const lock = part(lockGeometry, hair, "short-hair-lock");
+      lock.scale.set(0.14, 0.24, 0.13);
+      lock.position.set(Math.sin(a) * 0.32, 0.32, Math.cos(a) * 0.32);
+      lock.rotation.set(0.35 * Math.cos(a), 0, -0.4 * Math.sin(a));
+      this.shortHair.add(lock);
+    }
+    for (const x of [-0.4, -0.23, 0, 0.23, 0.4]) {
+      const lock = part(lockGeometry, hair, "bob-hair-lock");
+      lock.scale.set(0.15, 0.39, 0.17);
+      lock.position.set(x, -0.06, -0.29 + Math.abs(x) * 0.4);
+      this.longHair.add(lock);
+    }
+    for (const x of [-0.45, 0.45]) {
+      const ear = part(new THREE.SphereGeometry(0.105, 12, 9), skin, "ear");
+      ear.scale.set(0.8, 1.15, 0.9); ear.position.set(x, -0.06, 0); this.headPivot.add(ear);
+    }
+    this.longHair.visible = gender === "female";
+    this.shortHair.visible = gender === "male";
 
     for (const x of [-0.17, 0.17]) {
       const eyeWhite = part(new THREE.SphereGeometry(0.095, 10, 8), white, "eye-white");
@@ -174,6 +198,8 @@ export class ChibiCharacter {
 
   setGender(gender: Gender): void {
     this.gender = gender;
+    this.shortHair.visible = gender === "male";
+    this.longHair.visible = gender === "female";
     const shirt = this.bodyMesh.material as THREE.MeshStandardMaterial;
     shirt.color.set(gender === "male" ? "#8b9674" : "#c88b77");
   }
