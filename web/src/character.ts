@@ -1,3 +1,4 @@
+import {slot} from "./slots";
 import * as THREE from "three";
 
 export type CharacterAction = "idle" | "walk" | "run" | "jump" | "mine" | "deposit" | "emote" | "sit";
@@ -14,16 +15,34 @@ export const EMOTES: Array<{ id: EmoteName; label: string; icon: string }> = [
   { id: "sit", label: "앉기", icon: "🪑" },
 ];
 
-function roundedMaterial(color: number | string, roughness = 0.82): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
-}
-
-function part(geometry: THREE.BufferGeometry, material: THREE.Material, name: string): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = name;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+function paintedTexture(face: boolean) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024; canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = face ? "#ffc49f" : "#eed2a1";
+  ctx.fillRect(0,0,1024,512);
+  if (face) {
+    const oval = (x:number,y:number,w:number,h:number,color:string) => {
+      ctx.fillStyle=color; ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,Math.PI*2); ctx.fill();
+    };
+    ctx.lineCap="round";
+    for (const side of [-1,1]) {
+      const x=256+side*62;
+      const blush=ctx.createRadialGradient(x+side*25,302,0,x+side*25,302,33);
+      blush.addColorStop(0,"#ff856dba"); blush.addColorStop(1,"#ff856d00");
+      ctx.fillStyle=blush; ctx.fillRect(x+side*25-34,268,68,68);
+      oval(x,265,29,36,"#452821"); oval(x,270,29,34,"#fff6e9");
+      oval(x-side*3,270,21,31,"#321e1c"); oval(x-side*3,282,16,16,"#814b33");
+      oval(x-side*3,266,14,23,"#251719"); oval(x-6,252,6,8,"white"); oval(x+7,285,3,3,"white");
+      ctx.strokeStyle="#57332b"; ctx.lineWidth=7; ctx.beginPath();ctx.moveTo(x-21,214);ctx.quadraticCurveTo(x,202,x+21,214);ctx.stroke();
+    }
+    ctx.strokeStyle="#90442e";ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(231,329);ctx.quadraticCurveTo(256,344,281,329);ctx.stroke();
+  } else {
+    ctx.fillStyle="#88592835";
+    for(let i=0;i<1024;i+=5)ctx.fillRect(i,0,2,512);
+    for(let i=0;i<512;i+=4)ctx.fillRect(0,i,1024,1);
+  }
+  const map=new THREE.CanvasTexture(canvas); map.colorSpace=THREE.SRGBColorSpace; return map;
 }
 
 export class ChibiCharacter {
@@ -42,166 +61,36 @@ export class ChibiCharacter {
   private wasAirborne = false;
   private landedAt = -10_000;
   private gender: Gender = "male";
-  private readonly bodyMesh: THREE.Mesh;
-  private readonly shortHair = new THREE.Group();
-  private readonly longHair = new THREE.Group();
+  private readonly models = new Map<Gender,Promise<THREE.Group>>();
 
   constructor(gender: Gender = "male") {
-    this.gender = gender;
-    this.root.name = "original-ajit-player-chibi";
-    this.root.position.y = 0;
-
-    const skin = roundedMaterial("#d99d78");
-    const hair = roundedMaterial("#554231");
-    const shirt = roundedMaterial(gender === "male" ? "#8b9674" : "#c88b77");
-    const pants = roundedMaterial(gender === "male" ? "#75604e" : "#587c72");
-    const packMat = roundedMaterial("#8b684a");
-    const bootMat = roundedMaterial("#b9916d");
-    const white = new THREE.MeshStandardMaterial({ color: "#fff8e8", roughness: 0.65 });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: "#362d28", roughness: 0.6 });
-    const geometry = new THREE.SphereGeometry(1, 16, 12);
-
-    this.bodyPivot.name = "body-pivot";
-    this.bodyPivot.position.y = 0.76;
-    this.root.add(this.bodyPivot);
-    const torso = part(new THREE.CapsuleGeometry(0.27, 0.42, 4, 8), shirt, "short-shirt");
-    torso.position.y = 0.44;
-    torso.scale.set(1, 0.93, 0.8);
-    this.bodyMesh = torso;
-    this.bodyPivot.add(torso);
-    const belt = part(new THREE.TorusGeometry(0.24, 0.055, 6, 12), roundedMaterial("#665344"), "cloth-belt");
-    belt.rotation.x = Math.PI / 2;
-    belt.position.y = 0.18;
-    this.bodyPivot.add(belt);
-
-    this.headPivot.name = "head-pivot";
-    this.headPivot.position.y = 1.34;
-    this.root.add(this.headPivot);
-    const head = part(new THREE.SphereGeometry(0.47, 20, 16), skin, "large-round-head");
-    head.scale.set(1.03, 0.98, 0.94);
-    this.headPivot.add(head);
-    const hairCap = part(new THREE.SphereGeometry(0.48, 16, 10, 0, Math.PI * 2, 0, 1.72), hair, "original-short-hair-cap");
-    hairCap.position.y = 0.08;
-    hairCap.rotation.x = -0.03;
-    this.headPivot.add(hairCap);
-    const fringe = part(new THREE.SphereGeometry(0.3, 12, 8), hair, "soft-fringe");
-    fringe.scale.set(1.2, 0.43, 0.44);
-    fringe.position.set(0, 0.24, 0.36);
-    this.headPivot.add(fringe);
-    this.headPivot.add(this.shortHair, this.longHair);
-    const lockGeometry = new THREE.SphereGeometry(1, 10, 8);
-    for (let i = 0; i < 9; i++) {
-      const a = i * Math.PI * 2 / 9;
-      const lock = part(lockGeometry, hair, "short-hair-lock");
-      lock.scale.set(0.14, 0.24, 0.13);
-      lock.position.set(Math.sin(a) * 0.32, 0.32, Math.cos(a) * 0.32);
-      lock.rotation.set(0.35 * Math.cos(a), 0, -0.4 * Math.sin(a));
-      this.shortHair.add(lock);
-    }
-    for (const x of [-0.4, -0.23, 0, 0.23, 0.4]) {
-      const lock = part(lockGeometry, hair, "bob-hair-lock");
-      lock.scale.set(0.15, 0.39, 0.17);
-      lock.position.set(x, -0.06, -0.29 + Math.abs(x) * 0.4);
-      this.longHair.add(lock);
-    }
-    for (const x of [-0.45, 0.45]) {
-      const ear = part(new THREE.SphereGeometry(0.105, 12, 9), skin, "ear");
-      ear.scale.set(0.8, 1.15, 0.9); ear.position.set(x, -0.06, 0); this.headPivot.add(ear);
-    }
-    this.longHair.visible = gender === "female";
-    this.shortHair.visible = gender === "male";
-
-    for (const x of [-0.17, 0.17]) {
-      const eyeWhite = part(new THREE.SphereGeometry(0.095, 10, 8), white, "eye-white");
-      eyeWhite.scale.set(0.8, 1.15, 0.42);
-      eyeWhite.position.set(x, -0.02, 0.415);
-      this.headPivot.add(eyeWhite);
-      const pupil = part(new THREE.SphereGeometry(0.052, 10, 8), eyeMat, "eye-pupil");
-      pupil.scale.set(0.8, 1.1, 0.5);
-      pupil.position.set(x, -0.035, 0.451);
-      this.headPivot.add(pupil);
-      const glint = part(new THREE.SphereGeometry(0.018, 6, 5), white, "eye-glint");
-      glint.position.set(x - 0.012, -0.005, 0.47);
-      this.headPivot.add(glint);
-    }
-    const nose = part(new THREE.SphereGeometry(0.035, 8, 6), skin, "small-nose");
-    nose.position.set(0, -0.12, 0.46);
-    this.headPivot.add(nose);
-    const mouth = part(new THREE.SphereGeometry(0.065, 10, 8), roundedMaterial("#744942"), "smile");
-    mouth.scale.set(0.75, 0.28, 0.32);
-    mouth.position.set(0, -0.2, 0.435);
-    this.headPivot.add(mouth);
-
-    this.leftArm.name = "left-arm-pivot";
-    this.rightArm.name = "right-arm-pivot";
-    this.leftArm.position.set(-0.33, 1.03, 0);
-    this.rightArm.position.set(0.33, 1.03, 0);
-    this.root.add(this.leftArm, this.rightArm);
-    for (const arm of [this.leftArm, this.rightArm]) {
-      const sleeve = part(new THREE.CapsuleGeometry(0.105, 0.3, 3, 7), shirt, "short-sleeve-arm");
-      sleeve.position.set(0, -0.2, 0);
-      sleeve.rotation.z = arm === this.leftArm ? -0.18 : 0.18;
-      arm.add(sleeve);
-      const hand = part(new THREE.SphereGeometry(0.12, 10, 8), skin, "hand");
-      hand.position.set(0, -0.43, 0.01);
-      arm.add(hand);
-    }
-
-    this.leftLeg.name = "left-leg-pivot";
-    this.rightLeg.name = "right-leg-pivot";
-    this.leftLeg.position.set(-0.15, 0.53, 0);
-    this.rightLeg.position.set(0.15, 0.53, 0);
-    this.root.add(this.leftLeg, this.rightLeg);
-    for (const leg of [this.leftLeg, this.rightLeg]) {
-      const trouser = part(new THREE.CapsuleGeometry(0.125, 0.28, 3, 7), pants, "loose-trousers");
-      trouser.position.y = -0.14;
-      leg.add(trouser);
-      const foot = part(new THREE.SphereGeometry(0.13, 10, 7), bootMat, "bare-foot");
-      foot.scale.set(1.15, 0.48, 1.75);
-      foot.position.set(0, -0.34, 0.12);
-      leg.add(foot);
-    }
-
-    // Simple woven-style backpack with rounded canvas volumes.
-    this.backpack.name = "backpack-with-resource-pouch";
-    this.backpack.position.set(0, 1.04, -0.3);
-    this.root.add(this.backpack);
-    const bag = part(new THREE.CapsuleGeometry(0.2, 0.28, 3, 8), packMat, "worn-backpack");
-    bag.scale.set(1.15, 1.05, 0.58);
-    this.backpack.add(bag);
-    const flap = part(new THREE.SphereGeometry(0.19, 10, 8), roundedMaterial("#a27b58"), "backpack-flap");
-    flap.scale.set(1.15, 0.45, 0.6); flap.position.y = 0.18; this.backpack.add(flap);
-    const strapLeft = part(new THREE.CapsuleGeometry(0.045, 0.5, 3, 6), roundedMaterial("#73543d"), "backpack-strap-left");
-    strapLeft.position.set(-0.18, 0.02, 0.15); strapLeft.rotation.z = -0.2; this.bodyPivot.add(strapLeft);
-    const strapRight = part(new THREE.CapsuleGeometry(0.045, 0.5, 3, 6), roundedMaterial("#73543d"), "backpack-strap-right");
-    strapRight.position.set(0.18, 0.02, 0.15); strapRight.rotation.z = 0.2; this.bodyPivot.add(strapRight);
-
-    // Original hand tool, kept visible in 3D from every direction.
-    this.hoe.name = "handmade-hoe";
-    this.hoe.position.set(0.46, 0.66, 0.12);
-    this.hoe.rotation.z = -0.58;
-    this.rightArm.add(this.hoe);
-    const handle = part(new THREE.CylinderGeometry(0.045, 0.05, 0.95, 7), roundedMaterial("#806043"), "hoe-handle");
-    handle.position.y = -0.45;
-    this.hoe.add(handle);
-    const blade = part(new THREE.BoxGeometry(0.43, 0.14, 0.1), roundedMaterial("#78817b", 0.5), "hoe-blade");
-    blade.position.set(0, -0.9, 0);
-    this.hoe.add(blade);
-
-    this.root.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.castShadow = true;
-        object.receiveShadow = true;
-      }
-    });
+    this.root.add(this.bodyPivot,this.headPivot,this.leftArm,this.rightArm,this.leftLeg,this.rightLeg,this.backpack);
+    this.headPivot.position.y=1.475;
+    this.leftArm.position.set(-.267,.928,0); this.rightArm.position.set(.267,.928,0);
+    this.leftLeg.position.set(-.138,.49,0); this.rightLeg.position.set(.138,.49,0);
+    this.backpack.position.set(0,.742,-.292);
+    this.setGender(gender);
   }
 
-  setGender(gender: Gender): void {
-    this.gender = gender;
-    this.shortHair.visible = gender === "male";
-    this.longHair.visible = gender === "female";
-    const shirt = this.bodyMesh.material as THREE.MeshStandardMaterial;
-    shirt.color.set(gender === "male" ? "#8b9674" : "#c88b77");
+  async setGender(gender:Gender) {
+    this.gender=gender;
+    if(!this.models.has(gender)){
+      this.models.set(gender,slot("char_"+gender,gender==="male"?"crop":"bob",["head","body","leftArm","rightArm","leftLeg","rightLeg","bag","tool"]).then(scene=>{
+        if(!scene)throw Error("캐릭터 파일을 열 수 없어요.");
+        scene.traverse(m=>{
+          if(!(m instanceof THREE.Mesh))return;
+          m.castShadow=true;
+          if(scene.userData.original && (m.name==="face" || m.name==="linen"))m.material=new THREE.MeshStandardMaterial({map:paintedTexture(m.name==="face")});
+        });
+        return scene;
+      }));
+    }
+    const model=await this.models.get(gender)!;
+    if(this.gender!==gender)return;
+    const pivots={head:this.headPivot,body:this.bodyPivot,leftArm:this.leftArm,rightArm:this.rightArm,leftLeg:this.leftLeg,rightLeg:this.rightLeg,bag:this.backpack,tool:this.hoe};
+    for(const [name,pivot] of Object.entries(pivots))pivot.clear().add(model.getObjectByName(name)!.clone());
+    this.rightArm.add(this.hoe);
+    this.hoe.position.set(0,-.407,.035);
   }
 
   getAction(): CharacterAction { return this.action; }
@@ -242,7 +131,10 @@ export class ChibiCharacter {
     this.rightArm.rotation.x = moving ? gait * 0.45 : -Math.sin(time * 1.3) * 0.025;
     this.leftArm.rotation.z = -0.08;
     this.rightArm.rotation.z = 0.08;
-    this.hoe.rotation.z = -0.58;
+    this.hoe.rotation.z = -.18;
+    this.bodyPivot.rotation.x = this.bodyPivot.rotation.y = this.leftLeg.rotation.z = 0;
+    this.headPivot.position.y = 1.475 + idleBreath;
+    if(moving && this.action==="sit") this.action="walk";
     this.backpack.rotation.x = moving ? Math.sin(time * gaitRate) * 0.035 : Math.sin(time * 1.8) * 0.012;
     const landingProgress = Math.min(1, Math.max(0, (now - this.landedAt) / 220));
     const landingSquash = now - this.landedAt < 220 ? Math.sin(landingProgress * Math.PI) : 0;
@@ -265,7 +157,7 @@ export class ChibiCharacter {
     } else if (this.action === "emote" && this.emote) {
       const wave = Math.sin((now - this.actionStarted) / 90);
       switch (this.emote) {
-        case "wave": this.rightArm.rotation.z = -1.75; this.rightArm.rotation.x = wave * 0.38; break;
+        case "wave": this.rightArm.rotation.z = 1.75; this.rightArm.rotation.x = wave * 0.38; break;
         case "heart": this.leftArm.rotation.z = 1.2; this.rightArm.rotation.z = -1.2; this.leftArm.rotation.x = -0.9; this.rightArm.rotation.x = -0.9; break;
         case "bow": this.bodyPivot.rotation.x = 0.48 * Math.sin(Math.min(1, progress * 2) * Math.PI / 2); break;
         case "cry": this.headPivot.rotation.x = 0.22; this.leftArm.rotation.z = 1.2; this.rightArm.rotation.z = -1.2; break;

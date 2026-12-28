@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 
-export type ResourceKind = "stone" | "brick" | "granite" | "marble";
+export type ResourceKind = import("./economy").Kind;
 
 export interface ResourceStack {
   kind: ResourceKind;
@@ -25,8 +25,10 @@ export interface MiningNode {
 export interface GameSnapshot {
   level: number;
   xp: number;
-  coins: number;
+  money: number;
   backpack: ResourceStack[];
   bank: ResourceStack[];
+  capacity:number;
+  equipped:boolean[];
   activeTool: string;
 }

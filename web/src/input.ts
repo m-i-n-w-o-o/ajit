@@ -16,9 +16,9 @@ interface PointerTrack {
 }
 
 export class InputController {
-  yaw = 0;
+  yaw = Math.PI;
   pitch = 0.34;
-  distance = 10.5;
+  distance = 8;
   private readonly pressed = new Set<string>();
   private readonly pointers = new Map<number, PointerTrack>();
   private joystickId: number | null = null;
@@ -41,6 +41,7 @@ export class InputController {
 
   private bind(): void {
     window.addEventListener("keydown", (event) => {
+      if(event.target instanceof HTMLInputElement)return;
       const key = event.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "e"].includes(key)) event.preventDefault();
       this.pressed.add(key);
@@ -51,7 +52,7 @@ export class InputController {
     window.addEventListener("blur", () => {
       this.pressed.clear();
       this.resetJoystick();
-      this.pointers.clear();
+      this.pointers.clear(); this.previousPinch=0;
     });
 
     this.joystick.addEventListener("pointerdown", (event) => {
@@ -67,6 +68,10 @@ export class InputController {
     this.joystick.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));
     this.joystick.addEventListener("pointercancel", (event) => this.releasePointer(event.pointerId));
 
+    for(const type of ["gesturestart","gesturechange","gestureend","touchmove"]){
+      this.canvas.addEventListener(type,event=>event.preventDefault(),{passive:false});
+    }
+    this.canvas.addEventListener("lostpointercapture",event=>this.releasePointer(event.pointerId));
     this.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     this.canvas.addEventListener("pointerdown", (event) => {
       if ((event.target as HTMLElement).closest("button, .stick-base")) return;
@@ -93,13 +98,13 @@ export class InputController {
         return;
       }
       this.yaw -= dx * 0.0075;
-      this.pitch = Math.max(-0.1, Math.min(0.92, this.pitch + dy * 0.0055));
+      this.pitch = Math.max(.04, Math.min(1.32, this.pitch + dy * 0.0055));
     });
     this.canvas.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));
     this.canvas.addEventListener("pointercancel", (event) => this.releasePointer(event.pointerId));
     this.canvas.addEventListener("wheel", (event) => {
       event.preventDefault();
-      this.distance = Math.max(4, Math.min(20, this.distance + event.deltaY * 0.012));
+      this.distance = Math.max(2.82, Math.min(38, this.distance + event.deltaY * 0.012));
     }, { passive: false });
   }
 
@@ -123,7 +128,7 @@ export class InputController {
     const active = [...this.pointers.values()].filter((pointer) => pointer.kind === "camera");
     if (active.length < 2) { this.previousPinch = 0; return; }
     const current = Math.hypot(active[0].x - active[1].x, active[0].y - active[1].y);
-    if (this.previousPinch > 0) this.distance = Math.max(4, Math.min(20, this.distance - (current - this.previousPinch) * 0.025));
+    if (this.previousPinch > 5 && current > 5) this.distance = Math.max(2.82, Math.min(38, this.distance * Math.pow(this.previousPinch/current,.92)));
     this.previousPinch = current;
   }
 

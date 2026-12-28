@@ -1,3 +1,4 @@
+import {drop,goods,won,expansionPrices} from "./economy";
 import * as THREE from "three";
 import { ChibiCharacter, type EmoteName, type Gender } from "./character";
 import { InputController } from "./input";
@@ -20,6 +21,9 @@ const handlers: UIHandlers = {
   onReplaceBrick: (kind) => game?.replaceBrick(kind),
   onSell: (kind) => game?.sellResource(kind),
   onBuyTool: () => game?.buyTool(),
+  onTransfer: (bank,index)=>game?.transfer(bank,index),
+  onExpand: ()=>game?.expand(),
+  onGear: index=>game?.gear(index),
   onDeposit: () => game?.deposit(),
   onCreateFam: () => game?.createFam(),
   onGender: (gender) => game?.setGender(gender),
@@ -41,7 +45,7 @@ class AjitGame {
   private readonly fades = new Map<THREE.Material, { opacity: number; transparent: boolean; depthWrite: boolean }>();
   private readonly pack: ResourceStack[] = [];
   private readonly bank: ResourceStack[] = [];
-  private readonly playerPosition = new THREE.Vector3(0, 0, 47);
+  private readonly playerPosition = new THREE.Vector3(-21, .04, 23);
   private velocityY = 0;
   private grounded = true;
   private started = false;
@@ -49,8 +53,37 @@ class AjitGame {
   private gender: Gender = "male";
   private level = 1;
   private xp = 0;
-  private coins = 0;
-  private activeTool = "맨손";
+  private money = 0;
+  private activeTool = "호미";
+  private equipped = [false,false,true];
+  private expansions=0;
+  private get capacity(){return 100+10*this.expansions}
+
+  gear(index:number){
+    this.equipped[index]=!this.equipped[index];
+    this.player.hoe.visible=this.equipped[2];
+    this.updateUI();
+  }
+
+  expand(){
+    if(this.expansions>=3)return;
+    const price=expansionPrices[this.expansions];
+    if(this.money<price){ui.toast("창고 확장에 "+won(price)+"이 필요해요.");return}
+    this.money-=price;this.expansions++;this.updateUI();
+  }
+
+  transfer(fromBank:boolean,index:number){
+    const source=fromBank?this.bank:this.pack;
+    const dest=fromBank?this.pack:this.bank;
+    const item=source[index];
+    if(!item)return;
+    const moved=this.store(dest,fromBank?20:this.capacity,item.kind,item.amount);
+    item.amount-=moved;
+    if(!item.amount)source.splice(index,1);
+    if(!moved)ui.toast("옮길 공간이 부족해요.");
+    else this.player.trigger("deposit");
+    this.updateUI();
+  }
   private familyName = "";
   private lastMineAt = 0;
   private lastInteractAt = 0;
@@ -58,9 +91,11 @@ class AjitGame {
   private fpsTime = 0;
 
   constructor() {
+    THREE.DefaultLoadingManager.onProgress=(_,done,total)=>ui.progress(done/total);
+    THREE.DefaultLoadingManager.onLoad=()=>ui.progress(1);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
@@ -91,16 +126,17 @@ class AjitGame {
     window.addEventListener("resize", () => this.resize());
     window.addEventListener("orientationchange", () => window.setTimeout(() => this.resize(), 120));
     window.addEventListener("keydown", (event) => {
-      if (event.key.toLowerCase() === "e" && this.started) this.interact();
+      if(event.target instanceof HTMLInputElement)return;
       if (event.key.toLowerCase() === "v") this.resetCamera();
     });
+    this.updateUI();
     this.animate();
   }
 
   start(nickname: string): void {
     this.nickname = nickname;
     this.started = true;
-    ui.setMessage(`${nickname} · 빈 들판에 도착했어요`);
+    ui.setMessage(`${nickname} · 수원 광장에 도착했어요`);
   }
 
   setGender(gender: Gender): void {
@@ -115,22 +151,45 @@ class AjitGame {
     this.player.trigger("jump");
   }
 
+  private hits=0;
+  private required=5+Math.floor(Math.random()*6);
+  private pending:ResourceStack|null=null;
+
   mine(): void {
-    if (!this.started) return;
-    const now = performance.now();
-    if (now - this.lastMineAt < 700) return;
-    const node = this.world.nearestMiningNode(this.playerPosition, 4.7);
-    if (!node) { ui.toast("산길의 바위를 찾아 가까이 가 주세요."); return; }
-    this.lastMineAt = now;
-    this.player.trigger("mine", now);
-    this.world.hideMiningNode(node);
-    const roll = Math.random();
-    const resource: ResourceKind = roll < 0.73 ? "stone" : roll < 0.92 ? "brick" : roll < 0.99 ? "granite" : "marble";
-    const accepted = this.addResource(resource, 1);
-    this.xp += 1;
-    this.level = 1 + Math.floor(this.xp / 20);
-    ui.setMessage(accepted ? `${this.resourceName(resource)} 1개를 캤어요 · XP +1` : "봇짐과 은행이 꽉 찼어요.");
+    if(!this.started)return;
+    const now=performance.now();
+    const delay=this.equipped[2]?(this.activeTool==="호미"?1200:800):1600;
+    if(now-this.lastMineAt<delay)return;
+    const node=this.world.nearestMiningNode(this.playerPosition,4.7);
+    if(!node){
+      const p=this.playerPosition;
+      const nearest=this.world.miningNodes.reduce((a,b)=>a.position.distanceTo(p)<b.position.distanceTo(p)?a:b);
+      const v=nearest.position.clone().sub(p);
+      const angle=Math.atan2(v.x,-v.z)-this.input.yaw+Math.PI;
+      const arrow=["↑","↗","→","↘","↓","↙","←","↖"][(Math.round(angle*4/Math.PI)+16)%8];
+      ui.toast("가까운 채굴 바위 "+arrow+" "+Math.round(v.length())+"m");return;
+    }
+    if(!this.pending){
+      this.lastMineAt=now;
+      this.player.root.rotation.y=Math.atan2(node.position.x-this.playerPosition.x,node.position.z-this.playerPosition.z);
+      this.player.trigger("mine",now);
+      this.world.scatter(node.position,now);
+      if(++this.hits<this.required){ui.setMessage("채굴 "+this.hits+" / "+this.required);return}
+      const kind=drop();
+      this.pending={kind,amount:this.equipped[1]&&Math.random()<.15?2:1};
+    }
+    const {kind,amount}=this.pending;
+    if(this.room(kind)<amount){ui.toast("봇짐을 비운 뒤 채굴을 눌러 받아 주세요.");return}
+    this.addResource(kind,amount);this.pending=null;
+    this.hits=0;this.required=5+Math.floor(Math.random()*6);
+    this.xp++;this.level=1+Math.floor(this.xp/20);
+    ui.setMessage(goods[kind][0]+" × "+amount+" · XP +1");
+    if(goods[kind][1]>=6000)ui.celebrate(this.nickname,goods[kind][0]);
     this.updateUI();
+  }
+
+  private room(kind:ResourceKind){
+    return (20-this.pack.length)*10+this.pack.filter(s=>s.kind===kind).reduce((n,s)=>n+10-s.amount,0);
   }
 
   emote(name: EmoteName): void {
@@ -153,6 +212,8 @@ class AjitGame {
 
   removeBrick(): void {
     if (!this.started || !this.onOwnPlot()) { ui.toast("내 부지 안에서만 건축을 바꿀 수 있어요."); return; }
+    const last=this.world.lastBrick();
+    if(last&&!this.room(last)){ui.toast("봇짐에 빈칸이 필요해요.");return}
     const removed = this.world.removeBrick();
     if (!removed) { ui.toast("아직 놓인 벽돌이 없어요."); return; }
     this.addResource(removed, 1);
@@ -163,6 +224,8 @@ class AjitGame {
   replaceBrick(kind: ResourceKind): void {
     if (!this.started || !this.onOwnPlot()) { ui.toast("내 부지 안에서만 건축을 바꿀 수 있어요."); return; }
     if (!this.removeResource(kind, 1)) { ui.toast(`${this.resourceName(kind)}가 봇짐에 없어요.`); return; }
+    const last=this.world.lastBrick();
+    if(last&&!this.room(last)){this.addResource(kind,1);ui.toast("봇짐에 빈칸이 필요해요.");return}
     const old = this.world.replaceBrick(kind);
     if (!old) {
       this.addResource(kind, 1);
@@ -176,33 +239,27 @@ class AjitGame {
 
   sellResource(kind: ResourceKind): void {
     if (!this.removeResource(kind, 1)) { ui.toast(`팔 ${this.resourceName(kind)}가 없어요.`); return; }
-    const prices: Record<ResourceKind, number> = { stone: 2, brick: 4, granite: 10, marble: 24 };
-    this.coins += prices[kind];
-    ui.toast(`${this.resourceName(kind)}를 팔아 ${prices[kind]}코인을 받았어요.`);
+    this.money+=goods[kind][1];
+    ui.toast(goods[kind][0]+" 판매 · +"+won(goods[kind][1]));
     this.updateUI();
   }
 
   buyTool(): void {
     if (this.activeTool === "초급 곡괭이") { ui.toast("이미 초급 곡괭이를 갖고 있어요."); return; }
-    if (this.coins < 12) { ui.toast("초급 곡괭이는 12코인이 필요해요."); return; }
-    this.coins -= 12;
-    this.activeTool = "초급 곡괭이";
+    if (this.money < 10000) { ui.toast("초급 곡괭이는 10,000원이 필요해요."); return; }
+    this.money -= 10000;
+    this.activeTool = "초급 곡괭이"; this.equipped[2]=true; this.player.hoe.visible=true;
     ui.toast("초급 곡괭이를 샀어요. (로컬 시제품)");
     this.updateUI();
   }
 
   deposit(): void {
     if (this.pack.length === 0) { ui.toast("은행에 맡길 자원이 없어요."); return; }
-    let moved = 0;
-    for (const stack of [...this.pack]) {
-      while (stack.amount > 0 && this.bankTotal() < 100) {
-        const bankStack = this.bank.find((entry) => entry.kind === stack.kind && entry.amount < 10);
-        if (bankStack) bankStack.amount++;
-        else if (this.bank.filter((entry) => entry.amount > 0).length < 10) this.bank.push({ kind: stack.kind, amount: 1 });
-        else break;
-        stack.amount--; moved++;
-      }
-      if (stack.amount <= 0) this.pack.splice(this.pack.indexOf(stack), 1);
+    let moved=0;
+    for(const stack of [...this.pack]){
+      const count=this.store(this.bank,this.capacity,stack.kind,stack.amount);
+      moved+=count;stack.amount-=count;
+      if(!stack.amount)this.pack.splice(this.pack.indexOf(stack),1);
     }
     if (moved > 0) this.player.trigger("deposit");
     ui.toast(moved ? `자원 ${moved}개를 은행에 맡겼어요.` : "은행 보관함이 꽉 찼어요.");
@@ -211,8 +268,8 @@ class AjitGame {
 
   createFam(): void {
     if (this.familyName) { ui.toast(`${this.familyName}이 이미 만들어져 있어요. (로컬 시제품)`); return; }
-    if (this.coins < 25) { ui.toast("팸 개설에는 25코인이 필요해요."); return; }
-    this.coins -= 25;
+    if (this.money < 50000) { ui.toast("팸 개설에는 50,000원이 필요해요."); return; }
+    this.money -= 50000;
     this.familyName = `${this.nickname}팸`;
     ui.toast(`${this.familyName}을 만들었어요. (서버 저장 전)`);
     this.updateUI();
@@ -234,19 +291,13 @@ class AjitGame {
   private updateMovement(input: ReturnType<InputController["frame"]>, dt: number): number {
     const intentLength = Math.hypot(input.moveX, input.moveZ);
     if (this.started) {
-      const forwardX = -Math.sin(input.yaw);
-      const forwardZ = Math.cos(input.yaw);
-      const rightX = Math.cos(input.yaw);
-      const rightZ = Math.sin(input.yaw);
-      const moveX = rightX * input.moveX - forwardX * input.moveZ;
-      const moveZ = rightZ * input.moveX - forwardZ * input.moveZ;
+      // Camera offset is (sin yaw, -cos yaw). Screen right is forward × up.
+      const sin=Math.sin(input.yaw), cos=Math.cos(input.yaw);
+      const moveX=-cos*input.moveX+sin*input.moveZ;
+      const moveZ=-sin*input.moveX-cos*input.moveZ;
       const running = input.running || intentLength > 0.91;
-      const speed = running ? 6.1 : 4.0;
-      this.playerPosition.x += moveX * speed * dt;
-      this.playerPosition.z += moveZ * speed * dt;
-      // Keep the player inside the walkable boundary, before the mountain belt.
-      this.playerPosition.x = THREE.MathUtils.clamp(this.playerPosition.x, -105, 105);
-      this.playerPosition.z = THREE.MathUtils.clamp(this.playerPosition.z, -105, 105);
+      const speed = (running ? 6.1 : 4.0)*(this.equipped[0]?1.15:1);
+      this.world.slide(this.playerPosition,moveX*speed*dt,moveZ*speed*dt);
       if (intentLength > 0.08) this.player.root.rotation.y = Math.atan2(moveX, moveZ);
       if (input.jumpPressed) this.jump();
       if (input.interactPressed) this.interact();
@@ -254,8 +305,11 @@ class AjitGame {
 
     this.velocityY -= 17.5 * dt;
     this.playerPosition.y += this.velocityY * dt;
-    if (this.playerPosition.y <= 0) {
-      this.playerPosition.y = 0;
+    const {x,z}=this.playerPosition;
+    const floor = Math.abs(Math.abs(x)-22)<7.5 && Math.abs(z-12)<6 ? .22 :
+      Math.hypot(x,z)<7 ? .51 : Math.max(Math.abs(x),Math.abs(z))<40 ? .04 : 0;
+    if (this.playerPosition.y <= floor) {
+      this.playerPosition.y = floor;
       this.velocityY = 0;
       this.grounded = true;
     }
@@ -287,6 +341,7 @@ class AjitGame {
     }
     this.camera.position.copy(pivot).addScaledVector(direction, cameraDistance);
     this.camera.lookAt(pivot);
+    this.camera.updateMatrixWorld();
     const emotePoint = this.playerPosition.clone().add(new THREE.Vector3(0, 2.45, 0)).project(this.camera);
     ui.positionEmote((emotePoint.x * 0.5 + 0.5) * window.innerWidth, (-emotePoint.y * 0.5 + 0.5) * window.innerHeight);
   }
@@ -331,28 +386,19 @@ class AjitGame {
     return Math.abs(this.playerPosition.x - plot.x) <= 7.2 && Math.abs(this.playerPosition.z - plot.z) <= 7.2;
   }
 
-  private addResource(kind: ResourceKind, amount: number): boolean {
-    for (let index = 0; index < amount; index++) {
-      if (this.packTotal() >= 20) {
-        if (this.bankTotal() >= 100) return false;
-        this.addToBank(kind, 1);
-      } else {
-        const stack = this.pack.find((entry) => entry.kind === kind);
-        if (stack) stack.amount++;
-        else this.pack.push({ kind, amount: 1 });
+  private store(list:ResourceStack[],limit:number,kind:ResourceKind,amount:number){
+    let left=amount;
+    while(left>0){
+      let stack=list.find(s=>s.kind===kind&&s.amount<10);
+      if(!stack){
+        if(list.length>=limit)break;
+        stack={kind,amount:0};list.push(stack);
       }
+      const n=Math.min(10-stack.amount,left);stack.amount+=n;left-=n;
     }
-    return true;
+    return amount-left;
   }
-
-  private addToBank(kind: ResourceKind, amount: number): void {
-    for (let index = 0; index < amount; index++) {
-      const existing = this.bank.find((entry) => entry.kind === kind && entry.amount < 10);
-      if (existing) existing.amount++;
-      else if (this.bank.length < 10) this.bank.push({ kind, amount: 1 });
-    }
-    this.player.trigger("deposit");
-  }
+  private addResource(kind:ResourceKind,amount:number){return this.store(this.pack,20,kind,amount)}
 
   private removeResource(kind: ResourceKind, amount: number): boolean {
     const stack = this.pack.find((entry) => entry.kind === kind && entry.amount >= amount);
@@ -362,22 +408,17 @@ class AjitGame {
     return true;
   }
 
-  private packTotal(): number { return this.pack.reduce((sum, entry) => sum + entry.amount, 0); }
-  private bankTotal(): number { return this.bank.reduce((sum, entry) => sum + entry.amount, 0); }
-
-  private resourceName(kind: ResourceKind): string {
-    return ({ stone: "돌맹이", brick: "빨간벽돌", granite: "화강암", marble: "대리석" })[kind];
-  }
+  private resourceName(kind:ResourceKind){return goods[kind][0]}
 
   private updateUI(): void {
-    const snapshot: GameSnapshot = { level: this.level, xp: this.xp, coins: this.coins, backpack: this.pack, bank: this.bank, activeTool: this.activeTool };
+    const snapshot: GameSnapshot = { level: this.level, xp: this.xp, money: this.money, backpack: this.pack, bank: this.bank, capacity:this.capacity,equipped:this.equipped,activeTool: this.activeTool };
     ui.update(snapshot);
   }
 
   private resetCamera(): void {
-    this.input.yaw = 0;
+    this.input.yaw = Math.PI;
     this.input.pitch = 0.34;
-    this.input.distance = 10.5;
+    this.input.distance = 8;
     ui.toast("시점을 기본 위치로 돌렸어요.");
   }
 
@@ -390,6 +431,7 @@ class AjitGame {
     this.sun.position.set(this.playerPosition.x - 45, 85, this.playerPosition.z + 35);
     this.player.update(dt, performance.now(), moveAmount, this.grounded);
     this.updateCamera(input);
+    this.world.updateDust(performance.now());
     this.renderer.render(this.scene, this.camera);
     this.fpsFrames++;
     this.fpsTime += dt;

@@ -1,3 +1,5 @@
+import {icon,inventory} from "./inventory";
+import {goods,bricks,won} from "./economy";
 import { EMOTES, type EmoteName, type Gender } from "./character";
 import type { GameSnapshot, ResourceKind } from "./types";
 
@@ -10,24 +12,23 @@ export interface UIHandlers {
   onReplaceBrick: (kind: ResourceKind) => void;
   onSell: (kind: ResourceKind) => void;
   onBuyTool: () => void;
+  onTransfer:(bank:boolean,index:number)=>void;
+  onGear:(index:number)=>void;
+  onExpand:()=>void;
   onDeposit: () => void;
   onCreateFam: () => void;
   onGender: (gender: Gender) => void;
   onNickname: (nickname: string) => void;
 }
 
-const RESOURCE_NAME: Record<ResourceKind, string> = {
-  stone: "돌맹이",
-  brick: "빨간벽돌",
-  granite: "화강암",
-  marble: "대리석",
-};
-
 export class GameUI {
   readonly root: HTMLElement;
   readonly joystick: HTMLElement;
   readonly knob: HTMLElement;
   private readonly handlers: UIHandlers;
+  private snapshot!:GameSnapshot;
+  private current="";
+  private selected=-1;
   private toastTimer = 0;
 
   constructor(root: HTMLElement, handlers: UIHandlers) {
@@ -37,6 +38,10 @@ export class GameUI {
     this.joystick = this.root.querySelector("#joystick")!;
     this.knob = this.root.querySelector("#joystick-knob")!;
     this.bind();
+    this.root.querySelector<HTMLInputElement>("#nickname-input")!.oninput=e=>{
+      const v=(e.target as HTMLInputElement).value;
+      this.setText("#length",v.length+" / "+(/[가-힣]/.test(v)?6:10));
+    };
   }
 
   private template(): string {
@@ -46,20 +51,20 @@ export class GameUI {
         <div class="brand-mark"><span class="brand-dot"></span><div><strong>아지트</strong><small>수원 · 제1채널</small></div></div>
         <div class="meter-group">
           <div class="level-pill"><span>Lv.</span><strong id="level-value">1</strong><div class="xp-track"><i id="xp-fill"></i></div></div>
-          <div class="coin-pill"><span class="coin-icon">●</span><strong id="coin-value">0</strong><small>COIN</small></div>
-          <button class="hud-icon-button" data-panel="ranking" aria-label="랭킹">🏅</button>
+          <div class="coin-pill" title="게임 내 가상 재화·현금 환전 불가"><span class="coin-icon">●</span><strong id="coin-value">0</strong><small>원</small></div>
+          <button class="hud-icon-button" data-panel="ranking" aria-label="랭킹">${icon("star")}</button>
         </div>
       </header>
 
       <div class="world-tag"><span class="world-ping"></span><span id="world-message">들판을 둘러보세요</span></div>
-      <div class="demo-ribbon">v3.2 3D 시제품 · 로컬 플레이</div>
+      <div class="demo-ribbon">게임 내 가상 재화·현금 환전 불가</div>
 
       <div id="emote-bubble" class="emote-bubble" aria-live="polite"></div>
       <section class="side-menu" aria-label="게임 메뉴">
-        <button data-panel="shop"><span>🧰</span><small>도구점</small></button>
-        <button data-panel="bank"><span>🏦</span><small>은행</small></button>
-        <button data-panel="chat"><span>💬</span><small>채팅</small></button>
-        <button data-panel="report"><span>🚩</span><small>신고</small></button>
+        <button data-panel="shop"><span>${icon("shop")}</span><small>도구점</small></button>
+        <button data-panel="bank"><span>${icon("bank")}</span><small>은행</small></button>
+        <button data-panel="chat"><span>${icon("chat")}</span><small>채팅</small></button>
+        <button data-panel="report"><span>${icon("report")}</span><small>신고</small></button>
       </section>
 
       <section class="panel hidden" id="panel" aria-live="polite">
@@ -69,16 +74,16 @@ export class GameUI {
 
       <div class="interaction-hint hidden" id="interaction-hint">E · 상호작용</div>
       <div class="quick-hud">
-        <div class="resource-card"><span>🎒</span><div><strong id="pack-count">0 / 20</strong><small>봇짐</small></div></div>
-        <div class="resource-card"><span>🪨</span><div><strong id="bank-count">0 / 100</strong><small>은행 보관</small></div></div>
-        <div class="resource-card"><span>✨</span><div><strong id="xp-value">0 XP</strong><small>경험치</small></div></div>
+        <button class="resource-card" data-panel="bag">${icon("bag")}<div><strong id="pack-count"></strong><small>봇짐</small></div></button>
+        <button class="resource-card" data-panel="bank">${icon("bank")}<div><strong id="bank-count"></strong><small>은행 보관</small></div></button>
+        <button class="resource-card" data-panel="build">${icon("build")}<div><strong id="xp-value"></strong><small>건축</small></div></button>
       </div>
-
+      <div id="jackpot" role="status" class="hidden"></div>
       <div id="joystick" class="stick-base" aria-label="이동 조이스틱"><div class="stick-ring"><div id="joystick-knob" class="stick-knob"></div></div><small>이동</small></div>
       <div class="action-cluster">
-        <button id="jump-button" class="action-button jump-action" aria-label="점프"><span>⬆</span><small>점프</small></button>
-        <button id="mine-button" class="action-button mine-action" aria-label="호미질"><span>⛏</span><small>채굴</small></button>
-        <button id="emote-button" class="action-button emote-action" aria-label="이모트"><span>🙂</span><small>이모트</small></button>
+        <button id="jump-button" class="action-button jump-action" aria-label="점프"><span>${icon("jump")}</span><small>점프</small></button>
+        <button id="mine-button" class="action-button mine-action" aria-label="호미질"><span>${icon("tool")}</span><small>채굴</small></button>
+        <button id="emote-button" class="action-button emote-action" aria-label="이모트"><span>${icon("smile")}</span><small>이모트</small></button>
       </div>
       <div id="emote-palette" class="emote-palette hidden">${emotes}</div>
 
@@ -88,17 +93,12 @@ export class GameUI {
       </footer>
       <div id="toast" class="toast" role="status"></div>
       <div id="onboarding" class="onboarding">
-        <div class="welcome-card">
-          <div class="welcome-spark">✦</div>
-          <small>AJIT · SUWON FIELD</small>
-          <h1>우리의 들판,<br>우리 손으로 만드는 도시</h1>
-          <p>닉네임과 성별을 정하고 들판으로 들어가요.</p>
-          <label for="nickname-input">닉네임</label>
-          <input id="nickname-input" value="새싹01" maxlength="10" autocomplete="off" />
-          <div class="gender-row"><button class="gender-choice active" data-gender="male">남</button><button class="gender-choice" data-gender="female">여</button></div>
-          <button id="start-button" class="primary-button">들판으로 들어가기</button>
-          <small class="local-note">현재는 저장·서버 연결 없는 로컬 시제품입니다.</small>
-        </div>
+        <div class="key" style="--loading-bg:url(${new URL("assets/loading-bg.webp",document.baseURI).href})"></div><div class="brand"><div>✦　 S U W O N　 ✦</div><b>아지트</b><small>우리 손으로 만드는 작은 마을</small></div>
+        <article><div class="row"><label for="nickname-input">닉네임</label><small>수원 · 1채널</small></div>
+        <div class="field"><input id="nickname-input" maxlength="10" autocomplete="off" value="새싹이"><span id="length">3 / 6</span></div>
+        <div class="gender"><button class="gender-choice active" data-gender="male">남자</button><button class="gender-choice" data-gender="female">여자</button></div>
+        <button class="enter" id="start-button" disabled>입장하기　→</button>
+        <div class="track"><i></i></div><small id="loading">마을 준비 중</small></article>
       </div>
     `;
   }
@@ -108,6 +108,11 @@ export class GameUI {
       const target = event.target as HTMLElement;
       const button = target.closest<HTMLButtonElement>("button");
       if (!button) return;
+      const d=button.dataset;
+      if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
+      if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
+      if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");return}
+      if(d.action==="expand"){this.handlers.onExpand();return}
       if (button.dataset.panel) { this.openPanel(button.dataset.panel); return; }
       if (button.id === "panel-close") { this.closePanel(); return; }
       if (button.id === "jump-button") { this.handlers.onJump(); return; }
@@ -165,7 +170,7 @@ export class GameUI {
     this.nickname = value;
     this.handlers.onNickname(value);
     this.root.querySelector("#onboarding")?.classList.add("hidden");
-    this.toast(`${this.nickname}님, 들판에 온 걸 환영해요!`);
+    this.toast(`${this.nickname}님, 광장에 온 걸 환영해요!`);
   }
 
   openPanel(name: string): void {
@@ -174,16 +179,21 @@ export class GameUI {
     const kicker = this.root.querySelector<HTMLElement>("#panel-kicker")!;
     const body = this.root.querySelector<HTMLElement>("#panel-body")!;
     this.root.querySelector("#emote-palette")?.classList.add("hidden");
+    this.current=name;
+    const sheet=name==="bag"||name==="bank";
+    panel.classList.toggle("sheet",sheet); panel.classList.toggle("dual",name==="bank");
     const views: Record<string, { title: string; kicker: string; content: string }> = {
-      shop: { kicker: "OPEN NPC FACILITY", title: "도구·자원 상점", content: `<p class="panel-copy">채굴 자원을 코인으로 바꾸고 레벨에 맞는 도구를 준비해요.</p><div class="shop-grid"><button data-action="tool" class="shop-item"><span>⛏️</span><strong>초급 곡괭이</strong><small>Lv.1 · 12코인</small></button><button data-action="fam" class="shop-item"><span>🏕️</span><strong>팸 만들기</strong><small>25코인</small></button></div><h3>자원 매입</h3><div class="resource-sells">${(["stone", "brick", "granite", "marble"] as ResourceKind[]).map((kind) => `<button data-action="sell" data-kind="${kind}">${RESOURCE_NAME[kind]} 판매 <b>+${kind === "stone" ? 2 : kind === "brick" ? 4 : kind === "granite" ? 10 : 24}코인</b></button>`).join("")}</div>` },
-      bank: { kicker: "OPEN NPC FACILITY", title: "광장 은행", content: `<p class="panel-copy">은행은 10칸, 한 칸에 같은 자원 10개까지 보관해요.</p><div class="bank-count-large" id="bank-panel-count">0 / 100</div><button class="primary-button wide" data-action="deposit">봇짐 보관하기</button><p class="tiny-note">확장 구매는 다음 단계의 서버 검증 후 연결합니다.</p>` },
-      build: { kicker: "YOUR PLOT · PLOT-001", title: "한 장씩 쌓는 건축", content: `<p class="panel-copy">내 부지에서만 벽돌 한 장을 놓고, 빼고, 다른 재질로 바꿀 수 있어요.</p><div class="build-actions"><button data-action="build" data-kind="brick">🧱 빨간벽돌 놓기</button><button data-action="build" data-kind="stone">🪨 돌 놓기</button><button data-action="remove">− 마지막 한 장 빼기</button><button data-action="replace" data-kind="marble">✦ 마지막 한 장을 대리석으로</button></div><div class="merge-note">인접 부지는 plot_group_id로 병합할 수 있도록 데이터 구조를 준비합니다.</div>` },
+      bag:{kicker:"",title:"내 봇짐",content:name==="bag"?inventory(this.snapshot,false,this.selected):""},
+      bank:{kicker:"",title:"광장 은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
+      shop:{kicker:"수원 광장",title:"도구·자원 상점",content:`<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}팸 만들기<b>50,000원</b></button></div><h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산 근처 바위에서 자원을 채굴해 보세요."}</div>`},
+      build:{kicker:"PLOT-001",title:"한 장씩 쌓는 건축",content:`<p class="panel-copy">내 부지 중심은 서쪽 64m · 북쪽 66m입니다. 부지 안에서 작업하세요.</p><div class="build-actions"><button data-action="remove">마지막 한 장 빼기</button>${bricks.map(k=>`<div>${goods[k][0]} × ${this.snapshot.backpack.filter(i=>i.kind===k).reduce((a,i)=>a+i.amount,0)}</div><div class="shop-grid"><button data-action="build" data-kind="${k}">놓기</button><button data-action="replace" data-kind="${k}">교체</button></div>`).join("")}</div>`},
       chat: { kicker: "LOCAL PREVIEW", title: "광장 채팅", content: `<div class="chat-tabs"><span class="selected">채널</span><span>팸</span><span>귓속말</span></div><div id="chat-lines" class="chat-lines"><div class="chat-line"><strong>운영안내</strong><span>이곳은 로컬 미리보기 채팅입니다.</span></div></div><form id="chat-form" class="chat-form"><input maxlength="120" placeholder="짧게 인사해 볼까요?"/><button class="primary-button">보내기</button></form><p class="tiny-note">서버 채팅·팸 채팅·귓속말과 금칙어/도배/차단은 Supabase 연결 후 서버 검증으로 활성화합니다.</p>` },
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
-      ranking: { kicker: "SUWON · CHANNEL 1", title: "들판 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · 0코인</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
+      ranking: { kicker: "SUWON · CHANNEL 1", title: "들판 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
     };
     const view = views[name] ?? views.shop;
-    title.textContent = view.title; kicker.textContent = view.kicker; body.innerHTML = view.content;
+    title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");
+    body.innerHTML = view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
     panel.classList.remove("hidden");
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
     reportButton?.addEventListener("click", () => {
@@ -193,19 +203,36 @@ export class GameUI {
     });
   }
 
-  closePanel(): void { this.root.querySelector("#panel")?.classList.add("hidden"); }
+  closePanel(): void { this.current="";this.selected=-1; this.root.querySelector("#panel")?.classList.add("hidden"); }
 
   update(snapshot: GameSnapshot): void {
     this.setText("#level-value", String(snapshot.level));
-    this.setText("#coin-value", String(snapshot.coins));
+
     this.setText("#xp-value", `${snapshot.xp} XP`);
-    const packCount = snapshot.backpack.reduce((sum, stack) => sum + stack.amount, 0);
-    const bankCount = snapshot.bank.reduce((sum, stack) => sum + stack.amount, 0);
-    this.setText("#pack-count", `${packCount} / 20`);
-    this.setText("#bank-count", `${bankCount} / 100`);
+    this.snapshot=snapshot;
+    this.setText("#pack-count",snapshot.backpack.length+" / 20");
+    this.setText("#bank-count",snapshot.bank.length+" / "+snapshot.capacity);
+    this.setText("#coin-value",snapshot.money.toLocaleString("ko-KR"));
+    if(["shop","bag","bank","build"].includes(this.current)){
+      const panel=this.root.querySelector("#panel")!,top=panel.scrollTop;
+      this.openPanel(this.current);panel.scrollTop=top;
+    }
     const fill = this.root.querySelector<HTMLElement>("#xp-fill");
     if (fill) fill.style.width = `${Math.min(100, (snapshot.xp % 20) * 5)}%`;
-    this.setText("#bank-panel-count", `${bankCount} / 100`);
+
+  }
+
+  progress(ratio:number){
+    this.root.querySelector<HTMLElement>(".track i")!.style.width=ratio*100+"%";
+    this.setText("#loading",(ratio===1?"마을 준비 완료　":"마을 준비 중　")+Math.round(ratio*100)+"%");
+    this.root.querySelector<HTMLButtonElement>("#start-button")!.disabled=ratio<1;
+  }
+
+  celebrate(nick:string,item:string){
+    const banner=this.root.querySelector<HTMLElement>("#jackpot")!;
+    banner.textContent="✦ 수원 1채널 · "+nick+"님이 "+item+" 획득! ✦";
+    banner.classList.remove("hidden");
+    window.setTimeout(()=>banner.classList.add("hidden"),5200);
   }
 
   setMessage(message: string): void { this.setText("#world-message", message); }

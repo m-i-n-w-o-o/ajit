@@ -1,3 +1,5 @@
+import {slot} from "./slots";
+import {goods,bricks} from "./economy";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Plot, ResourceKind } from "./types";
@@ -18,6 +20,27 @@ export class AjitWorld {
   private readonly brickCounts = new Map<ResourceKind, number>();
   private readonly brickRecords: Array<{ plotId: string; kind: ResourceKind; index: number; x: number; y: number; z: number }> = [];
   private readonly plotOrdinals = new Map<string, number>();
+
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group}>=[];
+  private block(x:number,z:number,w:number,d:number){this.obstacles.push({x,z,w:w/2,d:d/2})}
+  private round(x:number,z:number,r:number,node?:THREE.Group){this.obstacles.push({x,z,w:r,d:r,circle:true,node})}
+
+  slide(p:THREE.Vector3,dx:number,dz:number){
+    const steps=Math.ceil(Math.hypot(dx,dz)/.1);
+    for(let i=0;i<steps;i++){
+      for(const axis of ["x","z"] as const){
+        const value=p[axis];
+        p[axis]=THREE.MathUtils.clamp(value+(axis==="x"?dx:dz)/steps,-105,105);
+        for(const b of this.obstacles){
+          if(b.node&&!b.node.visible)continue;
+          const x=Math.abs(p.x-b.x),z=Math.abs(p.z-b.z);
+          if(x>b.w+.34||z>b.d+.34)continue;
+          if(b.circle && x*x+z*z>=(b.w+.34)**2)continue;
+          p[axis]=value;break;
+        }
+      }
+    }
+  }
 
   constructor(readonly scene: THREE.Scene) {
     this.buildTerrain();
@@ -86,8 +109,13 @@ export class AjitWorld {
   }
 
   private buildTerrain(): void {
-    this.scene.background = new THREE.Color("#d7e9e4");
-    this.scene.fog = new THREE.Fog("#d7e9e4", 185, 410);
+    const sky=document.createElement("canvas"); sky.width=4; sky.height=512;
+    const ctx=sky.getContext("2d")!, gradient=ctx.createLinearGradient(0,0,0,512);
+    gradient.addColorStop(0,"#56a9ed"); gradient.addColorStop(.55,"#b7e4ff"); gradient.addColorStop(1,"#fff0ce");
+    ctx.fillStyle=gradient; ctx.fillRect(0,0,4,512);
+    const backdrop=new THREE.CanvasTexture(sky); backdrop.colorSpace=THREE.SRGBColorSpace;
+    this.scene.background=backdrop;
+    this.scene.fog = new THREE.Fog("#f1f5df", 55, 184);
 
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_EDGE * 2, WORLD_EDGE * 2), this.surface("grass"));
     grass.name = "world-ground";
@@ -108,15 +136,23 @@ export class AjitWorld {
       const hill = new THREE.Mesh(ridge, mountainMat);
       hill.name = `outer-mountain-${side}-${offset}`;
       if (side === "north" || side === "south") {
-        hill.position.set(offset, 15, side === "north" ? -117 : 117);
-        hill.scale.set(24 + (Math.abs(offset) % 3) * 2, 23, 28);
+        hill.position.set(offset, -3, side === "north" ? -117 : 117);
+        hill.scale.set(24 + (Math.abs(offset) % 3) * 2, 23, 19);
       } else {
-        hill.position.set(side === "west" ? -117 : 117, 15, offset);
-        hill.scale.set(28, 23, 24 + (Math.abs(offset) % 3) * 2);
+        hill.position.set(side === "west" ? -117 : 117, -3, offset);
+        hill.scale.set(19, 23, 24 + (Math.abs(offset) % 3) * 2);
       }
       hill.castShadow = true;
       hill.receiveShadow = true;
       this.scene.add(hill);
+      this.round(hill.position.x,hill.position.z,23);
+      hill.material=this.mat("#897f70");
+      for(const i of [0,1,2]){
+        const layer=new THREE.Mesh(ridge,this.mat(["#95b764","#777e75","#92b368"][i]));
+        layer.position.copy(hill.position);layer.position.y+=4+i*4;
+        layer.scale.copy(hill.scale).multiplyScalar(.91-i*.12);
+        layer.rotation.y=offset+i; this.scene.add(layer);
+      }
       this.fadeables.push(hill);
       this.walls.push(hill);
     }
@@ -128,81 +164,52 @@ export class AjitWorld {
   }
 
   private buildRoadsAndPlaza(): void {
-    const asphalt = this.mat("#6f7978");
-    const walk = this.surface("paving");
-    const stone = this.mat("#c7c2b5");
-
-    // Two loop roads leave generous access lanes around the protected centre.
-    this.addBox("road-north", 0, 0.01, -52, 210, 0.04, 7, "#5c6766");
-    this.addBox("road-south", 0, 0.01, 52, 210, 0.04, 7, "#5c6766");
-    for (const x of [-52, 52]) for (const [z, length] of [[0, 97], [-79.25, 47.5], [79.25, 47.5]]) {
-      this.addBox("road-vertical", x, 0.01, z, 7, 0.04, length, "#505c60");
-    }
-
-    // Paving sits 0.04 m above the grass to keep overlapping surfaces apart.
-    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(PLAZA_EDGE, PLAZA_EDGE), walk);
-    plaza.name = "protected-central-plaza-80m";
-    plaza.rotation.x = -Math.PI / 2;
-    plaza.position.y = 0.04;
-    plaza.receiveShadow = true;
-    this.scene.add(plaza);
-
-    const landmark = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), stone);
-    landmark.name = "reserved-landmark-pad-24m";
-    landmark.rotation.x = -Math.PI / 2;
-    landmark.position.set(0, 0.08, 0);
-    landmark.receiveShadow = true;
-    this.scene.add(landmark);
-    this.addBox("landmark-edge-n", 0, 0.12, -12, 24, 0.12, 0.22, "#a9a397");
-    this.addBox("landmark-edge-s", 0, 0.12, 12, 24, 0.12, 0.22, "#a9a397");
-    this.addBox("landmark-edge-e", 12, 0.12, 0, 0.22, 0.12, 24, "#a9a397");
-    this.addBox("landmark-edge-w", -12, 0.12, 0, 0.22, 0.12, 24, "#a9a397");
-
-    // Small entrance roads and white zebra marks.
-    this.addBox("entry-road-n", 0, 0.015, -46, 10, 0.04, 5, "#505c60");
-    this.addBox("entry-road-s", 0, 0.015, 46, 10, 0.04, 5, "#505c60");
-    this.addBox("entry-road-e", 46, 0.015, 0, 5, 0.04, 10, "#505c60");
-    this.addBox("entry-road-w", -46, 0.015, 0, 5, 0.04, 10, "#505c60");
-    const stripeGeo = new THREE.BoxGeometry(0.65, 0.035, 0.11);
-    const stripe = new THREE.InstancedMesh(stripeGeo, this.mat("#f4f1e7"), 48);
-    stripe.name = "crosswalk-stripes";
-    let i = 0;
-    const dummy = new THREE.Object3D();
-    for (const z of [-42.9, 42.9]) for (let x = -4.2; x <= 4.21; x += 1.2) {
-      dummy.position.set(x, 0.056, z);
-      dummy.updateMatrix(); stripe.setMatrixAt(i++, dummy.matrix);
-    }
-    for (const x of [-42.9, 42.9]) for (let z = -4.2; z <= 4.21; z += 1.2) {
-      dummy.position.set(x, 0.056, z); dummy.rotation.y = Math.PI / 2;
-      dummy.updateMatrix(); stripe.setMatrixAt(i++, dummy.matrix);
-    }
-    stripe.count = i;
-    stripe.instanceMatrix.needsUpdate = true;
-    stripe.receiveShadow = true;
-    this.scene.add(stripe);
-
-    const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(2.1, 0.018, 0.13), this.mat("#eee9d8"), 160);
-    let dashCount = 0;
-    for (const edge of [-52, 52]) for (let n = -101; n <= 101; n += 4) {
-      if (Math.abs(Math.abs(n) - 52) < 8 || Math.abs(n) < 7) continue;
-      for (const vertical of [false, true]) {
-        dummy.position.set(vertical ? edge : n, 0.05, vertical ? n : edge);
-        dummy.rotation.y = vertical ? Math.PI / 2 : 0;
-        dummy.updateMatrix(); dashes.setMatrixAt(dashCount++, dummy.matrix);
+    // Draw every crossing and lane on one atlas so intersections never share depth.
+    const canvas=document.createElement("canvas"); canvas.width=canvas.height=4096;
+    const c=canvas.getContext("2d")!;c.translate(2048,2048);c.scale(16,16);
+    for(const [width,color] of [[12,"#cdc8b8"],[8,"#555663"]] as const){
+      c.fillStyle=color;
+      for(let i=0;i<4;i++){
+        c.fillRect(-80-width/2,80-width/2,160+width,width);
+        c.fillRect(-52-width/2,52-width/2,104+width,width);
+        c.fillRect(-width/2,39,width,89);
+        c.rotate(Math.PI/2);
       }
     }
-    dashes.count = dashCount; dashes.instanceMatrix.needsUpdate = true; this.scene.add(dashes);
-
-    // Sidewalk around the plaza, slightly above the road surface.
-    this.addBox("walkway-north", 0, 0.045, -43, 80, 0.04, 1.4, "#c8c4b9");
-    this.addBox("walkway-south", 0, 0.045, 43, 80, 0.04, 1.4, "#c8c4b9");
-    this.addBox("walkway-east", 43, 0.045, 0, 1.4, 0.04, 80, "#c8c4b9");
-    this.addBox("walkway-west", -43, 0.045, 0, 1.4, 0.04, 80, "#c8c4b9");
-
-    // A subtle road edge line uses polygonOffset instead of a coplanar duplicate.
-    asphalt.polygonOffset = true;
-    asphalt.polygonOffsetFactor = -1;
-    asphalt.polygonOffsetUnits = -1;
+    for(let i=0;i<4;i++){
+      c.fillStyle="#fffbea";
+      for(const edge of [52,80]){
+        for(let x=9;x<edge-6;x+=5) for(const sign of [-1,1])c.fillRect(sign*x-1,edge-.115,2,.23);
+        for(const x of [-edge+6,-6,6,edge-6])for(let k=-3;k<=3;k++)c.fillRect(x-1.3,edge+k-.28,2.6,.56);
+        for(const z of [edge-6,edge+6])for(let k=-3;k<=3;k++)c.fillRect(k-.28,z-1.3,.56,2.6);
+      }
+      for(let z=60;z<76;z+=5)c.fillRect(-.11,z,.22,2.2);
+      c.rotate(Math.PI/2);
+    }
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+    const roads=new THREE.Mesh(new THREE.PlaneGeometry(256,256),new THREE.MeshStandardMaterial({map,alphaTest:.4,roughness:1}));
+    roads.rotation.x=-Math.PI/2;roads.receiveShadow=true;this.scene.add(roads);
+    const plaza=new THREE.Mesh(new THREE.PlaneGeometry(PLAZA_EDGE,PLAZA_EDGE),this.surface("paving"));
+    plaza.rotation.x=-Math.PI/2; plaza.position.y=.04; plaza.receiveShadow=true;this.scene.add(plaza);
+    for(let i=0;i<3;i++){
+      const ring=new THREE.Mesh(new THREE.CylinderGeometry(7-i*.6,7.1-i*.6,.16,64),this.mat(i===1?"#c8bcaa":"#ede6d8"));
+      ring.position.y=.12+i*.16;ring.receiveShadow=true;this.scene.add(ring);
+    }
+    for(const sign of [-1,1])for(const z of [-32,-12,20,33]){
+      const x=sign*30;
+      this.block(x,z,2,4);this.block(x,z+3,3,.9);this.round(x-sign*1.6,z,.13);
+      this.addBox("planter",x,.41,z,2,.8,4,"#eadfc9");
+      for(const dz of [-1,0,1]){
+        const hedge=new THREE.Mesh(new THREE.IcosahedronGeometry(.93,2),this.mat(dz?"#79a040":"#90b83a"));
+        hedge.position.set(x,1.12,z+dz);hedge.castShadow=true;this.scene.add(hedge);
+      }
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.064,.112,4,10),this.mat("#344345"));
+      pole.position.set(x-sign*1.6,2,z);pole.castShadow=true;this.scene.add(pole);
+      this.addBox("lantern",pole.position.x,4,z,.38,.58,.38,"#fff0be");
+      this.addBox("shade",pole.position.x,4.33,z,.55,.11,.55,"#324044");
+      for(const dx of [-1,1])this.addBox("cast iron",x+dx,.32,z+3,.14,.55,.75,"#37413e");
+      for(let j=0;j<5;j++)this.addBox("oak slat",x,j<3?.61:.82+(j-3)*.21,z+3+(j<3?j*.23-.23:-.31),2.9,.15,j<3?.208:.11,"#ae6836");
+    }
   }
 
   private addFacility(name: string, centerX: number, centerZ: number, color: string, label: string): void {
@@ -210,13 +217,21 @@ export class AjitWorld {
     group.name = name;
     group.position.set(centerX, 0, centerZ);
 
+    this.block(centerX,centerZ-5.7,15,.35);
+    this.block(centerX,centerZ-2.1,7.35,1.55);
+    this.block(centerX,centerZ-4.95,14,1.4);
+    for(const s of [-1,1]){
+      this.block(centerX+s*7.3,centerZ,.35,11.4);
+      this.block(centerX+s*4.91,centerZ+5.29,4.8,.3);
+      this.block(centerX+s*3.19,centerZ+6.46,1.22,1.22);
+    }
     const slab = new THREE.Mesh(new THREE.BoxGeometry(15, 0.22, 12), this.mat("#ddd5c6"));
     slab.position.y = 0.11;
     slab.receiveShadow = true;
     group.add(slab);
 
     // Open-front, roofless shop shell; the player sees all interior fixtures.
-    const wallMat = this.mat("#b6aa97");
+    const wallMat = this.mat("#f4e6cd");
     const back = new THREE.Mesh(new THREE.BoxGeometry(15, 2.4, 0.35), wallMat);
     back.position.set(0, 1.32, -5.7); back.castShadow = true; group.add(back); this.fadeables.push(back); this.walls.push(back);
     for (const x of [-7.3, 7.3]) {
@@ -234,7 +249,7 @@ export class AjitWorld {
     const trim = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.26, 0.18), this.mat("#758d78"));
     trim.position.set(0, 2.62, -5.5); group.add(trim);
     const labelSprite = this.makeLabel(label);
-    labelSprite.position.set(0, 2.05, 5.96);
+    labelSprite.position.set(0, 3.38, -5.55);
     group.add(labelSprite);
 
     const fixture = (sx: number, sy: number, sz: number, x: number, y: number, z: number, tint: string) => {
@@ -251,12 +266,37 @@ export class AjitWorld {
     fixture(0.16, 0.35, 0.14, 5.86, 0.96, -3.91, "#d1b27e");
     for (const x of [-7.25, 7.25]) fixture(0.28, 0.2, 11.5, x, 2.55, 0, "#765641");
 
-    // Shelves and resource props.
-    for (let n = 0; n < 5; n++) {
-      const item = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), this.mat(["#aa8060", "#90a889", "#d3b569", "#8899a8", "#b98c78"][n]));
-      item.position.set(-4.8 + n * 2.4, 1.45, -4.3); item.castShadow = true; group.add(item);
+    const wood=centerX<0?"#97552e":"#426565";
+    for(const side of [-1,1]){
+      const glass=new THREE.Mesh(new THREE.BoxGeometry(4.55,2.48,.07),new THREE.MeshStandardMaterial({color:"#94dbed",transparent:true,opacity:.25,depthWrite:false}));
+      glass.position.set(side*4.91,1.51,5.29); group.add(glass);
+      fixture(4.7,.46,.24,side*4.91,.43,5.29,wood);
+      fixture(4.7,.17,.24,side*4.91,2.81,5.29,wood);
+      for(const x of [2.59,4.9,7.21]) fixture(.105,2.68,.14,side*x,1.5,5.29,wood);
+      fixture(4.8,.14,1.45,side*4.91,2.99,5.39,"#f7e7c3");
+      for(let i=0;i<6;i++)fixture(.36,.045,1.46,side*(2.8+i*.8),3.08,5.39,wood);
+      fixture(1.22,.82,1.22,side*3.19,.54,6.46,"#ce8354");
+      for(let j=0;j<4;j++){
+        const leaf=new THREE.Mesh(new THREE.SphereGeometry(.52,12,9),this.mat(j%2?"#629435":"#90b741"));
+        leaf.position.set(side*3.19+Math.cos(j*1.6)*.26,1.19+j*.11,6.46+Math.sin(j*1.6)*.23);group.add(leaf);
+      }
     }
+    for(let i=0;i<17;i++)for(const y of [.8,1.56]){
+      const h=.27+.09*(i%4);
+      fixture(.41,h,.39,-6.3+i*.55,y+h/2,-4.9,["#bd673b","#d7a047","#4b7976","#604735"][i%4]);
+    }
+    for(let i=0;i<12;i++)fixture(.49,.91,.07,-3.12+.57*i,.76,-1.39,wood);
+    fixture(.89,.54,.12,1.96,1.74,-2,"#364345");
+    fixture(.21,.34,.23,1.96,1.51,-2,"#383838");
     this.scene.add(group);
+    void slot(centerX<0?"shop_tools":"bank_plaza").then(model=>{
+      if(!model)return;
+      const previous=new Set<THREE.Mesh>();
+      group.traverse(o=>{if(o instanceof THREE.Mesh)previous.add(o)});
+      for(let i=this.fadeables.length-1;i>=0;i--)if(previous.has(this.fadeables[i]))this.fadeables.splice(i,1);
+      group.clear().add(model,labelSprite);
+      model.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;this.fadeables.push(o)}});
+    });
   }
 
   private makeLabel(text: string): THREE.Sprite {
@@ -270,7 +310,7 @@ export class AjitWorld {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
-    sprite.scale.set(7, 2.2, 1);
+    sprite.scale.set(5, 1.56, 1);
     return sprite;
   }
 
@@ -296,25 +336,21 @@ export class AjitWorld {
   }
 
   private buildPlots(): void {
-    const slots: Array<{ x: number; z: number }> = [];
-    for (let ring = 0; ring < 4 && slots.length < 50; ring++) {
-      const edge = 62 + ring * 18;
-      for (let along = -edge; along <= edge && slots.length < 50; along += 18) {
-        slots.push({ x: along, z: -edge }, { x: along, z: edge });
-        if (slots.length < 50) slots.push({ x: -edge, z: along }, { x: edge, z: along });
-      }
+    const positions: Array<{x:number;z:number}>=[];
+    for(const side of [-1,1])for(const x of [-64,-46,-28,-10,10,28,46,64]){
+      positions.push({x,z:side*66},{x:side*66,z:x});
     }
-    const unique = new Map<string, { x: number; z: number }>();
-    for (const p of slots) unique.set(`${p.x}:${p.z}`, p);
-    const cardinals = [{ x: 0, z: 62 }, { x: -62, z: 0 }, { x: 62, z: 0 }, { x: 0, z: -62 }];
-    const remaining = [...unique.values()].filter((p) => !cardinals.some((cardinal) => cardinal.x === p.x && cardinal.z === p.z));
-    const positions = [...cardinals, ...remaining].slice(0, 50);
-
+    // Corners belong to the north/south rows.
+    for(let i=positions.length-1;i>=0;i--)if(Math.abs(positions[i].x)===66 && Math.abs(positions[i].z)===64)positions.splice(i,1);
+    for(const side of [-1,1]){
+      for(const x of [-63,-45,-27,27,45,63])positions.push({x,z:side*94});
+      for(const z of [-54,-36,-18,18,36])positions.push({x:side*94,z});
+    }
     positions.forEach((position, index) => {
       const id = `PLOT-${String(index + 1).padStart(3, "0")}`;
       const plot: Plot = { id, plotGroupId: id, x: position.x, z: position.z, ownerId: index === 0 ? "local-player" : null };
       this.plots.push(plot);
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(PLOT_SIZE, 0.15, PLOT_SIZE), this.mat(index === 0 ? "#9ab78e" : "#aab79d"));
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(PLOT_SIZE, 0.15, PLOT_SIZE), this.mat(index === 0 ? "#e9b873" : "#c59e6c"));
       pad.name = `plot-pad-${id}`;
       pad.position.set(plot.x, 0.055, plot.z);
       pad.receiveShadow = true;
@@ -322,7 +358,7 @@ export class AjitWorld {
       this.plotMeshes.set(id, pad);
 
       const borderGeo = new THREE.BoxGeometry(0.22, 0.2, PLOT_SIZE + 0.2);
-      const borderMat = this.mat(index === 0 ? "#6c8a70" : "#84947e");
+      const borderMat = this.mat(index === 0 ? "#6c8a70" : "#e1d2b9");
       for (const side of [-1, 1]) {
         const border = new THREE.Mesh(borderGeo, borderMat);
         border.position.set(plot.x + side * PLOT_SIZE / 2, 0.18, plot.z);
@@ -342,7 +378,7 @@ export class AjitWorld {
 
   private buildTrees(): void {
     // Original CC0 glTF trees, instanced to keep draw calls low.
-    new GLTFLoader().load(`${new URL('../', import.meta.url).pathname}assets/ajit-spruce.glb`, (asset) => {
+    new GLTFLoader().load(`${new URL("assets/ajit-spruce.glb",document.baseURI).href}`, (asset) => {
       const locations: Array<[number, number]> = [];
       for (let n = -108; n <= 108; n += 6) {
         if (Math.abs(n) < 12) continue;
@@ -364,18 +400,31 @@ export class AjitWorld {
         this.scene.add(trees);
       });
     }, undefined, (error) => console.error("CC0 tree asset could not be loaded", error));
-    const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.35, 3.2, 7);
-    const crownGeometry = new THREE.IcosahedronGeometry(2.2, 1);
-    const trunkMaterial = this.mat("#806047");
-    const crownMaterials = [this.mat("#72977b"), this.mat("#8aab87"), this.mat("#9bb38b")];
-    const places: Array<[number, number]> = [];
-    for (const x of [-34, -28, 28, 34]) for (const z of [-34, -24, 0, 24, 34]) places.push([x, z]);
-    for (const [x, z] of places) {
-      if ((Math.abs(x) < 24 && Math.abs(z) < 20) || (Math.abs(x) < 16 && Math.abs(z) < 30)) continue;
-      const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-      trunk.position.set(x, 1.65, z); trunk.castShadow = true; this.scene.add(trunk);
-      const crown = new THREE.Mesh(crownGeometry, crownMaterials[(Math.abs(x + z) / 2) % crownMaterials.length]);
-      crown.position.set(x, 4.15, z); crown.scale.set(1, 1.1, 1); crown.castShadow = true; crown.receiveShadow = true; this.scene.add(crown);
+    for(const file of ["tree_default","tree_pineRoundC"]){
+      const pine=file.includes("pine");
+      void slot(pine?"tree_pine":"tree_broadleaf",file).then(scene=>{
+        if(!scene)return;
+        scene.updateMatrixWorld(true);
+        const points:number[][]=[];
+        for(const s of [-1,1]){
+          for(let n=-96;n<=96;n+=6)if(Math.abs(n)>9)points.push([n,s*(pine?104:101)],[s*(pine?104:101),n]);
+          for(const z of [-35,-23,-8,6,19,29,36])points.push([s*(pine?37:33),z]);
+          for(const x of [-29,-20,-11,11,20,29])points.push([x,s*(pine?38:34)]);
+          if(!pine)for(const x of [-31.5,-12.5,12.5,31.5])points.push([x,12+s*4]);
+        }
+        for(const [x,z] of points)this.round(x,z,.48);
+        scene.traverse(part=>{
+          if(!(part instanceof THREE.Mesh))return;
+          if(scene.userData.original && part.material.metalness>.65){part.material.metalness=0;part.material.color.multiply(new THREE.Color("#9bb860"))}
+          const batch=new THREE.InstancedMesh(part.geometry,part.material,points.length);
+          const d=new THREE.Object3D();
+          points.forEach(([x,z],i)=>{
+            d.position.set(x,0,z);d.scale.setScalar(scene.userData.original?(pine?4:2.45)+i%4*.4:1+i%4*.08);d.rotation.y=i*1.7;d.updateMatrix();
+            batch.setMatrixAt(i,d.matrix.clone().multiply(part.matrixWorld));
+          });
+          batch.castShadow=true; this.scene.add(batch);
+        });
+      });
     }
   }
 
@@ -383,14 +432,10 @@ export class AjitWorld {
     const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
     const rockMaterial = this.mat("#9a9b91"); rockMaterial.flatShading = true;
     const positions: Array<[number, number, number]> = [];
-    for (const z of [-116, -101, -86, 86, 101, 116]) {
-      if (Math.abs(z) < 82) continue;
-      for (const x of [-92, -62, 62, 92]) positions.push([x, 0.9, z]);
+    for(const s of [-1,1])for(const n of [-78,-56,-38,-18,18,38,56,78]){
+      positions.push([s*89,.9,n],[n,.9,s*89]);
     }
-    for (const x of [-116, -101, -86, 86, 101, 116]) {
-      for (const z of [-62, -32, 32, 62]) positions.push([x, 0.9, z]);
-    }
-    positions.slice(0, 32).forEach(([x, y, z], index) => {
+    positions.forEach(([x, y, z], index) => {
       const group = new THREE.Group();
       group.name = `mining-node-${index + 1}`;
       group.position.set(x, 0, z);
@@ -402,20 +447,34 @@ export class AjitWorld {
         rock.castShadow = true; rock.receiveShadow = true; group.add(rock);
       }
       this.scene.add(group);
-      this.miningNodes.push(group);
+      this.miningNodes.push(group); this.round(x,z,1.36,group);
     });
   }
 
   private buildBrickBatches(): void {
-    const colors: Record<ResourceKind, number> = {
-      stone: 0xa9aaa0,
-      brick: 0xb86d55,
-      granite: 0x777b7a,
-      marble: 0xe4dfcf,
-    };
-    const geometry = new THREE.BoxGeometry(0.76, 0.34, 0.38);
-    for (const kind of Object.keys(colors) as ResourceKind[]) {
-      const material = this.mat(colors[kind]);
+    const outline=new THREE.Shape();
+    outline.moveTo(-.38,-.19);outline.lineTo(.38,-.19);outline.lineTo(.38,.19);outline.lineTo(-.38,.19);outline.closePath();
+    const extrude=()=>new THREE.ExtrudeGeometry(outline,{depth:.34,bevelEnabled:false,curveSegments:10}).rotateX(-Math.PI/2).center();
+    const solid=extrude();
+    for(const x of [-.24,0,.24]){
+      const hole=new THREE.Path();hole.absarc(x,0,.079,0,Math.PI*2,true);outline.holes.push(hole);
+    }
+    const clay=extrude();
+    for (const kind of bricks) {
+      const geometry=["brick","ochre","blue"].includes(kind)?clay:solid;
+      const material=new THREE.MeshPhysicalMaterial({color:goods[kind][2],roughness:.83});
+      if(kind==="glass"||kind==="crystal"){
+        Object.assign(material,{transparent:true,depthWrite:false,opacity:kind==="glass"?.47:.74,roughness:.1,clearcoat:1});
+        if(kind==="crystal")material.emissive.set("#492665");
+      }
+      if(kind==="marble"){
+        const cv=document.createElement("canvas");cv.width=cv.height=256;
+        const ctx=cv.getContext("2d")!;ctx.fillStyle="#fffaf0";ctx.fillRect(0,0,256,256);
+        ctx.strokeStyle="#ac9d9477";
+        for(let i=-2;i<8;i++){ctx.beginPath();ctx.moveTo(0,i*48);ctx.bezierCurveTo(100,i*48-90,120,i*48+35,256,i*48-48);ctx.stroke()}
+        material.map=new THREE.CanvasTexture(cv);material.map.colorSpace=THREE.SRGBColorSpace;
+        material.color.set("#ffffff");material.roughness=.19;material.clearcoat=.64;
+      }
       const instances = new THREE.InstancedMesh(geometry, material, BRICKS_PER_MATERIAL);
       instances.name = `single-brick-instances-${kind}`;
       instances.count = 0;
@@ -443,10 +502,23 @@ export class AjitWorld {
     return nearest;
   }
 
-  hideMiningNode(node: THREE.Group): void {
-    node.visible = false;
-    window.setTimeout(() => { node.visible = true; }, 4500);
+  private dust=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.065),this.mat("#986039"),18);
+  private burst=-1000;
+  scatter(position:THREE.Vector3,now:number){
+    this.burst=now;this.dust.position.copy(position);this.scene.add(this.dust);
   }
+  updateDust(now:number){
+    const t=(now-this.burst)/650;
+    this.dust.visible=t<1;if(t>=1)return;
+    const d=new THREE.Object3D();
+    for(let i=0;i<18;i++){
+      const a=i*2.4,r=.65+t*(1+i%4*.3);
+      d.position.set(Math.cos(a)*r,.85+t*(4+i%3)-6*t*t,Math.sin(a)*r);
+      d.scale.setScalar(1-t);d.updateMatrix();this.dust.setMatrixAt(i,d.matrix);
+    }
+    this.dust.instanceMatrix.needsUpdate=true;
+  }
+  lastBrick(){return this.brickRecords.at(-1)?.kind}
 
   placeBrick(kind: ResourceKind, plot = this.getOwnPlot()): boolean {
     const mesh = this.brickMeshes.get(kind)!;
@@ -456,12 +528,12 @@ export class AjitWorld {
     const columns = 16;
     const row = Math.floor(ordinal / columns);
     const column = ordinal % columns;
-    const x = plot.x - 6.1 + column * 0.77;
+    const x = plot.x - 6.1 + column * 0.77+(row%2)*.385;
     const y = 0.32 + row * 0.35;
     const z = plot.z - 4.7;
     const dummy = new THREE.Object3D();
     dummy.position.set(x, y, z);
-    dummy.rotation.y = (row % 2) * Math.PI / 2;
+    mesh.boundingSphere=null;
     dummy.updateMatrix();
     mesh.setMatrixAt(index, dummy.matrix);
     mesh.count = index + 1;
@@ -502,7 +574,9 @@ export class AjitWorld {
     targetMesh.setMatrixAt(targetIndex, dummy.matrix); targetMesh.count = targetIndex + 1;
     targetMesh.instanceMatrix.needsUpdate = true;
     this.brickCounts.set(kind, targetIndex + 1);
+    const old=record.kind;
+    targetMesh.boundingSphere=null;
     record.kind = kind; record.index = targetIndex;
-    return kind;
+    return old;
   }
 }
