@@ -10,6 +10,7 @@ All exports: **GLB (glTF 2.0, PBR metallic-roughness, embedded 2K textures)**.
 | `char_male.glb` | 4.22 MB | 22,140 | 13,533 | no | 1.000 |
 | `char_female.glb` | 4.40 MB | 23,594 | 14,112 | no | 1.000 |
 | `char_female_rigged.glb` | 4.69 MB | 23,594 | 14,112 | yes (65 bones) | 0.978 |
+| `char_male_clean_rigged.glb` | 4.61 MB | 22,951 | 13,721 | yes (65 bones) | 0.980 |
 | `shop_tools.glb` | 3.56 MB | 19,710 | 15,652 | no | 0.489 (W 0.94 × D 1.00 m) |
 | `bank_plaza.glb` | 2.87 MB | 22,567 | 15,698 | no | 0.426 (W 0.94 × D 1.00 m) |
 | `tree_pine.glb` | 1.63 MB | 9,880 | 6,449 | no | 1.000 |
@@ -20,7 +21,7 @@ Every GLB: 1 mesh primitive, attributes POSITION/NORMAL/TEXCOORD_0, material dou
 The rigged file adds JOINTS_0 / WEIGHTS_0 (+ `neutral_bone`).
 
 Checksums (md5, first 10 chars): char_male `1205f80007`, char_female `25d4457756`,
-char_female_rigged `af9126d3cf`, shop_tools `535c441b92`, bank_plaza `8714af38c5`,
+char_female_rigged `af9126d3cf`, char_male_clean_rigged `ffd4d17840`, shop_tools `535c441b92`, bank_plaza `8714af38c5`,
 tree_pine `b780e635a7`, tree_broadleaf `523392906a`.
 
 Note: the export scale is ~1.0 m tall for characters and ~0.94 × 1.00 m footprint for shop/bank.
@@ -64,7 +65,10 @@ World assets:
 - **Male auto-rig**: 66-joint Mixamo skeleton spans the body correctly, BUT the axe/hand cluster's dominant
   weight is `RightHandThumb3` (983 verts, bbox x −0.29..−0.12, y 0.12..0.31 — the axe blade + handle end).
   Animating the thumb will swing the axe oddly → use `char_male.glb` (clean unrigged) as the default.
-  The male rigged export is not included in this pack.
+  The axe-carrying male rigged export is not included in this pack.
+- **Male clean re-rig (`char_male_clean_rigged.glb`)**: the clean empty-hands male was retopologized and
+  auto-rigged (humanoid, Mixamo, 65-joint skeleton + `neutral_bone`), 0.98 m tall, no animation tracks.
+  Added as a drop-in alternative to `char_male.glb` for animation; existing `char_male.glb` is kept.
 - **Female auto-rig**: weights look sane (Head 6,307, arms/legs/spine/shoulders/feet clusters).
 - **Shop/bank**: minor texture smears on thin wall edges / window frames after retopo (visible mostly on the
   rear walls); front/storefront reads clean. Buildings are open-roof shells (no ceiling) as designed.
