@@ -1,4 +1,4 @@
-import {attendant} from "./character";
+import {attendant,type ChibiCharacter} from "./character";
 import {loadModel} from "./assets";
 import {goods,bricks} from "./economy";
 import * as THREE from "three";
@@ -24,7 +24,7 @@ export class AjitWorld {
   readonly fadeables: THREE.Mesh[] = [];
   readonly walls: THREE.Object3D[] = [];
   readonly benches: Bench[] = [];
-  readonly staff: Array<{ shop: boolean; npc: THREE.Group }> = [];
+  readonly staff: Array<{ shop: boolean; npc: THREE.Group; character:ChibiCharacter }> = [];
   private readonly surfaces: Surface[] = [];
   readonly plotMeshes = new Map<string, THREE.Mesh>();
   readonly playerPlotId = "PLOT-001";
@@ -39,7 +39,7 @@ export class AjitWorld {
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
   private addCircleSurface(x:number,z:number,r:number,top:number){this.surfaces.push({x,z,r,top})}
 
-  readonly limit=105;
+  readonly limit=117;
 
   blocked(x:number,z:number,y=0,r=.34){
     if(Math.abs(x)>this.limit||Math.abs(z)>this.limit)return true;
@@ -66,22 +66,32 @@ export class AjitWorld {
     return new THREE.Vector3(-21,.04,23);
   }
 
+  // Minimum translation along the contact normal leaves tangential motion intact.
   slide(p:THREE.Vector3,dx:number,dz:number){
-    const steps=Math.ceil(Math.hypot(dx,dz)/.1);
+    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
     for(let i=0;i<steps;i++){
-      for(const axis of ["x","z"] as const){
-        const value=p[axis];
-        p[axis]=THREE.MathUtils.clamp(value+(axis==="x"?dx:dz)/steps,-this.limit,this.limit);
+      p.x+=dx/steps;p.z+=dz/steps;
+      for(let pass=0;pass<5;pass++){
+        p.x=THREE.MathUtils.clamp(p.x,-this.limit,this.limit);
+        p.z=THREE.MathUtils.clamp(p.z,-this.limit,this.limit);
+        let pushed=false;
         for(const b of this.obstacles){
-          if(b.node&&!b.node.visible)continue;
-          // Once the feet are on top of a low walkable surface (bench, rock), the player walks across it.
-          if(b.top!==undefined&&p.y>=b.top-.06)continue;
-          const x=Math.abs(p.x-b.x),z=Math.abs(p.z-b.z);
-          if(x>b.w+.34||z>b.d+.34)continue;
-          if(b.circle && x*x+z*z>=(b.w+.34)**2)continue;
-          p[axis]=value;break;
+          if((b.node&&!b.node.visible)||(b.top!==undefined&&p.y>=b.top-.06))continue;
+          const x=p.x-b.x,z=p.z-b.z;
+          const px=b.w+.34-Math.abs(x),pz=b.d+.34-Math.abs(z);
+          if(px<=0||pz<=0)continue;
+          if(b.circle){
+            const len=Math.hypot(x,z);
+            if(len>=b.w+.34)continue;
+            const r=b.w+.3401;
+            p.x=b.x+(len?x/len:1)*r;p.z=b.z+(len?z/len:0)*r;
+          }else if(px<pz)p.x+=Math.sign(x||1)*(px+.0001);
+          else p.z+=Math.sign(z||1)*(pz+.0001);
+          pushed=true;
         }
+        if(!pushed)break;
       }
+      if(this.blocked(p.x,p.z,p.y))p.copy(this.safePosition(p.x,p.z,p.y));
     }
   }
 
@@ -117,7 +127,7 @@ export class AjitWorld {
   nearestBench(position:THREE.Vector3,maxDistance=2.35):Bench|null{
     let best:Bench|null=null,distance=maxDistance;
     for(const b of this.benches){
-      const d=Math.hypot(position.x-b.x,position.z-b.z);
+      const d=Math.hypot(Math.max(0,Math.abs(position.x-b.x)-1.25),position.z-b.z);
       if(d<distance){distance=d;best=b}
     }
     return best;
@@ -202,7 +212,7 @@ export class AjitWorld {
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_EDGE * 2, WORLD_EDGE * 2), this.surface("grass"));
     grass.name = "world-ground";
     grass.rotation.x = -Math.PI / 2;
-    grass.position.y = -0.13;
+    grass.position.y = -.002;
     grass.receiveShadow = true;
     this.scene.add(grass);
 
@@ -211,17 +221,17 @@ export class AjitWorld {
     mountainMat.flatShading = true;
     const ridge = new THREE.IcosahedronGeometry(1, 1);
     const lanes: Array<{ side: "north" | "south" | "east" | "west"; offset: number }> = [];
-    for (const offset of [-102, -68, -34, 0, 34, 68, 102]) lanes.push({ side: "north", offset }, { side: "south", offset }, { side: "east", offset }, { side: "west", offset });
+    for (const offset of [-132,-102, -68, -34, 0, 34, 68, 102,132]) lanes.push({ side: "north", offset }, { side: "south", offset }, { side: "east", offset }, { side: "west", offset });
     for (const { side, offset } of lanes) {
       // Leave a broad gap at each cardinal centre for a future regional gate road.
       if (Math.abs(offset) < 30) continue;
       const hill = new THREE.Mesh(ridge, mountainMat);
       hill.name = `outer-mountain-${side}-${offset}`;
       if (side === "north" || side === "south") {
-        hill.position.set(offset, -3, side === "north" ? -117 : 117);
+        hill.position.set(offset, -3, side === "north" ? -141 : 141);
         hill.scale.set(24 + (Math.abs(offset) % 3) * 2, 23, 19);
       } else {
-        hill.position.set(side === "west" ? -117 : 117, -3, offset);
+        hill.position.set(side === "west" ? -141 : 141, -3, offset);
         hill.scale.set(19, 23, 24 + (Math.abs(offset) % 3) * 2);
       }
       hill.castShadow = true;
@@ -311,7 +321,7 @@ export class AjitWorld {
       this.block(centerX+s*3.19,centerZ+6.46,1.22,1.22);
     }
     // Shop doorway stays open so the player can walk in; the bank entrance remains closed.
-    if(!isShop)this.block(centerX,centerZ+5.86,5.4,.42);
+    if(!isShop)this.block(centerX,centerZ,15,12);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(15, 0.22, 12), this.mat("#ddd5c6"));
     slab.position.y = 0.11;
     slab.receiveShadow = true;
@@ -373,17 +383,18 @@ export class AjitWorld {
     labelSprite.position.set(0, 3.38, -5.55);
     group.add(labelSprite);
     this.scene.add(group);
-    this.block(centerX,centerZ-3.46,1.05,1.1);
+
 
     const assetName = isShop ? "shop_tools" : "bank_plaza";
     const targetHeight = isShop ? 4.9 : 4.4;
-    void Promise.all([attendant(isShop), loadModel(assetName)]).then(([npc, model]) => {
-      if (!model) {
-        npc.position.set(centerX, 0.66, centerZ - 3.46);
-        this.scene.add(npc);
-        this.staff.push({ shop: isShop, npc });
-        return;
-      }
+    void Promise.all([attendant(isShop), loadModel(assetName)]).then(([character, model]) => {
+      const npc=character.root;
+      // Offset the clerk from the door centre so the entrance remains passable.
+      npc.position.copy(this.safePosition(centerX+(isShop?-1.65:1.65),centerZ+7.95,0));
+      this.scene.add(npc);
+      this.staff.push({shop:isShop,npc,character});
+      this.round(npc.position.x,npc.position.z,.42,npc);
+      if(!model)return;
       const shellMeshes = new Set<THREE.Mesh>();
       shell.traverse((o) => { if (o instanceof THREE.Mesh && o !== slab) shellMeshes.add(o); });
       for (let i = this.fadeables.length - 1; i >= 0; i--) if (shellMeshes.has(this.fadeables[i])) this.fadeables.splice(i, 1);
@@ -411,20 +422,10 @@ export class AjitWorld {
       });
       labelSprite.position.set(0, FACILITY_FLOOR + targetHeight + 0.52, 2.2);
       labelSprite.scale.set(2.5, 1.06, 1);
-      // Counter + clerk stay clear of the (now walkable) shop doorway: the shop counter sits inside
-      // on the left of the shop deck, the bank clerk stands on the 0.41 doorway landing.
       const counterLocalX = isShop ? -4.6 : 0;
       const counterLocalZ = isShop ? 3.4 : 5.35;
-      const npcLocalZ = isShop ? 2.68 : 4.72;
       const counterY = isShop ? SHOP_DECK(counterLocalX, counterLocalZ) : 0.42;
-      const npcY = isShop ? SHOP_DECK(counterLocalX, npcLocalZ) : 0.42;
-      npc.position.set(centerX + counterLocalX, npcY, centerZ + npcLocalZ);
-      this.scene.add(npc);
-      this.staff.push({ shop: isShop, npc });
-      if (isShop) {
-        this.block(centerX + counterLocalX, centerZ + counterLocalZ, 2.7, 0.66);
-        this.block(centerX + counterLocalX, centerZ + npcLocalZ, 0.56, 0.56);
-      }
+      if(isShop)this.block(centerX+counterLocalX,centerZ+counterLocalZ,2.7,.66);
       // Counter meshes are children of the facility group, so they take local coordinates.
       const counterBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.8, 0.66), this.mat(isShop ? "#9c6238" : "#5b6e74"));
       counterBody.position.set(counterLocalX, counterY + 0.4, counterLocalZ);
@@ -494,6 +495,11 @@ export class AjitWorld {
       pad.receiveShadow = true;
       this.scene.add(pad);
       this.plotMeshes.set(id, pad);
+      this.addRectSurface(plot.x,plot.z,PLOT_SIZE/2,PLOT_SIZE/2,.13);
+      for(const sign of [-1,1]){
+        this.addRectSurface(plot.x+sign*7,plot.z,.11,7.1,.28);
+        this.addRectSurface(plot.x,plot.z+sign*7,7,.11,.28);
+      }
 
       const borderGeo = new THREE.BoxGeometry(0.22, 0.2, PLOT_SIZE + 0.2);
       const borderMat = this.mat(index === 0 ? "#6c8a70" : "#e1d2b9");
@@ -518,7 +524,7 @@ export class AjitWorld {
     // Low walkable rock shelves beside the nearest cliff faces (jump up, land on top, walk off).
     const stone = this.mat("#8f8576");
     stone.flatShading = true;
-    const rocks: Array<[number, number]> = [[89.8, 27], [89.8, -27], [-89.8, 27], [-89.8, -27]];
+    const rocks: Array<[number, number]> = [[109.8, 27], [109.8, -27], [-109.8, 27], [-109.8, -27]];
     for (const [x, z] of rocks) {
       const rock = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.68, .75, 7, 1), stone);
       rock.name = "climb-rock";
@@ -638,11 +644,11 @@ export class AjitWorld {
       }
       this.scene.add(face);
       this.miningNodes.push(face);
-      this.block(eastWest?Math.sign(x)*100:x,eastWest?z:Math.sign(z)*100,eastWest?12:7.4,eastWest?7.4:12);
+      this.block(eastWest?Math.sign(x)*120:x,eastWest?z:Math.sign(z)*120,eastWest?12:7.4,eastWest?7.4:12);
     };
     for(const side of [-1,1]){
-      for(const n of [-81,-45,-27,27,45,81])outcrop(94*side,n);
-      for(const n of [-81,-54,-36,-18,18,36,54,81])outcrop(n,94*side);
+      for(const n of [-81,-45,-27,27,45,81])outcrop(114*side,n);
+      for(const n of [-81,-54,-36,-18,18,36,54,81])outcrop(n,114*side);
     }
   }
 
@@ -704,7 +710,7 @@ export class AjitWorld {
   }
   updateDust(now:number){
     const t=(now-this.burst)/650;
-    this.dust.visible=t<1;if(t>=1)return;
+    this.dust.visible=t>=0&&t<1;if(!this.dust.visible)return;
     const d=new THREE.Object3D();
     for(let i=0;i<18;i++){
       const a=i*2.4,r=.65+t*(1+i%4*.3);
@@ -735,6 +741,7 @@ export class AjitWorld {
     mesh.instanceMatrix.needsUpdate = true;
     this.brickCounts.set(kind, index + 1);
     this.plotOrdinals.set(plot.id, ordinal + 1);
+    if(row===0)this.block(x,z,.76,.38);
     this.brickRecords.push({ plotId: plot.id, kind, index, x, y, z });
     return true;
   }
@@ -746,6 +753,10 @@ export class AjitWorld {
     }
     if (recordIndex < 0) return null;
     const [record] = this.brickRecords.splice(recordIndex, 1);
+    if(record.y===.32){
+      const index=this.obstacles.findIndex(b=>b.x===record.x&&b.z===record.z&&b.w===.38);
+      if(index>=0)this.obstacles.splice(index,1);
+    }
     const mesh = this.brickMeshes.get(record.kind)!;
     const empty = new THREE.Matrix4().makeScale(0, 0, 0);
     mesh.setMatrixAt(record.index, empty);

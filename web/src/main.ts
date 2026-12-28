@@ -1,3 +1,4 @@
+import {miningRoute} from "./navigation";
 import {drop,goods,won,expansionPrices} from "./economy";
 import * as THREE from "three";
 import { ChibiCharacter, type EmoteName, type Gender } from "./character";
@@ -130,6 +131,7 @@ class AjitGame {
     this.world = new AjitWorld(this.scene);
     this.player.root.position.copy(this.playerPosition);
     this.scene.add(this.player.root);
+    this.bindTaps(this.renderer.domElement);
     this.input = new InputController(this.renderer.domElement, ui.joystick, ui.knob);
     this.resize();
     window.addEventListener("resize", () => this.resize());
@@ -175,7 +177,7 @@ class AjitGame {
 
   jump(): void {
     if (!this.started) return;
-    if (this.seated) { this.standUp(); return; }
+    if (this.seated) this.standUp();
     if (!this.grounded) return;
     this.stopMining();
     this.velocityY = 6.8;
@@ -208,8 +210,8 @@ class AjitGame {
 
   private seatPosition(bench: Bench): THREE.Vector3 {
     // Root (feet origin) so the folded hips rest on the seat top with the shins hanging clear of the front edge.
-    const rootY = bench.seatY + 0.095 - 0.25 * 2.1;
-    return new THREE.Vector3(bench.x, rootY, bench.z + 0.05);
+    const rootY = bench.seatY + .115 - this.player.hipHeight;
+    return new THREE.Vector3(bench.x, rootY, bench.z + .16);
   }
 
   private sitOn(bench: Bench): void {
@@ -226,7 +228,7 @@ class AjitGame {
     const bench = this.seated;
     this.seated = null;
     this.player.setSeated(false, false);
-    this.playerPosition.set(bench.x, this.world.supportHeight(bench.x, bench.z + 1.1, 1), bench.z + 1.15);
+    this.playerPosition.copy(this.world.safePosition(bench.x,bench.z+1.15,0));
     this.velocityY = 0;
     this.grounded = true;
   }
@@ -238,6 +240,47 @@ class AjitGame {
     if (bench) this.sitOn(bench);
   }
 
+  private distanceMoved=0;
+  private route?: {target:THREE.Group;points:THREE.Vector3[]};
+
+  private bindTaps(canvas:HTMLCanvasElement){
+    let down:PointerEvent|undefined;
+    canvas.addEventListener("pointerdown",e=>{
+      down=e.isPrimary&&e.button===0?e:undefined;
+    });
+    canvas.addEventListener("pointercancel",()=>down=undefined);
+    canvas.addEventListener("pointermove",e=>{
+      if(down&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>9)down=undefined;
+    });
+    canvas.addEventListener("pointerup",e=>{
+      const start=down;
+      down=undefined;
+      if(!this.started||start?.pointerId!==e.pointerId)return;
+      const rect=canvas.getBoundingClientRect();
+      const ray=new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(
+        2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height
+      ),this.camera);
+      const {staff,miningNodes}=this.world;
+      const roots=[...staff.map(s=>s.npc),...miningNodes];
+      const hit=ray.intersectObjects(roots,true).find(h=>h.object.visible);
+      if(!hit)return;
+      let object=hit.object;
+      while(object.parent&&object.parent!==this.scene)object=object.parent;
+      const clerk=staff.find(s=>s.npc===object);
+      this.stopMining();
+      if(clerk){ui.openPanel(clerk.shop?"shop":"bank");return}
+      const target=miningNodes.find(n=>n===object);
+      if(!target)return;
+      if(this.seated)this.standUp();
+      if(this.playerPosition.distanceTo(target.position)<4.5){this.mine();return}
+      const points=miningRoute(this.world,this.playerPosition,target.position);
+      if(!points.length){ui.toast("암벽으로 가는 길을 찾지 못했어요.");return}
+      this.route={target,points};
+      ui.setMessage("암벽으로 이동 중");
+    });
+  }
+
   private hits=0;
   private required=5+Math.floor(Math.random()*6);
   private pending:ResourceStack|null=null;
@@ -245,6 +288,7 @@ class AjitGame {
   private miningNode:THREE.Group|null=null;
 
   private stopMining(){
+    this.route=undefined;
     if(!this.miningNode)return;
     this.miningNode=null;
     ui.mining(false);
@@ -253,6 +297,7 @@ class AjitGame {
   }
 
   mine(): void {
+    this.route=undefined;
     if(this.miningNode){this.stopMining();return}
     if(!this.started||!this.grounded)return;
     const node=this.world.nearestMiningNode(this.playerPosition,4.7);
@@ -264,6 +309,7 @@ class AjitGame {
       const arrow=["↑","↗","→","↘","↓","↙","←","↖"][(Math.round(angle*4/Math.PI)+16)%8];
       ui.toast("가까운 산자락 암벽 "+arrow+" "+Math.round(v.length())+"m");return;
     }
+    this.lastMineAt=-Infinity;
     this.miningNode=node;
     ui.mining(true);
     ui.setMessage("자동 채굴 시작");
@@ -272,7 +318,7 @@ class AjitGame {
   private updateMining(now:number,movement:number){
     const node=this.miningNode;
     if(!node)return;
-    if(movement>.02 || !this.grounded || node.position.distanceTo(this.playerPosition)>4.7){
+    if(movement>0 || !this.grounded || node.position.distanceTo(this.playerPosition)>4.7){
       this.stopMining();return;
     }
     const delay=this.equipped[2]?(this.activeTool==="호미"?1200:800):1600;
@@ -281,8 +327,8 @@ class AjitGame {
       this.lastMineAt=now;
       this.player.root.rotation.y=Math.atan2(node.position.x-this.playerPosition.x,node.position.z-this.playerPosition.z);
       this.player.trigger("mine",now);
-      this.world.scatter(this.playerPosition.clone().lerp(node.position,.4),now);
-      if(++this.hits<this.required){ui.setMessage("자동 채굴 "+this.hits+" / "+this.required);return}
+      this.world.scatter(this.playerPosition.clone().lerp(node.position,.4),now+480);
+      if(++this.hits<this.required)return;
       const kind=drop();
       this.pending={kind,amount:this.equipped[1]&&Math.random()<.15?2:1};
     }
@@ -406,9 +452,14 @@ class AjitGame {
   }
 
   private updateMovement(input: ReturnType<InputController["frame"]>, dt: number): number {
-    const intentLength = Math.hypot(input.moveX, input.moveZ);
+    this.distanceMoved=0;
+    let intentLength = Math.hypot(input.moveX, input.moveZ);
+    if(intentLength||input.jumpPressed)this.route=undefined;
+    if(this.route&&this.grounded&&this.playerPosition.distanceTo(this.route.target.position)<3.6)this.mine();
+    const waypoint=this.route?.points[0];
+    if(waypoint)intentLength=1;
     if (this.seated || this.player.getAction() === "sit") {
-      if (this.started && (intentLength > 0.02 || input.jumpPressed)) {
+      if (this.started && (intentLength > 0 || input.jumpPressed)) {
         // Movement or jump while sitting: stand up at once (snaps the sit pose upright) before moving/jumping.
         if (this.seated) this.standUp();
         else this.player.setSeated(false, false);
@@ -430,8 +481,21 @@ class AjitGame {
       const moveZ=-sin*input.moveX-cos*input.moveZ;
       const running = input.running || intentLength > 0.91;
       const speed = (running ? 6.1 : 4.0)*(this.equipped[0]?1.15:1);
-      this.world.slide(this.playerPosition,moveX*speed*dt,moveZ*speed*dt);
-      if (intentLength > 0.08) this.player.root.rotation.y = Math.atan2(moveX, moveZ);
+      const {x,z}=this.playerPosition;
+      let dx=moveX*speed*dt,dz=moveZ*speed*dt;
+      if(waypoint){
+        const dist=Math.hypot(waypoint.x-x,waypoint.z-z);
+        const scale=dist?Math.min(1,speed*dt/dist):0;
+        dx=(waypoint.x-x)*scale;dz=(waypoint.z-z)*scale;
+      }
+      this.world.slide(this.playerPosition,dx,dz);
+      const mx=this.playerPosition.x-x,mz=this.playerPosition.z-z;
+      this.distanceMoved=Math.hypot(mx,mz);
+      if(this.distanceMoved>1e-6)this.player.root.rotation.y=Math.atan2(mx,mz);
+      if(waypoint&&this.route){
+        if(Math.hypot(waypoint.x-this.playerPosition.x,waypoint.z-this.playerPosition.z)<.01)this.route.points.shift();
+        else if(dt>0&&this.distanceMoved<1e-6)this.stopMining();
+      }
       if (input.jumpPressed) this.jump();
       if (input.interactPressed) this.interact();
     }
@@ -442,16 +506,8 @@ class AjitGame {
       // Follow the terrain height: step up small ledges/steps/rings, step down, or start falling off an edge.
       const support = this.world.supportHeight(x, z, this.playerPosition.y + STEP);
       const diff = support - this.playerPosition.y;
-      if (diff > 0.001) {
-        this.playerPosition.y = Math.min(support, this.playerPosition.y + Math.max(diff * 12 * dt, 1.2 * dt));
-      } else if (diff < -0.001) {
-        if (-diff <= STEP) {
-          this.playerPosition.y = Math.max(support, this.playerPosition.y - Math.max(-diff * 12 * dt, 1.5 * dt));
-        } else {
-          this.grounded = false;
-          this.velocityY = 0;
-        }
-      }
+      if(diff>=-STEP)this.playerPosition.y=support;
+      else this.grounded=false;
       if (this.grounded) this.velocityY = 0;
     }
     if (!this.grounded) {
@@ -585,13 +641,15 @@ class AjitGame {
     const input = this.input.frame();
     const moveAmount = this.updateMovement(input, dt);
     this.updateMining(performance.now(),moveAmount);
-    const bench = this.seated ?? (this.started ? this.world.nearestBench(this.playerPosition, 2.35) : null);
+    const bench = this.seated ?? (this.started && this.grounded ? this.world.nearestBench(this.playerPosition, 2.35) : null);
     this.nearBench = bench;
     const sitMode: "none" | "near" | "seated" = this.seated ? "seated" : bench ? "near" : "none";
     if (sitMode !== this.sitUiMode) { this.sitUiMode = sitMode; ui.setSitState(sitMode); }
     this.sun.target.position.set(this.playerPosition.x, 0, this.playerPosition.z);
     this.sun.position.set(this.playerPosition.x - 45, 85, this.playerPosition.z + 35);
-    this.player.update(dt, performance.now(), moveAmount, this.grounded);
+    const now=performance.now();
+    this.player.update(dt,now,this.distanceMoved,this.grounded,this.velocityY,input.running||moveAmount>.91);
+    for(const {character} of this.world.staff)character.update(dt,now,0,true);
     this.updateCamera(input);
     if(performance.now()-this.lastSave>700){this.savePosition();this.lastSave=performance.now()}
     this.world.updateDust(performance.now());
