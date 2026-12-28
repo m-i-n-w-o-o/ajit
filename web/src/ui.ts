@@ -66,7 +66,7 @@ export class GameUI {
         </div>
       </header>
 
-      <div class="world-tag"><span class="world-ping"></span><span id="world-message">들판을 둘러보세요</span></div>
+      <div class="world-tag"><span class="world-ping"></span><span id="world-message">수원 채널을 둘러보세요</span></div>
       <div class="demo-ribbon">게임 내 가상 재화·현금 환전 불가</div>
 
       <div id="emote-bubble" class="emote-bubble" aria-live="polite"></div>
@@ -320,7 +320,7 @@ export class GameUI {
       build:{kicker:"PLOT-001",title:"한 장씩 쌓는 건축",content:`<p class="panel-copy">내 부지 중심은 서쪽 64m · 북쪽 66m입니다. 부지 안에서 작업하세요.</p><div class="build-actions"><button data-action="remove">마지막 한 장 빼기</button>${bricks.map(k=>`<div>${goods[k][0]} × ${this.snapshot.backpack.filter(i=>i.kind===k).reduce((a,i)=>a+i.amount,0)}</div><div class="shop-grid"><button data-action="build" data-kind="${k}">놓기</button><button data-action="replace" data-kind="${k}">교체</button></div>`).join("")}</div>`},
       chat: { kicker: "LOCAL PREVIEW", title: "광장 채팅", content: `<div class="chat-tabs"><span class="selected">채널</span><span>팸</span><span>귓속말</span></div><div id="chat-lines" class="chat-lines"></div><form id="chat-form" class="chat-form"><input maxlength="120" placeholder="짧게 인사해 볼까요?"/><button class="primary-button">보내기</button></form><p class="tiny-note">서버 채팅·팸 채팅·귓속말과 금칙어/도배/차단은 Supabase 연결 후 서버 검증으로 활성화합니다.</p>` },
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
-      ranking: { kicker: "SUWON · CHANNEL 1", title: "들판 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
+      ranking: { kicker: "SUWON · CHANNEL 1", title: "수원 채널 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
     };
     const view = views[name] ?? views.shop;
     title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");

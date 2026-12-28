@@ -11,6 +11,9 @@ const PLOT_SIZE = 14;
 const BRICKS_PER_MATERIAL = 16_000;
 const SEAT_TOP = 0.685;
 const FACILITY_FLOOR = 0.22;
+/** shop_tools: the GLB's wooden shop floor is a raised deck above the 0.22 slab (plane fitted to the model, local x/z from the shop centre). */
+const SHOP_DECK = (lx: number, lz: number) => 0.842 + 0.033 * lx + 0.036 * lz;
+const SHOP_DOOR_HALF = 2.45;
 
 interface Surface { x: number; z: number; hx?: number; hz?: number; r?: number; top: number }
 export interface Bench { x: number; z: number; seatY: number; facing: number }
@@ -66,6 +69,16 @@ export class AjitWorld {
   /** Highest walkable surface at (x,z) whose top is not above maxTop. */
   supportHeight(x:number,z:number,maxTop:number):number{
     let h=this.baseGround(x,z);
+    // shop_tools sits on the 0.22 slab, but its wooden shop floor is a raised deck (~0.78–1.04 m).
+    // A short doorway ramp (slab 0.22 → deck at z 5.5) lets the player walk straight into the shop.
+    const slx=x+22,slz=z-12;
+    if(Math.abs(slx)<=7.0&&slz>=-5.5&&slz<=6.0){
+      if(slz<=5.5){const deck=SHOP_DECK(slx,slz);if(deck>h)h=deck}
+      else if(Math.abs(slx)<=SHOP_DOOR_HALF){
+        const ramp=FACILITY_FLOOR+(SHOP_DECK(slx,5.5)-FACILITY_FLOOR)*((6.0-slz)/0.5);
+        if(ramp>h)h=ramp;
+      }
+    }
     for(const s of this.surfaces){
       if(s.top>maxTop||s.top<=h)continue;
       if(s.r!==undefined){if((x-s.x)**2+(z-s.z)**2<=s.r*s.r)h=s.top}
@@ -260,6 +273,7 @@ export class AjitWorld {
     const group = new THREE.Group();
     group.name = name;
     group.position.set(centerX, 0, centerZ);
+    const isShop = centerX < 0;
 
     this.block(centerX,centerZ-5.7,15,.35);
     this.block(centerX,centerZ-2.1,7.35,1.55);
@@ -269,7 +283,8 @@ export class AjitWorld {
       this.block(centerX+s*4.91,centerZ+5.29,4.8,.3);
       this.block(centerX+s*3.19,centerZ+6.46,1.22,1.22);
     }
-    this.block(centerX,centerZ+5.86,5.4,.42);
+    // Shop doorway stays open so the player can walk in; the bank entrance remains closed.
+    if(!isShop)this.block(centerX,centerZ+5.86,5.4,.42);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(15, 0.22, 12), this.mat("#ddd5c6"));
     slab.position.y = 0.11;
     slab.receiveShadow = true;
@@ -333,10 +348,8 @@ export class AjitWorld {
     this.scene.add(group);
     this.block(centerX,centerZ-3.46,1.05,1.1);
 
-    const isShop = centerX < 0;
     const assetName = isShop ? "shop_tools" : "bank_plaza";
     const targetHeight = isShop ? 4.9 : 4.4;
-    const floorFraction = isShop ? 0.127 : 0.164;
     void Promise.all([attendant(isShop), loadModel(assetName)]).then(([npc, model]) => {
       if (!model) {
         npc.position.set(centerX, 0.66, centerZ - 3.46);
@@ -371,17 +384,27 @@ export class AjitWorld {
       });
       labelSprite.position.set(0, FACILITY_FLOOR + targetHeight + 0.52, 2.2);
       labelSprite.scale.set(2.5, 1.06, 1);
-      const floorY = FACILITY_FLOOR + floorFraction * targetHeight;
-      npc.position.set(centerX, floorY, centerZ + 4.85);
+      // Counter + clerk stay clear of the (now walkable) shop doorway: the shop counter sits inside
+      // on the left of the shop deck, the bank clerk stands on the 0.41 doorway landing.
+      const counterLocalX = isShop ? -4.6 : 0;
+      const counterLocalZ = isShop ? 3.4 : 5.35;
+      const npcLocalZ = isShop ? 2.68 : 4.72;
+      const counterY = isShop ? SHOP_DECK(counterLocalX, counterLocalZ) : 0.42;
+      const npcY = isShop ? SHOP_DECK(counterLocalX, npcLocalZ) : 0.42;
+      npc.position.set(centerX + counterLocalX, npcY, centerZ + npcLocalZ);
       this.scene.add(npc);
       this.staff.push({ shop: isShop, npc });
-      // Visible front counter just inside the glass door, with the staff behind it.
+      if (isShop) {
+        this.block(centerX + counterLocalX, centerZ + counterLocalZ, 2.7, 0.66);
+        this.block(centerX + counterLocalX, centerZ + npcLocalZ, 0.56, 0.56);
+      }
+      // Counter meshes are children of the facility group, so they take local coordinates.
       const counterBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.8, 0.66), this.mat(isShop ? "#9c6238" : "#5b6e74"));
-      counterBody.position.set(centerX, floorY + 0.4, centerZ + 5.16);
+      counterBody.position.set(counterLocalX, counterY + 0.4, counterLocalZ);
       counterBody.castShadow = counterBody.receiveShadow = true;
       group.add(counterBody);
       const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.09, 0.82), this.mat(isShop ? "#d9b485" : "#cfd6d4"));
-      counterTop.position.set(centerX, floorY + 0.84, centerZ + 5.16);
+      counterTop.position.set(counterLocalX, counterY + 0.84, counterLocalZ);
       counterTop.castShadow = true;
       group.add(counterTop);
     });

@@ -176,7 +176,7 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
   .panel { max-height: 86vh; }
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (hover: none), (max-width: 900px) {
   .bottom-hud > span:first-child { display: none; }
 }
 

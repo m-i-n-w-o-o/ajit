@@ -248,7 +248,8 @@ export class ChibiCharacter {
 
     if (active) {
       const run = this.action === "run";
-      bob = Math.abs(Math.sin(time * gaitRate * 0.5)) * (run ? 0.16 : 0.085);
+      // Feet stay glued to the ground and shadow while walking/running: no vertical bob.
+      bob = 0;
       rollZ = Math.sin(time * gaitRate * 0.5) * (run ? 0.085 : 0.055);
       twistY = Math.sin(time * gaitRate * 0.5) * (run ? 0.12 : 0.07);
       leanX = run ? 0.18 : 0.065;
