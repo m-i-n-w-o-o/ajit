@@ -1,0 +1,164 @@
+export interface InputFrame {
+  moveX: number;
+  moveZ: number;
+  running: boolean;
+  jumpPressed: boolean;
+  interactPressed: boolean;
+  yaw: number;
+  pitch: number;
+  distance: number;
+}
+
+interface PointerTrack {
+  x: number;
+  y: number;
+  kind: "joystick" | "camera" | "mouse-camera";
+}
+
+export class InputController {
+  yaw = 0;
+  pitch = 0.34;
+  distance = 10.5;
+  private readonly pressed = new Set<string>();
+  private readonly pointers = new Map<number, PointerTrack>();
+  private joystickId: number | null = null;
+  private cameraId: number | null = null;
+  private joystickX = 0;
+  private joystickY = 0;
+  private jumpPressed = false;
+  private interactPressed = false;
+  private previousPinch = 0;
+  private readonly joystick: HTMLElement;
+  private readonly knob: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement, joystick: HTMLElement, knob: HTMLElement) {
+    this.canvas = canvas;
+    this.joystick = joystick;
+    this.knob = knob;
+    this.bind();
+  }
+
+  private bind(): void {
+    window.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "e"].includes(key)) event.preventDefault();
+      this.pressed.add(key);
+      if (key === " ") this.jumpPressed = true;
+      if (key === "e") this.interactPressed = true;
+    }, { passive: false });
+    window.addEventListener("keyup", (event) => this.pressed.delete(event.key.toLowerCase()));
+    window.addEventListener("blur", () => {
+      this.pressed.clear();
+      this.resetJoystick();
+      this.pointers.clear();
+    });
+
+    this.joystick.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      this.joystick.setPointerCapture(event.pointerId);
+      this.joystickId = event.pointerId;
+      this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind: "joystick" });
+      this.updateJoystick(event.clientX, event.clientY);
+    });
+    this.joystick.addEventListener("pointermove", (event) => {
+      if (event.pointerId === this.joystickId) this.updateJoystick(event.clientX, event.clientY);
+    });
+    this.joystick.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));
+    this.joystick.addEventListener("pointercancel", (event) => this.releasePointer(event.pointerId));
+
+    this.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+    this.canvas.addEventListener("pointerdown", (event) => {
+      if ((event.target as HTMLElement).closest("button, .stick-base")) return;
+      if (event.pointerType === "mouse") {
+        if (event.button !== 2) return;
+        this.cameraId = event.pointerId;
+        this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind: "mouse-camera" });
+      } else {
+        this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind: "camera" });
+        this.cameraId = event.pointerId;
+        this.updatePinchDistance();
+      }
+      this.canvas.setPointerCapture(event.pointerId);
+    });
+    this.canvas.addEventListener("pointermove", (event) => {
+      const track = this.pointers.get(event.pointerId);
+      if (!track || track.kind === "joystick") return;
+      const dx = event.clientX - track.x;
+      const dy = event.clientY - track.y;
+      track.x = event.clientX; track.y = event.clientY;
+      const touches = [...this.pointers.values()].filter((p) => p.kind === "camera");
+      if (touches.length >= 2) {
+        this.updatePinchDistance();
+        return;
+      }
+      this.yaw -= dx * 0.0075;
+      this.pitch = Math.max(-0.1, Math.min(0.92, this.pitch + dy * 0.0055));
+    });
+    this.canvas.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));
+    this.canvas.addEventListener("pointercancel", (event) => this.releasePointer(event.pointerId));
+    this.canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      this.distance = Math.max(4, Math.min(20, this.distance + event.deltaY * 0.012));
+    }, { passive: false });
+  }
+
+  private updateJoystick(clientX: number, clientY: number): void {
+    const rect = this.joystick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const max = rect.width * 0.32;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const length = Math.hypot(dx, dy);
+    const amount = length > max ? max / length : 1;
+    const x = dx * amount;
+    const y = dy * amount;
+    this.joystickX = x / max;
+    this.joystickY = y / max;
+    this.knob.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  private updatePinchDistance(): void {
+    const active = [...this.pointers.values()].filter((pointer) => pointer.kind === "camera");
+    if (active.length < 2) { this.previousPinch = 0; return; }
+    const current = Math.hypot(active[0].x - active[1].x, active[0].y - active[1].y);
+    if (this.previousPinch > 0) this.distance = Math.max(4, Math.min(20, this.distance - (current - this.previousPinch) * 0.025));
+    this.previousPinch = current;
+  }
+
+  private releasePointer(id: number): void {
+    this.pointers.delete(id);
+    if (id === this.joystickId) { this.joystickId = null; this.resetJoystick(); }
+    if (id === this.cameraId) this.cameraId = null;
+    this.updatePinchDistance();
+  }
+
+  private resetJoystick(): void {
+    this.joystickX = 0;
+    this.joystickY = 0;
+    this.knob.style.transform = "translate(0, 0)";
+  }
+
+  frame(): InputFrame {
+    const keyX = (this.pressed.has("d") || this.pressed.has("arrowright") ? 1 : 0) - (this.pressed.has("a") || this.pressed.has("arrowleft") ? 1 : 0);
+    const keyZ = (this.pressed.has("s") || this.pressed.has("arrowdown") ? 1 : 0) - (this.pressed.has("w") || this.pressed.has("arrowup") ? 1 : 0);
+    let moveX = this.joystickX || keyX;
+    let moveZ = this.joystickY || keyZ;
+    const length = Math.hypot(moveX, moveZ);
+    if (length > 1) { moveX /= length; moveZ /= length; }
+    const output: InputFrame = {
+      moveX,
+      moveZ,
+      running: this.pressed.has("shift"),
+      jumpPressed: this.jumpPressed,
+      interactPressed: this.interactPressed,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      distance: this.distance,
+    };
+    this.jumpPressed = false;
+    this.interactPressed = false;
+    return output;
+  }
+}
