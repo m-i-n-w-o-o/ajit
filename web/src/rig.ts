@@ -208,7 +208,7 @@ export class Rig {
     const cycle = tau * this.phase,
       beat = Math.cos(cycle),
       breath = Math.sin(time * 2.5);
-    const jump = action === "jump";
+    const flying=action==="fly",jump = action === "jump"||flying;
     if (this.airborne && !jump) this.landing = 0;
     this.airborne = jump;
     this.landing = Math.min(1, this.landing + dt / 0.2);
@@ -239,7 +239,7 @@ export class Rig {
         mine * 0.68 -
         windup * 0.14 +
         land * 0.21 +
-        (jump ? 0.16 * air : 0) +
+        (flying?.28:jump ? 0.16 * air : 0) +
         (action === "deposit" ? 0.38 * Math.sin(age * 3.7) : 0);
     this.turn("Hips", hipPitch, dance * groove * 0.15, dance * groove * 0.08);
     this.turn("Spine", lean - hipPitch, twist, dance * 0.16 * groove);
@@ -258,7 +258,9 @@ export class Rig {
       else {
         let thigh = -0.42 * land - 0.5 * bounce,
           knee = 0.84 * land + bounce;
-        if (jump) {
+        if(flying){
+          thigh=.17+s*.11*Math.sin(time*3);knee=.46;
+        }else if (jump) {
           thigh = -0.28 - 0.72 * air - 0.38 * takeoff + s * 0.19 * air;
           knee = 0.43 + 0.92 * air + 0.25 * fall;
         } else if (sit) {
@@ -284,7 +286,9 @@ export class Rig {
         wrist = 0.06 * breath,
         yaw = 0,
         handRoll = 0;
-      if (jump) {
+      if(flying){
+        spread=.77+.075*Math.sin(time*9);arm=.32;elbow=-.12;
+      }else if (jump) {
         spread = 0.48 + air * 0.48;
         arm = -0.4 + fall * 0.55;
         elbow = -0.38;

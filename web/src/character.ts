@@ -1,3 +1,4 @@
+import {staff} from "./regalia";
 import {Appearance} from "./appearance";
 import {samples,wardrobe,type Wardrobe} from "./wardrobe";
 import {clone} from "three/addons/utils/SkeletonUtils.js";
@@ -5,7 +6,7 @@ import {Rig} from "./rig";
 import * as THREE from "three";
 import {loadModel} from "./assets";
 
-export type CharacterAction = "idle" | "walk" | "run" | "jump" | "mine" | "deposit" | "emote" | "sit";
+export type CharacterAction = "fly" | "idle" | "walk" | "run" | "jump" | "mine" | "deposit" | "emote" | "sit";
 export type EmoteName = "wave" | "heart" | "bow" | "cry" | "angry" | "dance" | "sit";
 export type Gender = "male" | "female";
 
@@ -104,7 +105,7 @@ export class ChibiCharacter {
       tip.castShadow=true;
       pick.add(tip);
     }
-    grip.add(handle, blade, pick);
+    grip.add(handle, blade, pick,staff());
     this.hoe.add(grip);
   }
 
@@ -116,7 +117,10 @@ export class ChibiCharacter {
     if(!grip)return;
     const item=samples[state.selected[2]];
     grip.children[1].visible=!item&&!purchasedTool;
-    grip.children[2].visible=!grip.children[1].visible;
+    const royal=item?.style===3;
+    grip.children[0].visible=!royal;
+    grip.children[2].visible=!royal&&!grip.children[1].visible;
+    grip.children[3].visible=royal;
     const tip=grip.children[2].children[0] as THREE.Mesh<THREE.ConeGeometry,THREE.MeshStandardMaterial>;
     grip.children[2].scale.setScalar(1+(item?.style??0)*.22);
     tip.material.color.set(item?.color??"#727d89");
@@ -168,11 +172,11 @@ export class ChibiCharacter {
     }
   }
 
-  update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false) {
+  update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false, flying=false) {
     const moving = distance > 1e-6;
     if (this.action === "sit" && (moving || !grounded)) this.setSeated(false);
     const age = (now - this.actionStarted) / 1000;
-    if (!grounded) this.action = "jump";
+    if (!grounded) this.action = flying?"fly":"jump";
     else if (
       this.action !== "sit" &&
       (moving ||
@@ -183,6 +187,7 @@ export class ChibiCharacter {
     }
     if (this.action !== "emote") this.emote = null;
     if (this.action === "sit") this.sitBlend = Math.min(1, this.sitBlend + dt * 7);
+    this.current?.appearance.flap(now/1000,flying);
     this.current?.appearance.express(this.emote,age);
     if (this.hoe.children.length)
       this.hoe.children[0].visible = this.action==="mine" || (this.action !== "emote" && this.action !== "sit");

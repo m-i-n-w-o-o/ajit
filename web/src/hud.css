@@ -1,0 +1,76 @@
+#overlay{--left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));--base:max(12px,env(safe-area-inset-bottom));--glass:#fffffff0}
+#overlay .top-hud{inset:max(10px,env(safe-area-inset-top)) auto auto var(--left);display:grid;gap:6px;justify-items:start}
+#change-region,#mini-map,.side-menu,.action-cluster button,#chat-dock{
+  border:1px solid #ffffffba;box-shadow:0 3px 15px #16332b24;color:#19352f;
+  -webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)
+}
+#change-region{background:var(--glass);display:grid;grid-template-columns:32px 1fr auto;align-items:center;width:clamp(164px,21vw,198px);border-radius:16px;gap:3px 6px;padding:8px 10px;font:650 12px/1.2 system-ui;letter-spacing:-.03em}
+#change-region .avatar{display:grid;place-items:center;grid-row:1/4;width:32px;height:36px;border-radius:11px;background:#d8eee2;color:#166452}
+#change-region :is(small,strong){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#change-region small{font-size:10px;color:#475c55}
+#current-channel{grid-column:1/3}
+#family-name{text-align:right;max-width:70px}
+#change-region .level{font-size:10px;color:#146c57;text-align:right}
+#change-region .balance,#change-region .xp-track{grid-column:2/4}
+#change-region .balance b{color:#a46910}
+#change-region .xp-track{display:block;width:100%;height:4px;margin:0;background:#e0ebe8;overflow:hidden;border-radius:6px}
+#xp-fill{height:100%;display:block;background:#16a478}
+#overlay .side-menu{inset:max(10px,env(safe-area-inset-top)) var(--right) auto auto;display:grid;grid-template-columns:repeat(4,44px);padding:4px;gap:1px;border-radius:16px;background:#ffffffdf}
+#overlay .side-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;box-shadow:none;border:none;width:44px;height:42px;min-height:0;padding:0;color:#214137}
+#overlay .side-menu button:active{background:#cae9dc}
+#overlay .side-menu button small{margin:0;font:650 10px/1 system-ui}
+#overlay #more{grid-column:4;grid-row:1;font:22px/1 sans-serif;background:#e1efe9}
+#overlay .demo-ribbon{display:none}
+#overlay .world-tag{top:12px;bottom:auto;max-width:calc(100vw - 430px);font-size:11px}
+#overlay #exit-room{top:110px;right:var(--right)}
+#overlay .stick-base{width:clamp(82px,24dvh,112px);height:clamp(82px,24dvh,112px);bottom:calc(var(--base) + 6px)}
+#overlay .action-cluster{right:var(--right);bottom:var(--base);gap:6px;grid-template-columns:repeat(2,46px);grid-template-rows:repeat(3,46px)}
+#overlay .action-cluster button{width:46px;height:46px;min-height:0;min-width:0;border-radius:50%;background:var(--glass);padding:0;touch-action:none}
+#overlay .action-cluster button.hidden{display:none}
+#overlay .jump-action{grid-area:2/2}
+#overlay .emote-action{grid-area:3/2}
+#overlay #fly{grid-area:3/1;background:#186b59;color:white;font:bold 12px system-ui}
+#overlay #rise{grid-area:1/1;font-size:22px}
+#overlay #descend{grid-area:2/1;font-size:22px}
+#overlay .sit-button{bottom:calc(var(--base) + 108px);right:var(--right)}
+#overlay .emote-palette{bottom:calc(var(--base) + 55px);right:calc(var(--right) + 55px);z-index:7}
+#overlay #chat-dock{left:50%;right:auto;bottom:var(--base);transform:translateX(-50%);width:min(370px,calc(100vw - 2 * max(calc(var(--right) + 116px),calc(var(--left) + 122px))));background:#f8fffbd4;border-radius:14px}
+#chat-dock nav{display:flex;gap:4px;align-items:center;padding:3px 5px}
+#chat-dock [data-room]{border:none;background:none;color:#435e57;white-space:nowrap;padding:6px 10px;font:650 11px/1.1 system-ui;border-radius:10px}
+#chat-dock [aria-pressed=true]{background:#176750;color:white}
+#chat-dock-handle{margin-left:auto;width:auto;border-radius:10px;padding:7px;background:none}
+#chat-dock .chat-dock-title,#chat-dock .chat-dock-grip{display:none}
+#chat-dock[data-size="0"] form{display:none}
+#chat-dock[data-size="0"] .chat-dock-chevron{transform:rotate(180deg)}
+#chat-dock .chat-dock-log{background:#ffffff29;height:var(--chat-log-h);overflow-wrap:anywhere}
+#chat-dock .chat-line strong{margin-right:6px}
+#chat-dock #recipient{flex:0 1 30%}
+#chat-dock input{width:0}
+#overlay:has(#panel:not(.hidden)) :is(.top-hud,.side-menu,.action-cluster,#chat-dock,#sit-button,#exit-room){visibility:hidden}
+#mini-map{width:clamp(116px,33dvh,160px);height:clamp(116px,33dvh,160px);padding:0}
+.atlas{position:relative;display:block;overflow:hidden;border-radius:17px;background:linear-gradient(90deg,transparent 48%,#fff9 48% 52%,transparent 52%),linear-gradient(transparent 48%,#fff9 48% 52%,transparent 52%),#d2e9dae0}
+.atlas i{position:absolute;width:6%;height:6%;border-radius:20%;background:#84bcae70;transform:translate(-50%,-50%)}
+.atlas .map-arrow{width:15px;height:18px;position:absolute;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);background:#ed5426;pointer-events:none}
+.atlas .pin{position:absolute;width:7%;height:7%;background:#166658;border:1px solid white;border-radius:50%;transform:translate(-50%,-50%)}
+.atlas .map-label{position:absolute;transform:translateY(-50%);white-space:nowrap;max-width:48%;text-overflow:ellipsis;overflow:hidden;background:#146557;color:white;border-radius:6px;padding:1px 3px;font:650 9px/1.2 system-ui;border:0}
+.atlas .home{background:#643ca1}
+.atlas .neighbor{background:#43576c}
+#town-map{padding:14px;max-height:94dvh;width:fit-content;border:none;border-radius:22px;color:#203c34;max-width:95vw}
+#town-map[open]{display:flex;gap:16px}
+#town-map::backdrop{background:#0c261f63;backdrop-filter:blur(4px)}
+#town-map :is(.atlas,section){height:min(82dvh,56vw,650px)}
+#town-map .atlas{aspect-ratio:1;cursor:crosshair}
+#town-map section{width:min(30vw,240px);display:flex;flex-direction:column}
+#town-map header{display:flex;align-items:center;justify-content:space-between;font:bold 18px system-ui}
+#town-map p{font-size:12px}
+#town-map nav{overflow:auto;touch-action:pan-y}
+#town-map :is(nav,header) button{display:block;border:0;padding:10px 13px;background:#eef5f1;border-radius:10px;font-weight:650;color:#20584b}
+#town-map nav button{width:100%;text-align:left;margin-bottom:5px}
+#town-map .map-label{font-size:11px;max-width:40%;padding:2px 6px}
+#town-map .pin{width:5%;height:5%}
+#royal-set{background:#3d3368;color:#fff;border:0;border-radius:12px;padding:12px;width:100%;font:650 14px system-ui}
+.gear button:disabled{opacity:.45}
+.atlas>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:#386853a1;stroke-width:1.3}
+#town-map .map-label{max-width:41%}
+#chat-dock .chat-line{flex-shrink:0}
+#overlay .side-menu{transform:none}

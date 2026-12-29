@@ -1,3 +1,4 @@
+import * as royal from "./regalia";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 import type {EmoteName,Gender} from "./character";
@@ -65,6 +66,8 @@ export class Appearance {
   private shirt={value:new T.Color()};
   private shoes={value:new T.Color()};
   private bag={value:new T.Color()};
+  private pairs=new Map<number,T.Group[]>();
+  private back=new T.Group();
   private cap=new T.Group();
   private variants:{slot:number;style:number;group:T.Group}[]=[];
   private coat=new T.MeshStandardMaterial();
@@ -131,6 +134,7 @@ export class Appearance {
       m.position.set(x,y,z);group.add(m);return m;
     };
     this.cap.add(crown,band);
+    royal.crown(variant(3,3,this.cap),y);
     variant(3,0,this.cap).add(brim);
     const sunhat=new T.Mesh(new T.CylinderGeometry(.64,.66,.045,48),this.fabric);
     sunhat.position.y=y;variant(3,1,this.cap).add(sunhat);
@@ -146,6 +150,11 @@ export class Appearance {
     trunk.quaternion.copy(chest.bone.getWorldQuaternion(new T.Quaternion())).invert();
     chest.bone.add(trunk);
     const mid=(female?.84:.77)-chest.point.y;
+    this.back.position.y=mid;
+    trunk.add(this.back);
+    const court=variant(1,3,trunk);
+    round(court,this.coat,0,mid,0,.58,.48,.45);
+    royal.cape(court,mid);
     for(let style=0;style<3;style++){
       const coat=variant(1,style,trunk),bag=variant(4,style,trunk);
       if(style===2){
@@ -187,6 +196,7 @@ export class Appearance {
         round(ankle,this.upper,x,.14-point.y+style*.024,-.005,width,.079+style*.058,.198);
         if(style===2)round(ankle,sole,x,.28-point.y,-.005,width+.015,.055,.21);
       }
+      royal.boots(variant(0,3,shoe),x,.209-point.y);
       shoe.visible=false;
       this.trainers.push(shoe);
     }
@@ -223,7 +233,19 @@ export class Appearance {
     for(const shoe of this.trainers)shoe.visible=!!tint(0);
     this.upper.color.copy(this.shoes.value);
     this.cap.visible=!!tint(3);
+    this.cap.children[0].visible=this.cap.children[1].visible=samples[state.selected[3]]?.style!==3;
+    const style=tint(5)?samples[state.selected[5]].style:-1;
+    if(style>=0&&!this.pairs.has(style))this.pairs.set(style,royal.wings(this.back,style,0));
+    for(const [id,pair] of this.pairs)for(const wing of pair)wing.visible=id===style;
     this.fabric.color.set(tint(3)??"white");
+  }
+  flap(time:number,flying:boolean){
+    for(const pair of this.pairs.values())if(pair[0].visible){
+      for(const wing of pair){
+        wing.rotation.y=wing.scale.x*(flying?.36+.59*Math.sin(time*9):.36+.05*Math.sin(time*2));
+        wing.rotation.z=wing.scale.x*(flying?.13*Math.cos(time*9):-.11);
+      }
+    }
   }
   express(name:EmoteName|null,age:number){
     if(name)this.face.value=decal(name);

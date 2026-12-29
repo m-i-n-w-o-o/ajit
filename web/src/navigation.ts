@@ -2,7 +2,7 @@ import {Vector3} from "three";
 import type {AjitWorld} from "./world";
 
 // Search on the ground, then remove grid turns only along clear sight lines.
-export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3){
+export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3,exact=false){
   const limit=world.limit, size=2*limit+1;
   const id=(x:number,z:number)=>(z+limit)*size+x+limit;
   const point=(i:number)=>new Vector3(i%size-limit,0,Math.floor(i/size)-limit);
@@ -35,7 +35,7 @@ export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3){
     }
   while(queue.length){
     const i=queue.pop()!,p=point(i);
-    if(p.distanceTo(target)<=3.4){
+    if(exact ? p.distanceTo(target)<1.6&&clear(p,target) : p.distanceTo(target)<=3.4){
       const path:Vector3[]=[];
       for(let j=i;j>=0;j=prev[j])path.push(point(j));
       const result:Vector3[]=[];
@@ -47,6 +47,7 @@ export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3){
         result.push(from);
         j=next-1;
       }
+      if(exact)result.push(target.clone());
       return result;
     }
     for(const j of [i-1,i+1,i-size,i+size]){

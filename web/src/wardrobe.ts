@@ -1,5 +1,6 @@
+/// <reference types="vite/client" />
 // Slot order matches the existing equipment controls.
-export const slots=["신발","옷","곡괭이","모자","가방"];
+export const slots=["신발","옷","곡괭이","모자","가방","날개"];
 const designs=[
   ["봄 러너","가을 하이탑","겨울 부츠"],["여름 조끼","가을 재킷","겨울 패딩"],
   ["광부 곡괭이","합금 곡괭이","별빛 곡괭이"],["봄 볼캡","여름 챙모자","겨울 방울모자"],
@@ -15,18 +16,39 @@ export const samples=Array.from({length:45},(_,id)=>{
     price:[3000,12000,30000][style]+slot*500,bonus,option:options[slot]+" +"+bonus+(slot===4?"칸":"%")};
 });
 
+const royal=[
+  {slot:3,name:"새벽의 왕관",color:"#efb741"},
+  {slot:1,name:"로얄 망토 수트",color:"#4d3286"},
+  {slot:0,name:"오라 부츠",color:"#443382"},
+  {slot:2,name:"황금 오색 지팡이",color:"#ffbb42"},
+  {slot:5,name:"천상의 금빛 날개",color:"#ffc94d"}
+];
+export const operatorIds=royal.map(item=>samples.push({...item,style:3,price:0,bonus:0,
+  option:item.slot===5?"비행 · 운영자":"운영자 세트"})-1);
+for(const [style,name] of ["달빛 깃털","산호 나비","북극광 날개"].entries()){
+  samples.push({name,slot:5,style,price:[15000,30000,50000][style],color:["#91cfff","#f58b91","#39d2b2"][style],bonus:0,option:"비행"});
+}
+// Local preview only. Production must validate the operator claim on the server.
+export function canUse(id:number,operator=false){
+  return !operatorIds.includes(id)||import.meta.env.VITE_AJIT_MODE!=="server"||operator;
+}
+export const hasWings=(w:Wardrobe)=>w.equipped[5]&&w.owned.includes(w.selected[5])&&samples[w.selected[5]]?.slot===5&&canUse(w.selected[5]);
+
 export interface Wardrobe {owned:number[]; selected:number[]; equipped:boolean[]}
 export function wardrobe(saved?:Wardrobe):Wardrobe{
-  const owned=samples.map((_,i)=>i).filter(i=>Array.isArray(saved?.owned)&&saved.owned.includes(i));
+  const owned=samples.map((_,i)=>i).filter(i=>canUse(i)&&Array.isArray(saved?.owned)&&saved.owned.includes(i));
   const selected=slots.map((_,i)=>owned.find(id=>samples[id].slot===i&&saved?.selected?.[i]===id)??-1);
   return {owned,selected,equipped:slots.map((_,i)=>saved?.equipped?.[i]??(i===2))};
 }
 
 export function displayRack({owned,selected,equipped}:Wardrobe){
-  return '<h3>시즌 상점 · 구매 즉시 장착</h3>'+[1,0,3,4,2].map(slot=>
-    '<strong>'+slots[slot]+'</strong><div class="rack">'+samples.map(({slot:k,name,price,option,style},id)=>{
-      if(slot!==k)return "";
-      const active=selected[k]===id&&equipped[k];
-      return `<button data-sample="${id}" aria-pressed="${active}"><img data-thumb="${id}" alt="">${name}<small>${["기본","고급","특급"][style]} · ${option}</small><small>${price.toLocaleString("ko-KR")}원 · ${active?"해제":owned.includes(id)?"장착":"구매"}</small></button>`;
-    }).join("")+"</div>").join("");
+  const card=(id:number)=>{
+    const {slot,name,price,option}=samples[id];
+    const active=selected[slot]===id&&equipped[slot];
+    return `<button data-sample="${id}" aria-pressed="${active}"><img data-thumb="${id}" alt="">${name}<small>${option}</small><small>${price.toLocaleString("ko-KR")}원 · ${active?"해제":owned.includes(id)?"장착":"구매"}</small></button>`;
+  };
+  const admin=canUse(operatorIds[0])?`<h3>운영자 아이템 세트</h3><button id="royal-set">풀세트 착용 · 0원</button><div class="rack">${operatorIds.map(card).join("")}</div>`:"";
+  return admin+[5,1,0,3,4,2].map(slot=>
+    '<strong>'+slots[slot]+'</strong><div class="rack">'+samples.map((item,i)=>
+      slot===item.slot&&!operatorIds.includes(i)?card(i):"").join("")+"</div>").join("");
 }
