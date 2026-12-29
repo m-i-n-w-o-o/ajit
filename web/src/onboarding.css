@@ -8,16 +8,17 @@
 #arrival:not([data-stage=loading]) :is(.splash,.load-status),
 #arrival:not([data-stage=login]) :is(.auth-card,.login-hero),
 #arrival:not([data-stage=create]) .creation {display:none}
-.splash {position:absolute;inset:0;background:#c4dff3;display:flex;justify-content:center}
-.arrival-art {height:100%;width:100%;object-fit:cover;object-position:center top}
+.splash {position:absolute;inset:0;background:#c4dff3;overflow:hidden}
+.arrival-art {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 55%}
 .splash-title {
-  position:absolute;top:0;width:100%;height:34%;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(#92c6ef,#d3e5f3 89%,transparent);flex-direction:column;color:#143446;font-weight:600;
-  font-size:clamp(14px,4vw,20px);gap:6px
+  position:absolute;top:max(3.5vh,env(safe-area-inset-top));right:max(6vw,env(safe-area-inset-right));width:auto;max-width:62%;
+  display:flex;align-items:flex-end;justify-content:center;flex-direction:column;text-align:right;
+  background:none;color:#173a52;font-weight:600;font-size:clamp(12px,3vh,17px);gap:2px;
+  text-shadow:0 1px 0 #ffffffb0,0 0 14px #ffffffc4;pointer-events:none
 }
-.splash-title strong {font-size:clamp(44px,14vw,78px);font-weight:900;letter-spacing:-.07em;line-height:1.25}
-.load-status {position:absolute;inset:auto 0 0;padding:60px max(8vw,calc(50vw - 210px)) max(5vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#121e273d);color:white;text-align:center;font-size:13px;font-weight:600}
-.load-status [role=progressbar] {height:5px;border-radius:8px;margin-top:10px;background:#ffffffa8;overflow:hidden}
+.splash-title strong {font-size:clamp(30px,10.5vh,64px);font-weight:900;letter-spacing:-.07em;line-height:1.1}
+.load-status {position:absolute;inset:auto 0 0;padding:48px max(8vw,calc(50vw - 210px),env(safe-area-inset-right)) calc(max(10px,env(safe-area-inset-bottom)) + 6px) max(8vw,calc(50vw - 210px),env(safe-area-inset-left));background:linear-gradient(transparent,#0e1a2238);color:white;text-align:center;font-size:12px;font-weight:600;text-shadow:0 1px 4px #0e1a2266;pointer-events:none}
+.load-status [role=progressbar] {height:4px;border-radius:8px;margin:8px auto 0;max-width:420px;background:#ffffffb8;overflow:hidden;box-shadow:0 1px 4px #0e1a2233}
 .load-status i {display:block;width:0;height:100%;background:#207844;border-radius:8px;transition:width .28s ease}
 #arrival[data-stage=login] {display:grid;grid-template-rows:100%}
 /* Only the illustrated header is visible. Controls below it are native elements. */
@@ -81,8 +82,6 @@
   .auth-card,.creation-card {margin:auto;width:100%;max-width:450px;max-height:100dvh;padding-inline:24px;border-radius:0}
   .creation header {top:12px;left:12px}
   .creation-card small {margin-bottom:18px}
-  .splash-title {font-size:clamp(11px,2.7vh,17px)}
-  .splash-title strong {font-size:clamp(30px,10vh,60px)}
 
 #arrival {height:100dvh;height:min(100dvh,var(--visible,100dvh));bottom:auto;container-type:size}
 .creation-card {

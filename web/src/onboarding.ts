@@ -6,7 +6,7 @@ import {loadModel} from "./assets";
 import "./onboarding.css";
 
 const warning="다른 지역으로 옮기면 Lv.1부터 다시 시작해요";
-const art=new URL("assets/loading-rich-v3.webp",document.baseURI).href;
+const art=new URL("assets/loading-v4-coop.webp",document.baseURI).href;
 const loginLabels=["카카오로 계속하기","네이버로 계속하기","Google로 계속하기","Apple로 계속하기","이메일로 계속하기"];
 const logos=['<b class="talk"></b>','<b>N</b>','<b class="google-g">G</b>',
   '<svg width="19" height="20" viewBox="0 0 20 22" fill="currentColor"><path d="M14 0q0 4-4 5 0-4 4-5M18 7c-3 2-3 6 1 8-2 6-5 7-7 6q-2-1-4 0C2 24-4 6 5 5q2-1 5 1 5-2 8 1"/></svg>',''];
