@@ -6,6 +6,12 @@ import qr from "qrcode-generator";
 import type {Plot} from "./types";
 import type {Profile} from "./session";
 
+// 로컬 QA 전용. 정식 출시 전 임시 건물 조작 UI와 함께 제거합니다.
+export const TEMP_DEV_CONTROLS=import.meta.env.VITE_AJIT_MODE!=="server";
+export const finishes=[
+  ["크림","#ffe8bd"],["테라코타","#c96344"],["세이지","#93af89"],
+  ["슬레이트","#66778a"],["샌드","#dcaf74"],["브라운","#8b573e"]
+] as const;
 export const BRICKS_PER_FLOOR=15000;
 type Consent="approved"|"pending"|"off";
 type Store={storeId:string;name:string;couponTitle:string;discountText:string;qrPrefix:string;consentStatus:Consent;storeType:"independent"|"franchise"};
@@ -19,6 +25,7 @@ export const stores:Store[]=[
 
 type Coupon={id:string;issued:number;used:boolean};
 export interface FamilyState {
+  finish?:number;
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
@@ -134,7 +141,7 @@ export class Family {
     await this.exclusive(this.region,()=>{
       if(localStorage.getItem(this.region+plot.id)!==this.key||this.read().plot!==plot.id)return;
       localStorage.removeItem(this.region+plot.id);
-      Object.assign(this.state,{plot:"",wall:"",cells:[],legacyCount:0,storeId:"",trade:false,consentStatus:"off",requests:[],members:[]});
+      Object.assign(this.state,{plot:"",finish:undefined,wall:"",cells:[],legacyCount:0,storeId:"",trade:false,consentStatus:"off",requests:[],members:[]});
       this.hooks.credit(50000);
       this.occupancy();this.save();
     });
@@ -179,7 +186,7 @@ export class Family {
       <progress max="${BRICKS_PER_FLOOR}" value="${s.wall.length}"></progress>1층　${this.progress}<small>하루 500장 기준 30일</small>
       <p>업체 · ${this.linked?.name??"미등록"}　간판 · ${this.linked?"노출":"없음"}</p></article>
       <div>${btn("visit","부지 이동")}${btn("build","건설 진입")}</div>
-      ${this.complete?btn("enter","1층 실내 입장"):btn("fill","로컬 테스트 · 1층 완공")}
+      ${this.complete?btn("enter","1층 실내 입장"):TEMP_DEV_CONTROLS?btn("fill","[임시] 1층 완공 테스트"):""}
       ${btn("settings","팸 설정 · 가입 신청 "+s.requests.length+"건")}
       ${this.naming()}${btn("save","팸명 저장")}
       <p>${this.store?.name??"선택한 업체 없음"} · ${s.consentStatus==="approved"?"동의 완료":s.consentStatus==="pending"?"등록 대기":"비노출"}</p>
@@ -247,24 +254,7 @@ export class Family {
       }
       this.save();return this.settings();
     }
-    // 로컬 테스트 전용. 실서버에서는 완공 버튼과 모의 신청을 제거한다.
-    if(id==="fill"&&this.plot&&!this.hooks.inside()){
-      // Keep hand-placed cells and fill only supported columns in the test shortcut.
-      if(s.cells){
-        const occupied=new Set(s.cells);
-        for(const id of legacyCells(BRICKS_PER_FLOOR+500)){
-          if(s.cells.length>=BRICKS_PER_FLOOR)break;
-          if(id>=0&&!occupied.has(id)&&(id<LAYER||occupied.has(id-LAYER))){
-            s.cells.push(id);occupied.add(id);
-          }
-        }
-        // Finish with a supported floor inside the wall ring.
-        for(let id=0;s.cells.length<BRICKS_PER_FLOOR&&id<LAYER;id++){
-          if(!occupied.has(id)&&Math.abs(center(id).x)<5&&Math.abs(center(id).z)<5)s.cells.push(id);
-        }
-        s.wall=s.wall.padEnd(s.cells.length,"012345");
-      }else s.wall=s.wall.padEnd(BRICKS_PER_FLOOR,"012345");
-    }
+    if(id==="fill"){this.testBuilding("fill");return this.manage()}
     if(id==="link"&&this.complete&&this.store?.consentStatus==="approved")s.consentStatus="approved";
     if(id==="hide"||id==="unlink")s.consentStatus="off";
     if(id==="unlink")s.storeId="";
@@ -282,6 +272,34 @@ export class Family {
       return this.coupon(this.couponStore);
     }
     this.save();this.manage();
+  }
+  testBuilding(action:"clear"|"fill"|"paint",finish?:number){
+    if(!TEMP_DEV_CONTROLS||!this.ownsPlot()||this.hooks.inside())return;
+    const s=this.state;
+    if(action==="clear"){
+      if(!confirm("이 부지의 건물과 벽돌을 모두 삭제할까요? 팸과 부지 소유권은 유지돼요."))return;
+      Object.assign(s,{wall:"",cells:[],legacyCount:0,finish:undefined});
+    }else if(action==="paint"){
+      if(finish!==undefined&&!finishes[finish])return;
+      s.finish=finish;
+    }else if(!this.complete){
+      // Keep hand-placed cells and fill only supported columns in the test shortcut.
+      if(s.cells){
+        const occupied=new Set(s.cells);
+        for(const id of legacyCells(BRICKS_PER_FLOOR+500)){
+          if(s.cells.length>=BRICKS_PER_FLOOR)break;
+          if(id>=0&&!occupied.has(id)&&(id<LAYER||occupied.has(id-LAYER))){
+            s.cells.push(id);occupied.add(id);
+          }
+        }
+        // Finish with a supported floor inside the wall ring.
+        for(let id=0;s.cells.length<BRICKS_PER_FLOOR&&id<LAYER;id++){
+          if(!occupied.has(id)&&Math.abs(center(id).x)<5&&Math.abs(center(id).z)<5)s.cells.push(id);
+        }
+        s.wall=s.wall.padEnd(s.cells.length,"012345");
+      }else s.wall=s.wall.padEnd(BRICKS_PER_FLOOR,"012345");
+    }
+    this.save();
   }
   private read():FamilyState{
     try{return JSON.parse(localStorage.getItem(this.key)??"null")??this.state}

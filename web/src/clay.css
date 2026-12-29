@@ -120,3 +120,27 @@
 #brick-tray [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--clay);background:#ffdbb1}
 #overlay:has(#brick-tray.open) :is(#chat-dock,#emote-button,#emote-palette),
 #overlay:has(#panel:not(.hidden)) :is(#reticle,#brick-tray){visibility:hidden}
+
+/* The same play camera and joystick serve the isolated plot. */
+#build-actions{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:7px;z-index:4}
+#build-actions button,#build-lift button,#overlay #exit-room{
+  border:2px solid var(--paper);border-radius:16px;background:var(--cream);color:var(--ink);
+  box-shadow:var(--edge);font:750 13px system-ui;padding:10px 14px;white-space:nowrap
+}
+#build-actions #enter-build,#build-actions #exit-build{background:var(--leaf);color:white}
+#overlay:not(.building) :is(#exit-build,#build-lift),#overlay.indoors :is(.top-hud,.side-menu,#build-actions),
+#overlay.building :is(.side-menu,.top-hud,.action-cluster,.world-tag,#interaction-hint,#sit-button),
+#overlay:has(#panel:not(.hidden)) #build-actions,#overlay:has(#enter-build:not([hidden])) .world-tag{display:none}
+#build-lift{position:absolute;right:var(--right);bottom:var(--chat-bottom);display:grid;gap:12px}
+#build-lift button{height:54px;touch-action:none;user-select:none;-webkit-user-select:none}
+#build-lift button:active{background:#f4c68f}
+#overlay.building #brick-tray{width:min(516px,100vw - 2 * max(var(--left) + 110px,var(--right) + 92px))}
+#brick-tray aside{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:0 0 6px}
+#brick-tray aside button{min-height:30px;padding-inline:5px}
+#brick-tray aside [data-finish]{width:28px;min-height:28px;border-radius:50%;border:1px solid #483c3433}
+#brick-tray aside [data-finish][aria-pressed=true]{box-shadow:inset 0 0 0 2px white,0 0 0 2px var(--ink)}
+#brick-tray [data-op=clear]{color:#9c412a}
+#brick-tray [data-op=fill]{background:var(--leaf);color:white}
+#overlay.building .toast{top:62px;bottom:auto;z-index:11}
+#overlay.indoors #exit-room{right:var(--right)}
+#room-fade:not([hidden]){position:fixed;inset:0;display:grid;place-items:center;pointer-events:auto;z-index:50;background:var(--paper);color:var(--ink);font:750 16px system-ui}

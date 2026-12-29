@@ -7,11 +7,12 @@ function box(parent:T.Object3D,color:string,w:number,h:number,d:number,x:number,
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color}));
   m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
 }
+export const ROOM_HALF=22;
 export class House {
   readonly shell=new T.Group();
   readonly sign=new T.Group();
   readonly door=new T.Group();
-  readonly room=new T.Scene();
+  readonly roomScene=new T.Scene();
   private roof=new T.Group();
   private board=document.createElement("canvas");
   private texture=new T.CanvasTexture(this.board);
@@ -36,19 +37,24 @@ export class House {
     back.position.set(0,4.13,5.68);back.rotation.y=Math.PI;
     this.sign.add(face,back);
     box(this.sign,"#173f36",5.76,1.2,.16,0,4.13,5.77);
-    const room=this.room;
+    const room=this.roomScene;
     room.background=new T.Color("#e4edea");
     room.add(new T.HemisphereLight(0xfffcf3,0xe4ddca,2));
     const sun=new T.DirectionalLight(0xffefd2,1.65);sun.position.set(6,10,3);room.add(sun);
-    for(let i=0;i<26;i++)box(room,i%2?"#dfba91":"#e7c69e",25.98,.12,.995,0,-.06,i-12.5);
-    box(room,"#f5eddb",26,5,.2,0,2.5,-13);
-    for(const x of [-13,13])box(room,"#dce7da",.2,5,26,x,2.5,0);
-    for(const x of [-9,-3,3,9]){
-      box(room,"#7b604b",4.6,3,.15,x,2.75,-12.8);
-      for(const dx of [-1.08,1.08])box(room,"#b6e1ed",2.05,2.6,.18,x+dx,2.75,-12.77);
+    const h=ROOM_HALF;
+    for(let i=0;i<2*h;i++)box(room,i%2?"#dfba91":"#e7c69e",2*h,.12,1,0,-.06,i-h+.5);
+    box(room,"#f5eddb",2*h,5,.2,0,2.5,-h);
+    for(const x of [-h,h])box(room,"#dce7da",.2,5,2*h,x,2.5,0);
+    for(let x=-18;x<=18;x+=6){
+      box(room,"#7b604b",4.6,3,.15,x,2.75,-h+.2);
+      for(const dx of [-1.08,1.08])box(room,"#b6e1ed",2.05,2.6,.18,x+dx,2.75,-h+.23);
     }
-    for(const x of [-7,7])box(room,"#779282",12,1,.2,x,.5,13);
-    box(room,"#286952",2,.04,1.8,0,.015,12);
+    for(const sign of [-1,1])box(room,"#779282",h-1,1,.2,sign*(h+1)/2,.5,h);
+    box(room,"#286952",2,.04,1.8,0,.015,h-1);
+  }
+  paintRoof(color?:string){
+    const top=this.roof.children[0] as T.Mesh<T.BoxGeometry,T.MeshStandardMaterial>;
+    top.material.color.set(color??"#44594d");
   }
   showRoof(visible:boolean){this.roof.visible=visible}
   update(plot:Plot,amount:number,label:string,cells:number[]){

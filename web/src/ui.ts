@@ -65,6 +65,13 @@ export class GameUI {
         <button id="mini-map" class="atlas" aria-label="동네 지도 확대"></button>
         <span id="current-channel"></span>
       </header>
+      <div id="build-actions">
+        <button id="enter-build" hidden>건축 모드 입장</button>
+        <button id="exit-build">나가기</button>
+        <button id="enter-room" hidden>1층 입장</button>
+      </div>
+      <div id="build-lift"><button data-lift="1">↑ 상승</button><button data-lift="-1">↓ 하강</button></div>
+      <div id="room-fade" hidden>1층으로 이동 중…</div>
       <button id="exit-room" class="hidden">1층 나가기 ↗</button>
 
       <div class="world-tag"><span class="world-ping"></span><span id="world-message">채널을 둘러보세요</span></div>

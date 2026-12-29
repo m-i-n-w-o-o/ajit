@@ -538,7 +538,7 @@ export class AjitWorld {
       board.name="sign-"+id;board.userData.plot=id;this.plotSigns.push(board);
       board.position.set(plot.x-4.8,1.26,plot.z+7.26);
       this.scene.add(board);
-      this.addBox("plot-post",board.position.x,.55,board.position.z,.14,1.1,.14,"#845e44");
+      board.attach(this.addBox("plot-post",board.position.x,.55,board.position.z,.14,1.1,.14,"#845e44"));
       this.addRectSurface(plot.x,plot.z,PLOT_SIZE/2,PLOT_SIZE/2,.13);
       for(const sign of [-1,1]){
         this.addRectSurface(plot.x+sign*7,plot.z,.11,7.1,.28);
@@ -787,6 +787,14 @@ export class AjitWorld {
       tag.name="family-name";tag.rotation.x=-Math.PI/2;tag.position.set(.5,.084,6.24);
       pad.add(tag);
     }
+  }
+
+  paintBuilding(color?:string){
+    for(const [kind,mesh] of this.brickMeshes){
+      const material=mesh.material as THREE.MeshPhysicalMaterial;
+      material.color.set(color??(kind==="marble"?"#ffffff":goods[kind][2]));
+    }
+    this.house.paintRoof(color);
   }
 
   clearHouse(){
