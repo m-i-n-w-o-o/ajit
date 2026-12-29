@@ -1,12 +1,12 @@
 import {relief} from "./folderIcons";
-import {icon} from "./inventory";
+import {icon,picture} from "./inventory";
 import {sections,catalog,chest,cost} from "./catalog";
 import {bricks,goods,kinds,recipes,insects,WING_RATE,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
 import {samples,sets,tierFor,wingIds,operatorIds,completedSet,isAdmin,type Wardrobe} from "./wardrobe";
 import type {ResourceStack} from "./types";
 import "./market.css";
 
-export type Person={id:string;name:string;gender:"male"|"female";level:number;family:string;gear:Wardrobe};
+export type Person={store?:string;id:string;name:string;gender:"male"|"female";level:number;family:string;gear:Wardrobe};
 export type Collection={boxes:number[];seen:number[];friends:string[]};
 export const fresh=():Collection=>({boxes:[0,0,0,0,0],seen:[],friends:[]});
 export const commands=[
@@ -34,7 +34,7 @@ export function draw(tier:number){
   if(tier===5&&Math.random()<WING_RATE)return choice(wingIds);
   return choice(choice(sets.filter(s=>tierFor(s.number)===tier)).ids);
 }
-type Hooks={
+type Hooks={near:(id:string)=>boolean;
   thumbnails:(host:HTMLElement)=>void;
   seatLabel:(id:string)=>string;board:(id:string)=>void;person:()=>Person;demos:()=>Person[];pack:ResourceStack[];collection:Collection;
   balance:()=>number;pay:(delta:number)=>void;shop:()=>boolean;save:()=>void;
@@ -60,6 +60,8 @@ export class Market{
     this.key="ajit.exchange."+region;
     this.me=h.person().id;
     this.dialog.id="exchange";document.body.append(this.dialog);
+    this.dialog.oncancel=()=>this.cancelTrade();
+    window.addEventListener("pagehide",()=>this.cancelTrade());
     this.dialog.onclick=e=>{
       const el=(e.target as HTMLElement).closest<HTMLButtonElement>("button[data-do]");
       if(!el)return;
@@ -82,6 +84,9 @@ export class Market{
     window.addEventListener("storage",e=>{
       if(e.key!==this.key)return;
       const b=this.read();
+      const request=b.deals.find(t=>t.names.includes(this.me));
+      if(request&&!this.trading)this.showTrade(request.names.find(n=>n!==this.me)!);
+      if(!request&&this.trading)this.endTrade();
       if(b.mail[this.me])void this.run(()=>{},false);
       if(this.dialog.open&&["거래","친구","경매장"].includes(this.tab)&&!this.dialog.querySelector("fieldset[data-dirty]"))this.render(b);
     });
@@ -139,7 +144,27 @@ export class Market{
     }
     b.list.splice(b.list.indexOf(a),1);
   }
+  trading="";
+  private edit=-1;
+  private botEdit=false;
+  busy(id:string){return this.read().deals.some(t=>t.names.includes(id))}
+  private showTrade(id:string){
+    this.trading=this.peer=id;this.tab="거래";this.edit=-1;this.feedback="";
+    this.dialog.close();this.render(this.read());this.dialog.show();
+  }
+  private endTrade(){
+    this.trading=this.peer="";this.dialog.close();this.dialog.removeAttribute("data-trading");
+  }
+  cancelTrade(){
+    if(!this.trading)return;
+    const id=this.trading;this.endTrade();
+    void this.run(b=>{
+      const t=b.deals.find(t=>t.names.includes(this.me)&&t.names.includes(id));if(!t)return;
+      t.names.forEach((u,i)=>this.credit(b,u,t.offers[i]));b.deals.splice(b.deals.indexOf(t),1);
+    },false);
+  }
   tick(now:number){
+    if(this.trading&&!this.h.near(this.trading))this.cancelTrade();
     if(now-this.last<5000)return;
     this.last=now;
     if(this.read().list.some(a=>a.end<=Date.now()))void this.run(()=>{});
@@ -165,6 +190,7 @@ export class Market{
     if(this.dialog.open)this.dialog.querySelector("output")!.textContent=s;
     else this.h.toast(s);
   }
+  preview(canvas:HTMLCanvasElement){this.h.portrait(this.h.person(),canvas)}
   shop(host:HTMLElement){
     const b=this.read(),div=document.createElement("section");div.className="stock";
     div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(goods[k][1]),!b.stock[k])).join("");
@@ -191,6 +217,17 @@ export class Market{
     this.h.save();this.notice("친구로 추가했어요");
   }
   open(tab="행운상자",id=""){
+    if(this.trading)return this.h.toast("상대방이 거래 중입니다.");
+    if(tab==="거래"&&id){
+      if(!this.h.near(id))return this.notice("가까이 가야 거래할 수 있어요");
+      void this.run(b=>{
+        check(!b.deals.some(t=>t.names.includes(this.me)||t.names.includes(id)),"상대방이 거래 중입니다.");
+        check(this.h.near(id));
+        if(id.startsWith("bot:"))b.bots[id]??={cash:100000,brick:100,ochre:50,bug:10,"b:1":2};
+        b.deals.push({names:[this.me,id],offers:[{},{}],approvals:[false,false],version:nonce()});
+      },false).then(ok=>{if(ok)this.showTrade(id)});
+      return;
+    }
     if(tab==="명령어"&&!isAdmin())return;
     if(tab==="도감")this.section=0;
     if(tab==="경매장")this.auctions=0;
@@ -224,26 +261,26 @@ export class Market{
           (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+1)+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("")+
         (listings.length?"":"<p>표시할 경매 물품이 없어요.</p>")+'<details '+(!listings.length?"open":"")+'><summary>물품 등록</summary>'+form+'</details>';
     }
-    if(tab==="거래"){
-      body=b.deals.filter(t=>t.names.includes(this.me)).map(t=>{
-        const id=t.names.find(n=>n!==this.me)!;
-        return button("deal:"+id,"진행 중 · "+(this.people(b).find(p=>p.id===id)?.name??id));
-      }).join("");
-      if(peer){
-        const t=this.current(b),i=t?.names.indexOf(this.me)??0;
-        this.revision=t?.version??"";
-        const mine={...all};if(t)add(mine,t.offers[i]);
-        const form=(id:string,items:Items)=>'<select id="item'+id+'"><option value="">물품 없음</option>'+itemOptions(items)+'</select>'+input("qty"+id,"수량")+input("cash"+id,"원화",0,0)+button("offer"+id,"조건 반영");
-        body+='<h3>'+esc(peer.name)+'님과 거래</h3><fieldset>나 '+form("",mine);
-        if(peer.id.startsWith("bot:")){
-          const bot={...this.bot(b)};if(t)add(bot,t.offers[1-i]);
-          body+='<hr>가상 상대 '+form("Bot",bot);
-        }
-        body+='</fieldset>';
-        if(t)body+=t.offers.map((offer,j)=>'<p>'+(j===i?"내 제안":"상대 제안")+" · "+describe(offer)+(t.approvals[j]?" ✓ 승인":"")+"</p>").join("")+
-          button("approve","승인",t.approvals[i])+(peer.id.startsWith("bot:")?button("approveBot","가상 상대 승인",t.approvals[1-i]):"")+button("cancel","거래 취소");
-      }else body+="<p>친구 목록에서 거래할 이웃을 선택하세요.</p>"+button("tab:친구","친구 목록");
-    }
+    if(tab==="거래"&&this.trading){
+      const t=this.current(b);if(!t)return this.endTrade();
+      const i=t.names.indexOf(this.me),bot=this.peer.startsWith("bot:");
+      this.revision=t.version;
+      const half=(j:number)=>{
+        const o=t.offers[j],keys=Object.keys(o).filter(k=>k!=="cash"&&o[k]),suffix=j===i?"":"Bot";
+        const edit=(k:number)=>j===i||bot?'data-do="edit'+suffix+':'+k+'"':"disabled";
+        return '<section><strong>'+(j===i?"내 거래":"상대방 · "+esc(peer?.name??""))+'</strong> <small>'+(t.approvals[j]?"승인 완료":"승인 대기")+'</small>'+
+          (j!==i&&bot?button("approveBot","가상 승인",t.approvals[j]):"")+
+          '<div class="offer">'+Array.from({length:8},(_,k)=>'<button '+edit(k)+' title="'+(keys[k]?esc(label(keys[k])):"물품 추가")+'">'+(keys[k]?picture(keys[k],o[keys[k]]):"")+'</button>').join("")+
+          '</div><button class="coins" '+edit(8)+'>🪙 '+won(o.cash||0)+'</button></section>';
+      };
+      body=half(i)+'<center>⇅</center>'+half(1-i)+'<footer>'+button("cancel","거절")+button("approve","승인",t.approvals[i])+'</footer>';
+      if(this.edit>=0){
+        const j=this.botEdit?1-i:i,suffix=this.botEdit?"Bot":"",o=t.offers[j],pool={...(this.botEdit?this.bot(b):all)};add(pool,o);
+        const k=Object.keys(o).filter(k=>k!=="cash"&&o[k])[this.edit];
+        body+='<fieldset><strong>'+(this.botEdit?"상대방":"내 거래")+'</strong><select id="item'+suffix+'"><option value="">물품 빼기</option>'+itemOptions(pool)+'</select>'+
+          input("qty"+suffix,"수량",o[k]||1)+input("cash"+suffix,"원화",o.cash||0,0)+button("offer"+suffix,"반영")+button("back","취소")+'</fieldset>';
+      }
+    }else if(tab==="거래")body=button("tab:친구","친구 목록에서 거래 상대 선택");
     if(tab==="명령어"&&isAdmin())body="<p>꺾쇠는 필수 값, 대괄호는 생략 가능한 값이에요. 종류는 재료 이름, 아이템은 도감 번호를 입력하세요.</p>"+commands.map((cmd,i)=>'<article>/'+esc(cmd)+" "+button("insert:"+i,"입력")+button("run:"+i,"실행")+"</article>").join("");
     const nav=tab==="도감"?sections.map((s,i)=>tabButton("book:"+i,s,i===this.section)):
       tabs.map(t=>tabButton("tab:"+t,t,t===tab||tab==="프로필"&&t==="친구"));
@@ -251,16 +288,19 @@ export class Market{
       '<button data-do="auction:'+i+'" aria-label="'+["경매장","내 판매","내 입찰"][i]+'" '+(i===this.auctions?"disabled":"")+'>'+relief(key)+'</button>'));
     if(tab==="내 프로필"||tab==="명령어")nav.splice(0,nav.length,tabButton("current",tab,true),tabButton("tab:장비","장비"),tabButton("tab:친구","친구"));
     const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
-    d.dataset.page=tab;
+    d.toggleAttribute("data-trading",!!this.trading);d.dataset.page=tab;
     d.innerHTML='<header><strong>'+esc(tab)+'</strong><button data-do="close" aria-label="닫기">×</button></header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
     d.querySelector("output")!.textContent=this.feedback||(tab==="경매장"?"":"보유 "+won(h.balance()));
     d.querySelector("main")!.scrollTop=scroll;
     if(tab==="경매장"||tab==="도감"&&this.section>=4)h.thumbnails(d);
+    if(this.trading){
+      h.thumbnails(d);d.querySelector("output")!.textContent=this.feedback||"이동 시 거래가 취소돼요";
+    }
     if(tab==="거래"&&peer){
       const t=this.current(b);
       t?.offers.forEach((o,i)=>{
         const suffix=t.names[i]===this.me?"":"Bot";
-        const key=Object.keys(o).find(k=>k!=="cash"&&o[k]>0);
+        const key=Object.keys(o).filter(k=>k!=="cash"&&o[k]>0)[this.edit];
         const field=(name:string)=>d.querySelector<HTMLInputElement>("#"+name+suffix);
         if(!field("item"))return;
         field("cash")!.value=String(o.cash??0);
@@ -276,6 +316,21 @@ export class Market{
     const [op,...parts]=action.split(":"),arg=parts.join(":"),id=Number(arg);
     const h=this.h,d=this.dialog,read=(key:string)=>(d.querySelector<HTMLInputElement>("#"+key)?.value??"");
     this.feedback="";
+    if(this.trading){
+      if(op==="cancel"||op==="close")return this.cancelTrade();
+      if(!h.near(this.trading))return this.cancelTrade();
+      if(op==="back"||op.startsWith("edit")){
+        this.edit=op==="back"?-1:id;this.botEdit=op==="editBot";return this.render(this.read());
+      }
+      if(op.startsWith("approve")){
+        const t=this.current(this.read());
+        if(t?.offers.some(o=>Object.entries(o).some(([k,n])=>{
+          if(!n)return false;
+          const item=k.startsWith("i:")?samples[+k.slice(2)]:undefined;
+          return k==="cash"&&n>=500000||["b:4","b:5"].includes(k)||item?.slot===5||(item?.number??0)>=15||/전설|명품/.test(label(k));
+        }))&&!confirm("⚠️ 고가의 아이템이 포함되어 있습니다. 정말 거래하시겠습니까?"))return;
+      }
+    }
     if(op==="close")return d.close();
     if(op==="auction"){this.auctions=id;this.render(this.read());d.querySelector("main")!.scrollTop=0;return}
     if(op==="book"&&sections[id]){this.section=id;this.render(this.read());d.querySelector("main")!.scrollTop=0;return}
@@ -342,11 +397,7 @@ export class Market{
         check(peerId===this.peer&&expected===this.revision,"조건이 변경됐어요. 다시 확인하세요.");
         const bot=op.endsWith("Bot");
         check(this.people(b).some(p=>p.id===this.peer)&&(!bot||this.peer.startsWith("bot:")));
-        let t=this.current(b);
-        if(!t){
-          check(!this.revision&&op.startsWith("offer"),"거래가 종료됐어요");
-          t={names:[this.me,this.peer],approvals:[false,false],offers:[{},{}],version:""};b.deals.push(t);
-        }
+        const t=this.current(b);if(!t||!this.trading||!h.near(this.peer))throw Error("거래가 종료됐어요");
         this.verify(t);
         const i=t.names.indexOf(bot?this.peer:this.me);
         if(op==="cancel"){
@@ -358,14 +409,16 @@ export class Market{
           const pool=bot?this.bot(b):delta;
           add(pool,t.offers[i]);
           check(cash===0||positive(cash));
-          const next:Items={cash};
+          const next:Items={...t.offers[i],cash};
+          const previous=Object.keys(next).filter(k=>k!=="cash"&&next[k])[this.edit];
+          if(previous)delete next[previous];
           if(item){
             check(positive(n)&&item!=="cash"&&(bot?pool[item]>0:!!this.inventory()[item]||!!t.offers[i][item]));
             next[item]=n;
           }
-          add(pool,next,-1);
+          check(Object.keys(next).length<=9);add(pool,next,-1);
           if(bot)check(Object.values(pool).every(x=>x>=0));
-          t.offers[i]=next;this.reset(t);this.feedback="조건 반영 · 양쪽 승인 해제";
+          this.edit=-1;t.offers[i]=next;this.reset(t);this.feedback="조건 반영 · 양쪽 승인 해제";
         }else if(op==="approve"||op==="approveBot"){
           check(t.offers.some(o=>Object.values(o).some(n=>n>0)),"거래 조건을 먼저 입력하세요");
           t.approvals[i]=true;
@@ -376,6 +429,7 @@ export class Market{
         }
       }
     });
+    if(success&&this.feedback==="양쪽 승인 · 거래 완료")h.toast(this.feedback);
     if(success&&announcement)h.announce(announcement);
   }
 }

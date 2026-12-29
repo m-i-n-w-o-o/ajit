@@ -28,11 +28,16 @@ const paths:Record<string,string>={
  build:"M2 5h20v14H2Z M2 12h20M12 5v7M7 12v7M17 12v7",
 }
 export const icon=(name:string)=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
-function slots(items:ResourceStack[],count:number,bank:boolean,dual:boolean,selected=-1,indices?:number[]){
- return `<div class="slots ${bank?"vault":""}">${Array.from({length:count},(_,i)=>{
-  const index=indices?indices[i]:i;const item=items[index];
-  return item?`<button class="slot ${selected===index?"selected":""}" title="${goods[item.kind][0]}" style="--ore:${goods[item.kind][2]}" aria-label="${goods[item.kind][0]} ${item.amount}개" data-${dual?"move":"inspect"}="${index}" data-bank="${bank}"><svg viewBox="0 0 32 28"><path fill="var(--ore)" d="${item.kind==="weed"||item.kind==="ginseng"?"M15 27Q15 15 2 7Q14 7 16 17Q15 8 21 1Q24 10 18 18Q23 12 31 12L18 27Z":item.kind==="bug"||goods[item.kind][0].includes("벌레")||goods[item.kind][0].includes("뎅이")?"M14 5L10 1 16 4 22 1 18 5Q29 11 25 21Q16 31 7 21Q3 11 14 5Z":bricks.includes(item.kind)?"M1 12L20 3 31 9V19L11 27 1 22Z":"M2 19L7 7 18 2 28 8 31 20 18 26 7 25Z"}"/><path fill="#ffffff55" d="M7 9L18 4 28 9 13 15Z"/><path fill="#0002" d="M13 15L29 9V19L13 25Z"/>${["brick","ochre","blue"].includes(item.kind)?'<g fill="#321f1ac7" transform="rotate(-23 16 10)"><ellipse cx="9" cy="10" rx="2.25" ry="1.6"/><ellipse cx="16" cy="10" rx="2.25" ry="1.6"/><ellipse cx="23" cy="10" rx="2.25" ry="1.6"/></g>':""}</svg><i class="quality"></i><b>${item.amount}</b></button>`:'<div class="slot"></div>'
- }).join("")}</div>`
+import {brickIcon} from "./clay";
+import {relief} from "./folderIcons";
+export function picture(key:string,n:number){
+  const k=key as ResourceStack["kind"],c=goods[k]?.[2];
+  const image=key.startsWith("i:")?'<img data-thumb="'+key.slice(2)+'" alt="">':
+    key.startsWith("b:")?'<span style="color:'+["","#925633","#bb7b37","#489e91","#a7bcca","#efb434"][+key.slice(2)]+'">'+relief("gift")+'</span>':
+    bricks.includes(k)?brickIcon(c,bricks.indexOf(k)<3):
+    '<span style="color:'+c+'">'+(k==="stone"||k==="gold"?relief("gem"):k==="weed"||k==="ginseng"?relief("leaf"):
+    '<svg viewBox="0 0 36 36" fill="currentColor" stroke="#543e25" stroke-width="2"><path fill="none" d="M4 8L32 30M32 8L4 30M2 19H34M13 1L18 9L23 1"/><ellipse cx="18" cy="20" rx="10" ry="13"/><path d="M18 8V33"/></svg>')+'</span>';
+  return image+'<b>'+n.toLocaleString()+'</b>';
 }
 export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:number){
   if(dual){
@@ -47,15 +52,16 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:n
       <button class="primary-button wide" data-action="deposit">일괄 보관</button>
       <button class="expand" data-action="expand" ${s.capacity>=130?"disabled":""}>${s.capacity>=130?"확장 완료":"+10칸 · "+won(expansionPrices[(s.capacity-100)/10])}　${(s.capacity-100)/10} / 3</button>`;
   }
-  // Keep the source index when filtering so a tap always selects the correct stack.
-  const indices=s.backpack.flatMap(({kind},i)=>{
-    const group=bricks.includes(kind)?1:kind==="stone"||kind==="gold"?2:3;
-    return category===0||group===category?[i]:[];
-  });
-  const pack=slots(s.backpack,Math.max(s.packSize,indices.length),false,false,selected,indices);
+  const rows:string[]=[];
+  if(!category||category===2)s.backpack.forEach(({kind,amount},i)=>rows.push(`<button title="${goods[kind][0]}" data-inspect="${i}">${picture(kind,amount)}</button>`));
+  if(!category||category===1)for(const id of new Set(s.wardrobe.owned))rows.push(`<button data-sample="${id}" title="${samples[id].name}">${picture("i:"+id,s.wardrobe.owned.filter(v=>v===id).length)}</button>`);
+  if(!category||category===3)s.boxes.forEach((n,i)=>{if(n)rows.push(`<button data-box="${i+1}" title="+${i+1} 행운상자">${picture("b:"+(i+1),n)}</button>`)});
+  const equip=[3,10,1,2,0,5].map((slot,i)=>{
+    const id=s.wardrobe.selected[slot],on=s.equipped[slot]&&id>=0;
+    return `<button aria-label="${["모자","안경","옷","도구","신발","날개"][i]}" data-gear="${slot}" aria-pressed="${!!on}" ${id>=0||slot<3?"":"disabled"}>${on?picture("i:"+id,1):[relief("hat"),'<svg viewBox="0 0 32 32" stroke="currentColor" fill="none"><circle cx="9" cy="18" r="6"/><circle cx="23" cy="18" r="6"/><path d="M15 18H17M3 18L7 8H10M29 18L25 8H22"/></svg>',relief("coat"),icon("tool"),icon("shoes"),icon("wing")][i]}</button>`;
+  }).join("");
   const item=s.backpack[selected];
-  const detail=item?`<div class="detail"><b>${goods[item.kind][0]} × ${item.amount}</b> · 개당 ${won(goods[item.kind][1])}
-    <button class="primary-button" data-move="${selected}">은행 보관</button><button class="expand" data-inspect="-1">닫기</button></div>`:"";
-  return `${detail}${pack}<section id="pack-gear"><strong>장비</strong><div class="gear">${["shoes","shirt","tool","star","bag","wing","bike","star","star","star"].map((k,i)=>`<button data-gear="${i}" ${i>=3&&s.wardrobe.selected[i]<0?"disabled":""} aria-pressed="${s.equipped[i]}">${icon(k)}<b>${["신발","옷",s.activeTool,"모자","가방","날개","탈것","장갑","벨트","목걸이"][i]}</b><small>${samples[s.wardrobe.selected[i]]?.option??"기본 장비"}</small>${s.equipped[i]?"해제":"장착"}</button>`).join("")}</div>
-  <button class="expand" data-action="manage">내 부지에 벽돌 쌓기</button></section>`;
+  return `<div class="closet"><canvas id="mannequin" width="300" height="300"></canvas>${equip}</div>
+    <div class="stacks">${rows.join("")}${"<i></i>".repeat(Math.max(0,20-rows.length))}</div>
+    ${item?`<div class="inspect">${goods[item.kind][0]} · ${won(goods[item.kind][1])} <button data-move="${selected}">은행 보관</button><button data-inspect="-1">닫기</button></div>`:""}`;
 }

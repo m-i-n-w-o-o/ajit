@@ -86,8 +86,8 @@ export class GameUI {
       <button id="sit-button" class="sit-button hidden" aria-label="의자 앉기"><span class="sit-icon">🪑</span><span id="sit-label">앉기</span></button>
       <section class="side-menu" aria-label="게임 메뉴">
         <button id="more" aria-label="메뉴">☰</button>
-        <button id="menu-toggle" aria-label="메뉴 접기" aria-expanded="true">›</button>
-        ${[["ranking","랭킹"],["shop","상점"],["estate","부동산"],["bank","은행"],["chat","채팅"],["bag","가방"],["report","신고"]].map(([id,title])=>
+        <button id="menu-toggle" aria-label="메뉴 접기" aria-expanded="true">⌃</button>
+        ${[["ranking","랭킹"],["bag","가방"]].map(([id,title])=>
           `<button data-panel="${id}" aria-label="${title}">${clay(id)}<small>${title}</small></button>`).join("")}
       </section>
 
@@ -163,7 +163,7 @@ export class GameUI {
       if (!button) return;
       if(button.id==="menu-toggle"){
         const folded=button.parentElement!.classList.toggle("folded");
-        button.textContent=folded?"‹":"›";
+        button.textContent=folded?"⌄":"⌃";
         button.setAttribute("aria-expanded",String(!folded));
         button.setAttribute("aria-label",folded?"메뉴 펼치기":"메뉴 접기");
         return;
@@ -172,7 +172,7 @@ export class GameUI {
       if(d.action==="manage"){this.closePanel();this.handlers.onManage();return}
       if(d.folder!==undefined){
         const i=Number(d.folder);
-        if(this.current==="bag"&&i===4)return this.handlers.onExchange("행운상자");
+
         if(this.current==="bank"&&i===2)return this.handlers.onExchange("경매장");
         this.category=i;this.selected=-1;
         this.openPanel(this.current);
@@ -182,6 +182,7 @@ export class GameUI {
         const host=this.root.querySelector("#panel-body")!;
         host.scrollTop=d.packJump==="gear"?host.scrollHeight:0;return;
       }
+      if(d.box)return this.handlers.onExchange("행운상자");
       if(d.sample!==undefined){this.handlers.onSample(+d.sample);return}
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
@@ -398,9 +399,9 @@ export class GameUI {
     const s=this.snapshot;
     panel.querySelector("#pack-meter")!.innerHTML=name==="bag"?
       `<button data-pack-jump="top">${relief("bag")}가방　${s.backpack.length} / ${s.packSize}</button>
-      <progress value="${s.backpack.length}" max="${s.packSize}"></progress><button data-pack-jump="gear">${icon("shirt")}장비</button>`:"";
+      <progress value="${s.backpack.length}" max="${s.packSize}"></progress><strong>🪙 ${won(s.money)}</strong>`:"";
     panel.classList.remove("hidden");
-    if(name==="shop")this.handlers.onShop(body);
+    if(name==="shop"||name==="bag")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
     reportButton?.addEventListener("click", () => {
       const target = body.querySelector<HTMLInputElement>("#report-target")?.value.trim() ?? "";

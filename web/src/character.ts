@@ -203,6 +203,8 @@ export class ChibiCharacter {
     }
   }
 
+  planning=false;
+  private plan?:THREE.Mesh;
   update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false, flying=false) {
     const moving = distance > 1e-6;
     if (this.action === "sit" && (moving || !grounded)) this.setSeated(false);
@@ -242,6 +244,23 @@ export class ChibiCharacter {
       this.sitBlend,
       this.groundSit,
     );
+    if(this.plan)this.plan.visible=this.planning;
+    if(this.planning&&this.current){
+      if(!this.plan){
+        const paper=document.createElement("canvas");paper.width=256;paper.height=160;
+        const ctx=paper.getContext("2d")!;ctx.fillStyle="#437998";ctx.fillRect(0,0,256,160);
+        ctx.strokeStyle="#ffffff55";
+        for(let i=0;i<256;i+=16){ctx.strokeRect(i,0,16,160);ctx.strokeRect(0,i,256,16)}
+        ctx.lineWidth=4;ctx.strokeStyle="#fff";
+        for(const [x,y,w,h] of [[32,16,192,128],[32,16,80,64],[144,80,80,64]])ctx.strokeRect(x,y,w,h);
+        this.plan=new THREE.Mesh(new THREE.PlaneGeometry(.69,.43),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(paper),side:THREE.DoubleSide}));
+        this.root.add(this.plan);
+      }
+      this.current.rig.plan(now/1000);
+      this.hoe.visible=false;
+      this.plan.position.set(0,.91+.018*Math.sin(now/500),.41);
+      this.plan.rotation.x=1.08+.06*Math.cos(now/600);
+    }else this.hoe.visible=true;
     this.current?.appearance.alignSoles(this.root,grounded&&this.action!=="sit");
   }
 }

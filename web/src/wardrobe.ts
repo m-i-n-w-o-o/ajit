@@ -93,3 +93,9 @@ export function displayRack({owned,selected,equipped}:Wardrobe,category:number){
   const admin=category===0&&canUse(operatorIds[0])?`<h3>운영자 아이템 세트</h3><button id="royal-set">풀세트 착용 · 0원</button><div class="rack">${operatorIds.map(card).join("")}</div>`:"";
   return '<div class="rack">'+cards.join("")+'</div>'+admin;
 }
+
+// Reserved designs never enter the numeric shop, gift or exchange catalog.
+export const premiumVault=Object.freeze([
+  {name:"백자 달빛 시그니처",slot:1,style:2,color:"#fff6df",trim:"#bb9157"},
+  {name:"자개 봉황 날개",slot:5,style:2,color:"#508484",trim:"#e5b762"}
+]);

@@ -39,6 +39,11 @@ export class DemoUsers {
       world.scene.add(wall);
     }
   }
+  shove(id:string,x:number,z:number){
+    const a=this.actors.find(a=>a.person.id===id);if(!a)return;
+    const p=a.doll.root.position,old=p.clone();
+    this.world.slide(p,x,z);a.anchor.add(p.clone().sub(old));
+  }
   update(now:number){
     if(!this.enabled){for(const a of this.actors)a.doll.root.visible=false;for(const w of this.walls)w.visible=false;return}
     if(now-this.last<65)return;

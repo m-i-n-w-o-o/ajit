@@ -1,6 +1,7 @@
 import {rings} from "./navigation";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {gate,estate,lettering,type Service} from "./plaza";
+import {syncLots} from "./lots";
 import {snapped,legacyCells,mortar,appendBrick} from "./grid";
 import {House} from "./house";
 import {attendant,type ChibiCharacter} from "./character";
@@ -45,7 +46,7 @@ export class AjitWorld {
     ...[-1,1].map(side=>new THREE.BoxGeometry(.034,.93,1).translate(side*.483,0,0))
   ]),new THREE.MeshStandardMaterial({color:"#c9c9c2",roughness:1}),BRICKS_PER_MATERIAL);
   readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
-  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean}>=[];
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
@@ -133,6 +134,7 @@ export class AjitWorld {
       if(s.r!==undefined){if((x-s.x)**2+(z-s.z)**2<=s.r*s.r)h=s.top}
       else if(Math.abs(x-s.x)<=s.hx!&&Math.abs(z-s.z)<=s.hz!)h=s.top;
     }
+    for(const b of this.obstacles)if(b.lot&&b.top&&b.top>h&&b.top<=maxTop&&Math.abs(x-b.x)<b.w+.22&&Math.abs(z-b.z)<b.d+.22)h=b.top;
     return h;
   }
 
@@ -786,10 +788,22 @@ export class AjitWorld {
     }
     this.dust.instanceMatrix.needsUpdate=true;
   }
+  readonly lots=new THREE.Group()
+  syncLots(f:import("./family").Family){
+    this.scene.add(this.lots);
+    for(let i=this.obstacles.length-1;i>=0;i--)if(this.obstacles[i].lot)this.obstacles.splice(i,1);
+    syncLots(this.lots,this.plots,f,this.brickMeshes,b=>this.obstacles.push({...b,lot:true}));
+  }
   paintPlot(plot:Plot,name:string){
     const pad=this.plotMeshes.get(plot.id)!;
     if(pad.userData.owner===name)return;
     pad.userData.owner=name;
+    const board=this.plotSigns[plot.number-1];
+    const face=lettering(name||String(plot.number),1.52,.93,"#785238","#fff6d7");
+    const oldMat=board.material as THREE.MeshBasicMaterial;
+    oldMat.map?.dispose();oldMat.dispose();
+    board.material=(board.children[0] as THREE.Mesh).material=face.material;
+    face.geometry.dispose();board.scale.x=name?2:1;
     (pad.material as THREE.MeshStandardMaterial).color.set(name?"#74b69c":"#c59e6c");
     const old=pad.getObjectByName("family-name") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>|undefined;
     if(old){
@@ -842,26 +856,13 @@ export class AjitWorld {
   }
 
   syncHouse(plot:Plot,wall:string,label:string,cells=legacyCells(wall.length),legacyCount=wall.length){
-    if(!this.chosen){
+    if(this.chosen!==plot){
       this.chosen=plot;this.joints.position.set(plot.x,0,plot.z);
       for(const mesh of this.brickMeshes.values())mesh.position.set(plot.x,0,plot.z);
     }
     this.house.update(plot,wall.length,label,cells);
     const samePrefix=this.cells.every((id,i)=>id===cells[i]);
     if(this.wall===wall&&samePrefix&&this.cells.length===cells.length)return;
-    if(this.wall.length<224&&wall.length>=224&&legacyCount>=224){
-      this.block(plot.x,plot.z-5.605,11.4,.11);
-      for(const side of [-1,1]){
-        this.block(plot.x+side*5.605,plot.z,.11,11.4);
-        this.block(plot.x+side*3.325,plot.z+5.605,4.75,.11);
-      }
-    }
-    if(this.wall.length>=224&&wall.length<224){
-      for(let i=this.obstacles.length-1;i>=0;i--){
-        const b=this.obstacles[i];
-        if((b.w===.055||b.d===.055)&&Math.abs(b.x-plot.x)<6&&Math.abs(b.z-plot.z)<6)this.obstacles.splice(i,1);
-      }
-    }
     // Rebuild only on undo/replace. Ordinary placement appends one instance.
     let first=this.wall.length;
     if(!samePrefix||!wall.startsWith(this.wall)){

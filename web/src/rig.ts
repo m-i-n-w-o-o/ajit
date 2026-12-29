@@ -226,6 +226,12 @@ export class Rig {
     apply(b, q.invert().multiply(r));
   }
 
+  plan(t:number){
+    this.turn("Head",.21+.05*Math.cos(t*2),.23*Math.sin(t));
+    for(const [side,s] of [["Left",1],["Right",-1]] as const)
+      this.directArm(side,new T.Vector3(s*.035,-.16,.10),new T.Vector3(-s*.05,.05+.02*Math.sin(2*t),.21),1);
+  }
+
   pose(
     action: CharacterAction,
     emote: EmoteName | null,

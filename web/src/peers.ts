@@ -6,6 +6,8 @@ type Presence={motor:boolean;passenger:string;person:Person;x:number;y:number;z:
 export class Neighbours {
   private bus?:BroadcastChannel;
   private peers=new Map<string,{doll:ChibiCharacter;person:Person;last:number}>();
+  push?:(x:number,z:number)=>void;
+  shove(to:string,x:number,z:number){this.bus?.postMessage({to,action:"push",x,z})}
   passenger="";
   driver="";
   private riders=new Map<string,string>();
@@ -19,6 +21,7 @@ export class Neighbours {
         if(guest&&confirm(guest.person.name+"님을 뒷자리에 태울까요?"))this.passenger=data.from;
       }
       if(data.to===this.me&&data.action==="exit"&&this.passenger===data.from)this.passenger="";
+      if(data.to===this.me&&data.action==="push")this.push?.(data.x,data.z);
       if(!data.person)return;
       const {person,x,y,z,yaw}=data;
       if(person.id===this.me||!person.id.startsWith("ajit.phase1.fam.")||![x,y,z,yaw].every(Number.isFinite))return;
@@ -30,7 +33,7 @@ export class Neighbours {
       }
       other.last=performance.now();other.person=person;
       other.doll.root.position.set(x,y,z);other.doll.root.rotation.y=yaw;
-      other.doll.wear(person.gear);
+      other.doll.planning=!!data.isBuilding;other.doll.wear(person.gear);
       if(other.doll.motor!==data.motor)other.doll.mount(data.motor?1:undefined);
       this.riders.set(person.id,data.motor?data.passenger:"");
       if(data.passenger===this.me&&data.motor&&!this.player.motor)this.driver=person.id;

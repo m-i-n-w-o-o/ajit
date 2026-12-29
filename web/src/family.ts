@@ -27,11 +27,12 @@ export const stores:Store[]=[
 
 type Coupon={id:string;issued:number;used:boolean};
 export interface FamilyState {
+  canBuild?:Record<string,boolean>;familyNameChangeCount?:number;
   finish?:number;
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -41,7 +42,28 @@ export class Family {
   private dialog=document.createElement("dialog");
   private timer=0;
   private couponStore="";
-  state:FamilyState;
+  personal!:FamilyState;
+  private joined?:FamilyState;
+  get state(){return this.joined??this.personal}
+  set state(v:FamilyState){this.personal=v}
+  get leader(){return !this.joined}
+  get canBuild(){return this.leader||this.joined?.canBuild?.[this.nickname]===true}
+  labels=["닉네임","팸명","업체명"]
+  shown:boolean[]=JSON.parse(localStorage.getItem("ajit.names")??"[true,true,true]")
+  rename(){
+    if(!this.leader||!this.plot||this.state.familyNameChangeCount)return;
+    const name=prompt("팸명 변경권 · 50,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
+    if(!name)return;
+    if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(name)||/운영|관리자|공식|안내원|admin|gm|시발|씨발|병신|개새끼/i.test(name)||
+      this.plots.some(p=>this.ownerName(p).toLowerCase()===name.toLowerCase())||stores.some(s=>s.name===name))return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
+    if(confirm(name+"으로 변경할까요? 50,000원이 차감돼요.")&&this.hooks.pay()){
+      Object.assign(this.state,{base:name,trade:false,familyNameChangeCount:1});this.save();
+    }
+  }
+  snapshot(plot:Plot):FamilyState|undefined{
+    if(!plot.ownerId?.startsWith("ajit.phase1.fam."))return;
+    return JSON.parse(localStorage.getItem(plot.ownerId)??"null")??undefined;
+  }
   private nickname:string;
   constructor(profile:Profile,private plots:Plot[],private hooks:Hooks){
     this.nickname=profile.nickname;
@@ -107,7 +129,14 @@ export class Family {
     return other.trade&&other.wall.length>=BRICKS_PER_FLOOR&&other.consentStatus==="approved"&&shop?shop.name:other.base;
   }
   private occupancy(){
-    for(const p of this.plots)p.ownerId=localStorage.getItem(this.region+p.id);
+    this.joined=undefined;
+    for(const p of this.plots){
+      p.ownerId=localStorage.getItem(this.region+p.id);
+      if(!this.personal.plot&&p.ownerId&&p.ownerId!==this.key){
+        const other=this.snapshot(p);
+        if(other?.members.includes(this.nickname))this.joined=other;
+      }
+    }
   }
   get plot(){return this.plots.find(p=>p.id===this.state.plot)}
   isFinished(plot:Plot){
@@ -126,7 +155,7 @@ export class Family {
       const building:FamilyState=JSON.parse(localStorage.getItem(owner)??"null");
       if(!building||building.plot!==plotId||building.wall.length<BRICKS_PER_FLOOR)return false;
       if(owner===this.key)return this.state.plot===plotId&&this.complete;
-      return !this.state.plot&&building.members.includes(this.nickname);
+      return !this.personal.plot&&building.members.includes(this.nickname);
     }catch{return false}
   }
   get complete(){return this.state.wall.length>=BRICKS_PER_FLOOR}
@@ -135,8 +164,15 @@ export class Family {
   get name(){return this.state.trade&&this.linked?this.linked.name:this.state.base}
   get progress(){return this.state.wall.length.toLocaleString("ko-KR")+" / 15,000장"}
   save(){
+    if(this.joined){
+      const p=this.plot;
+      if(!p||!this.ownsPlot())return;
+      const owner=this.snapshot(p)!;
+      if(!owner.canBuild?.[this.nickname]||!owner.members.includes(this.nickname))return;
+      const {wall,cells,legacyCount,finish}=this.state;
+      localStorage.setItem(p.ownerId!,JSON.stringify(Object.assign(owner,{wall,cells,legacyCount,finish})));
+    }else localStorage.setItem(this.key,JSON.stringify(this.state));
     this.hooks.sync();
-    localStorage.setItem(this.key,JSON.stringify(this.state));
   }
   private page(title:string,body:string){
     clearInterval(this.timer);
@@ -152,7 +188,7 @@ export class Family {
       프로필:row("me",icon("smile")+escapeText(this.nickname),"내 프로필 · 장착 정보")+row("friends",icon("group")+"친구 · 거래")+row("auction",icon("hammer")+"경매장")+row("wallet",icon("ticket")+"내 쿠폰"),
       팸:row("manage","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")+row("estate","부동산","부지 구매 · 선점 · 매매"),
       도감:row("catalog","통합 아이템 도감","6개 분류 · 수집률")+row("exchange","행운상자 · 장비","교환 · 개봉 · 장착"),
-      설정:row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
+      설정:row("report","신고")+this.labels.map((v,i)=>btn("label"+i,v+" 표시 · "+(this.shown[i]?"ON":"OFF"),this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
       음량:"",
       서버:row("region","서버 변경","상세 지역별 진행도 이어하기")
     };
@@ -195,7 +231,7 @@ export class Family {
     this.manage();
   }
   ownsPlot(){
-    return !!this.plot&&localStorage.getItem(this.region+this.state.plot)===this.key;
+    return !!this.plot&&localStorage.getItem(this.region+this.state.plot)===this.plot.ownerId&&!!this.plot.ownerId&&this.canBuild;
   }
   offerPlot(id:string){
     this.occupancy();
@@ -207,7 +243,7 @@ export class Family {
   private naming(){
     const s=this.state;
     return `<h3>팸 이름</h3><div>${btn("direct","직접 팸명",!s.trade)}${btn("trade","등록 상호명",s.trade)}</div>
-      <label>기본 팸명<input maxlength="16" id="fam-name" value="${escapeText(s.base)}"></label>
+      <label>기본 팸명<input maxlength="16" id="fam-name" ${this.plot?"readonly":""} value="${escapeText(s.base)}"></label>
       <label>가상 업체 선택<select id="store-choice"><option value="">연결 안 함</option>${stores.map(x=>`<option value="${x.storeId}" ${s.storeId===x.storeId?"selected":""}>${x.name}</option>`).join("")}</select></label>
       <p>독립 점포는 점주 동의, 프랜차이즈는 본사 승인이 필요해요. 완공 후 등록할 수 있고 비노출 시 기본 팸명으로 돌아가요.</p>`;
   }
@@ -221,6 +257,7 @@ export class Family {
         '<h3>아직 만든 팸이 없어요</h3><p>구매권 한 장으로 원하는 빈 부지에 팸을 만들 수 있어요.</p>'+btn("buy","팸 만들기 구매권 · 50,000원"));
       return;
     }
+    if(!this.leader)return this.page("팸 관리",escapeText(this.name)+" · "+this.progress+btn("visit","부지 이동")+btn("build","건축 모드 입장"));
     this.page("팸 관리",`<article><small>${this.complete?"1층 완공":"건설 중"} · ${this.plot.number}</small><h2>${escapeText(this.name)}</h2>
       ${s.trade?"등록 상호명":"직접 팸명"} · ${s.approval?"승인 후 가입":"자유 가입"}
       <progress max="${BRICKS_PER_FLOOR}" value="${s.wall.length}"></progress>1층　${this.progress}<small>하루 500장 기준 30일</small>
@@ -237,16 +274,24 @@ export class Family {
     const s=this.state;
     this.page("팸 설정",`<h3>가입 방식</h3><div>${btn("free","자유 가입",!s.approval)}${btn("approval","승인 후 가입",s.approval)}</div>
       <h3>승인 대기 · ${s.requests.length}</h3>${s.requests.map((n,i)=>escapeText(n)+'<div>'+btn("yes"+i,"수락")+btn("no"+i,"거절")+'</div>').join("")}
-      <p>가입 멤버 · ${s.members.map(escapeText).join(", ")||"없음"}</p>${btn("request","로컬 테스트 · 가입 신청 추가")}${btn("manage","팸 관리")}`);
+      <p>가입 멤버 · ${s.members.map((n,i)=>btn("grant"+i,escapeText(n)+" · 건축 "+(s.canBuild?.[n]?"ON":"OFF"))).join("")||"없음"}</p>${btn("request","로컬 테스트 · 가입 신청 추가")}${btn("manage","팸 관리")}`);
   }
   private remember(){
     const name=this.dialog.querySelector<HTMLInputElement>("#fam-name")?.value.trim();
-    if(name)this.state.base=name.slice(0,16);
+    if(name&&!this.plot)this.state.base=name.slice(0,16);
   }
   private async click(id:string,source:HTMLButtonElement){
     const s=this.state;
     this.remember();
     if(id.startsWith("idx-"))return this.menu(id.slice(4));
+    if(id==="report"){this.dialog.close();return this.hooks.report()}
+    if(id.startsWith("label")){
+      const i=+id.slice(5);this.shown[i]=!this.shown[i];localStorage.setItem("ajit.names",JSON.stringify(this.shown));return this.menu("설정");
+    }
+    if(id.startsWith("grant")&&this.leader){
+      const user=s.members[+id.slice(5)];if(!user)return;
+      s.canBuild??={};s.canBuild[user]=!s.canBuild[user];this.save();return this.settings();
+    }
     if(id==="notice")return this.page("공지",'<article>광역 서버와 통합 도감, 오토바이 동승 기능이 추가됐어요.</article>'+btn("idx-설정","돌아가기"));
     if(id==="camera"){this.dialog.close();return this.hooks.camera()}
     if(id==="me"){this.dialog.close();return this.hooks.exchange("내 프로필")}
@@ -349,7 +394,7 @@ export class Family {
     this.save();
   }
   private read():FamilyState{
-    try{return JSON.parse(localStorage.getItem(this.key)??"null")??this.state}
+    try{return JSON.parse(localStorage.getItem(this.key)??"null")??this.personal}
     catch{return this.state}
   }
   private async exclusive(key:string,fn:()=>void){

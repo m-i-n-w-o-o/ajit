@@ -61,7 +61,7 @@ export class Construction {
   private hit=-1;
   private kind=bricks[0];
   private armed=false;
-  private mode:"place"|"replace"="place";
+  private mode:"place"|"replace"|"remove"="place";
   private plot="";
   private status="";
   constructor(private world:AjitWorld,private family:Family,scene:T.Scene,private inventory:Inventory){
@@ -76,7 +76,7 @@ export class Construction {
       <button data-op="clear">[임시] 가상 건물 삭제</button>
       ${finishes.map(([name,color],i)=>`<button data-finish="${i}" aria-label="${name}" title="${name}" style="background:${color}"></button>`).join("")}
       <button data-op="fill">[임시] 1층 완공 테스트</button></aside>`:"";
-    this.bar.innerHTML=tools+'<header><output></output><button data-op="place">쌓기</button><button data-op="replace">교체</button></header><div>'+
+    this.bar.innerHTML=tools+'<header><output></output><button data-op="place">쌓기</button><button data-op="replace">교체</button><button data-op="remove">삭제</button></header><div>'+
       bricks.map((k,i)=>`<button data-kind="${i}">${brickIcon(goods[k][2],i<3)}<span></span></button>`).join("")+'</div>';
     document.querySelector("#overlay")!.append(this.marker,this.bar);
     this.bar.onclick=e=>{
@@ -88,7 +88,7 @@ export class Construction {
         if(op==="clear"||op==="fill")return this.family.testBuilding(op);
         if(finish!==undefined)return this.family.testBuilding("paint",this.family.state.finish===+finish?undefined:+finish);
       }
-      if(op==="replace"||op==="place"){
+      if(op==="remove"||op==="replace"||op==="place"){
         this.mode=op;this.refresh();return;
       }
       if(kind===undefined)return;
@@ -120,7 +120,7 @@ export class Construction {
   }
   update(camera:T.PerspectiveCamera,player:T.Vector3,building:boolean){
     const plot=this.family.plot;
-    if(!building||!plot||plot.ownerId!==this.family.key){
+    if(!building||!plot||!this.family.canBuild){
       if(!this.marker.hidden)this.hide();
       return;
     }
@@ -154,7 +154,7 @@ export class Construction {
     const visible=!!plot&&!this.marker.hidden;
     this.bar.classList.toggle("open",visible);
     this.world.house.showRoof(!visible);
-    const replacing=this.mode==="replace";
+    const replacing=this.mode!=="place";
     const preview=replacing?this.hit:this.target;
     this.ghost.visible=visible&&preview>=0;
     if(!visible||!plot)return;
@@ -169,7 +169,7 @@ export class Construction {
       b.querySelector("span")!.textContent=["점토","황토","청색","대리석","유리","크리스탈"][n]+" "+this.inventory.count(k);
       b.setAttribute("aria-pressed",String(this.armed&&this.kind===k));
     });
-    for(const op of ["place","replace"])this.bar.querySelector("[data-op="+op+"]")!.setAttribute("aria-pressed",String(op===this.mode));
+    for(const op of ["place","replace","remove"])this.bar.querySelector("[data-op="+op+"]")!.setAttribute("aria-pressed",String(op===this.mode));
     if(TEMP_DEV_CONTROLS){
       this.bar.querySelector<HTMLButtonElement>("[data-op=fill]")!.disabled=this.family.complete;
       this.bar.querySelectorAll<HTMLButtonElement>("[data-finish]").forEach(b=>
@@ -178,7 +178,8 @@ export class Construction {
     this.bar.querySelector("output")!.textContent=this.prompt();
   }
   private prompt(){
-    if(this.mode==="replace"){
+    if(this.mode==="remove")return this.hit<0?"삭제할 벽돌을 조준하세요":"탭하여 삭제 · 복구 불가";
+    if(this.mode!=="place"){
       if(this.hit<0)return "교체할 벽돌을 조준하세요";
       return this.armed?"기존 벽돌 소멸 · 탭하여 교체":"교체할 재료를 선택하세요";
     }
@@ -188,9 +189,9 @@ export class Construction {
     return this.armed?(1+Math.floor(this.target/LAYER))+"단 · 탭하여 쌓기":"벽돌을 선택하세요";
   }
   tap(){
-    if(this.armed&&this.bar.classList.contains("open"))this.commit(this.mode);
+    if((this.armed||this.mode==="remove")&&this.bar.classList.contains("open"))this.commit(this.mode);
   }
-  private commit(op:"place"|"replace"){
+  private commit(op:"place"|"replace"|"remove"){
     const s=this.family.state;
     const id=op==="place"?this.target:this.hit,i=this.index.get(id);
     if(!this.family.ownsPlot()||s.plot!==this.plot||!this.bar.classList.contains("open"))return;
@@ -198,6 +199,11 @@ export class Construction {
       if(!this.ghost.visible||!this.supported(id)||i!==undefined||this.status)
         return this.inventory.notify(this.status||"쌓을 수 없는 칸이에요");
     }else if(i===undefined)return this.inventory.notify(this.prompt());
+    if(op==="remove"&&i!==undefined){
+      if(this.index.has(id+LAYER))return this.inventory.notify("위쪽 벽돌부터 삭제하세요");
+      s.cells??=legacyCells(s.wall.length);s.cells.splice(i,1);
+      s.wall=s.wall.slice(0,i)+s.wall.slice(i+1);this.family.save();return;
+    }
     const old=i===undefined?undefined:bricks[Number(s.wall[i])];
     if(old===this.kind)return this.inventory.notify("다른 재료를 선택하세요");
     if(!this.inventory.consume(this.kind))

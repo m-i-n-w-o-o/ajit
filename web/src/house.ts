@@ -1,4 +1,4 @@
-import {DY,LAYER,floorY} from "./grid";
+import {center,DX,DZ,DY,LAYER,floorY} from "./grid";
 import * as T from "three";
 import type {Plot} from "./types";
 import {BRICKS_PER_FLOOR} from "./family";
@@ -28,6 +28,19 @@ export class House {
   readonly sign=new T.Group();
   readonly door=new T.Group();
   readonly roomScene=new T.Scene();
+  private interior=new T.Group()
+  halfX=10
+  halfZ=10
+  resize(cells:number[]){
+    let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
+    for(const id of cells){
+      const {x,z}=center(id);
+      l=Math.min(l,x);r=Math.max(r,x);b=Math.min(b,z);t=Math.max(t,z);
+    }
+    const half=(span:number)=>Math.max(3.5,Math.min(10,span/Math.SQRT2));
+    this.halfX=half(r-l+DX);this.halfZ=half(t-b+DZ);
+    this.interior.scale.set(this.halfX/ROOM_HALF,.65+.035*Math.sqrt(this.halfX*this.halfZ),this.halfZ/ROOM_HALF);
+  }
   private roof=new T.Group();
   private board=document.createElement("canvas");
   private texture=new T.CanvasTexture(this.board);
@@ -61,8 +74,8 @@ export class House {
     back.position.set(0,4.13,5.68);back.rotation.y=Math.PI;
     this.sign.add(face,back);
     box(this.sign,"#173f36",5.76,1.2,.16,0,4.13,5.77);
-    const room=this.roomScene;
-    room.background=new T.Color("#e4edea");
+    const room=this.interior;this.roomScene.add(room);
+    this.roomScene.background=new T.Color("#e4edea");
     room.add(new T.HemisphereLight(0xfffcf3,0xe4ddca,2));
     const sun=new T.DirectionalLight(0xffefd2,1.65);sun.position.set(6,10,3);room.add(sun);
     const h=ROOM_HALF;

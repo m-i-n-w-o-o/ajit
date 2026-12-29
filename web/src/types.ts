@@ -24,7 +24,7 @@ export interface MiningNode {
 }
 
 export interface GameSnapshot {
-  plot:string;progress:string;packSize:number;
+  boxes:number[];plot:string;progress:string;packSize:number;
   level: number;
   xp: number;
   money: number;
