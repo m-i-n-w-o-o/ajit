@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // Slot order matches the existing equipment controls.
-export const slots=["신발","옷","곡괭이","모자","가방","날개","탈것","장갑","벨트","목걸이"];
+export const slots=["신발","옷","곡괭이","모자","가방","날개","탈것","장갑","벨트","목걸이","안경"];
 const designs=[
   ["봄 러너","가을 하이탑","겨울 부츠"],["여름 조끼","가을 재킷","겨울 패딩"],
   ["광부 곡괭이","합금 곡괭이","별빛 곡괭이"],["봄 볼캡","여름 챙모자","겨울 방울모자"],
@@ -56,8 +56,9 @@ export function completedSet(w:Wardrobe){
   const id=samples[w.selected[0]]?.setId;
   return id&&setSlots.every(slot=>w.equipped[slot]&&samples[w.selected[slot]]?.setId===id)?id:undefined;
 }
+export const spectacles=samples.push({name:"동그란 안경",gender:"unisex",slot:10,style:0,color:"#684539",price:4200,bonus:0,option:"가벼운 갈색 테"})-1;
 export const tierFor=(number:number)=>Math.max(0,Math.ceil((number-5)/3));
-export const direct=(id:number)=>!!samples[id]&&(samples[id].slot===6||operatorIds.includes(id)||(samples[id].number??99)<=5);
+export const direct=(id:number)=>!!samples[id]&&(id===spectacles||samples[id].slot===6||operatorIds.includes(id)||(samples[id].number??99)<=5);
 // Preview roles are provisioned outside character creation. Production fails closed
 // until the authenticated server provides verified roles and command handlers.
 let admin=false;
@@ -82,7 +83,7 @@ export function displayRack({owned,selected,equipped}:Wardrobe,category:number){
     const label=active?"해제":owned.includes(id)?"장착":price.toLocaleString("ko-KR")+"원";
     return `<button data-sample="${id}" aria-pressed="${active}" title="${name} · ${option}" aria-label="${name} · ${option} · ${label}"><img data-thumb="${id}" alt=""><span class="price">${label}</span></button>`;
   };
-  const groups=[[3,4,9],[2],[1,0,7,8],[6]];
+  const groups=[[10,3,4,9],[2],[1,0,7,8],[6]];
   // Show a mix of silhouettes before repeating the other gender's variants.
   const order=groups[category];
   const cards=samples.map((_,id)=>id)

@@ -137,6 +137,15 @@ export class Appearance {
     };
     const leather=new T.MeshStandardMaterial({color:"#684539",roughness:.96});
     const brass=new T.MeshStandardMaterial({color:"#ddae66",roughness:.82});
+    const glasses=variant(10,0,head);
+    glasses.scale.copy(this.cap.scale);glasses.quaternion.copy(this.cap.quaternion);
+    const eyeY=y-.33;
+    for(const side of [-1,1]){
+      const lens=new T.Mesh(new T.TorusGeometry(.119,.013,8,36),leather);
+      lens.position.set(.145*side,eyeY,.438);lens.rotation.y=side*.24;glasses.add(lens);
+      round(glasses,leather,.27*side,eyeY,.245,.016,.018,.34);
+    }
+    round(glasses,leather,0,eyeY,.466,.075,.018,.023);
     this.cap.add(crown,band);
     round(variant(3,0,this.cap),ivory,0,y+.055,.495,.14,.095,.035);
     round(variant(3,0,this.cap),this.fabric,0,y+.336,0,.08,.06,.08);

@@ -49,8 +49,8 @@ export function catalog(index:number,counts:Record<string,number>,gear:Wardrobe,
     if((slot===5||slot===6)!==(index===5))return;
     const tier=tierFor(number??0),wing=wingIds.includes(id),admin=operatorIds.includes(id);
     const img='<img class="symbol" data-thumb="'+id+'" alt="" style="background:'+color+'36">';
-    add(img,"#"+id+" "+name,admin?"운영자":wing?"극희귀":grades[Math.max(0,tier-1)],
-      (admin?"운영자 전용":wing?"+5 행운상자":tier?"+"+tier+" 행운상자":number||slot===6?"상점":"기존 장비")+" · "+slots[slot]+(seen.includes(id)?" · 수집 기록":""),
+    add(img,"#"+id+" "+name,admin?"운영자":wing?"극희귀":tier>=2?"고급":"일반",
+      (admin?"운영자 전용":wing?"+5 행운상자":tier?"+"+tier+" 행운상자":number||slot===6||slot===10?"상점":"기존 장비")+" · "+slots[slot]+(seen.includes(id)?" · 수집 기록":""),
       wing?(WING_RATE*100/wingIds.length).toFixed(6)+"%":tier?((tier===5?1-WING_RATE:1)*100/48).toFixed(5)+"%":"—",gear.owned.includes(id));
   });
   const percent=Math.round(owned*100/cards.length);

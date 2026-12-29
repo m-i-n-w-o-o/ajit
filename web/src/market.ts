@@ -12,7 +12,7 @@ export const fresh=():Collection=>({boxes:[0,0,0,0,0],seen:[],friends:[]});
 export const commands=[
  "돈 <금액>","벽돌 <종류|전체> <수량>","광물 <종류|전체> <수량>","행운상자 <+1~+5> <수량>","아이템 <id> [수량]",
  "날개","운영자세트","레벨 <레벨>","이동 <x,z|상점|은행|부동산|광산|부지번호>","속도 <배수>","날기","공지 <메시지>",
- "건물완공","건물초기화","가상유저 <켜기|끄기>","상점재고 <종류> <수량>","경매초기화","도감해금","친구추가 <이름>","거래 <이름>","도움말"
+ "건물완공","건물초기화","가상유저 <켜기|끄기>","상점재고 <종류> <수량>","경매초기화","경매마감","도감해금","친구추가 <이름>","거래 <이름>","도움말"
 ];
 const esc=(s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const button=(key:string,title:string,off=false,glyph="")=>'<button data-do="'+esc(key)+'" '+(off?'disabled':'')+'>'+(glyph?icon(glyph):'')+esc(title)+'</button>';

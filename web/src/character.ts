@@ -260,7 +260,7 @@ export class ChibiCharacter {
       this.hoe.visible=false;
       this.plan.position.set(0,.91+.018*Math.sin(now/500),.41);
       this.plan.rotation.x=1.08+.06*Math.cos(now/600);
-    }else this.hoe.visible=true;
+    }else this.hoe.visible=this.outfit?.equipped[2]??true;
     this.current?.appearance.alignSoles(this.root,grounded&&this.action!=="sit");
   }
 }

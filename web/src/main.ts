@@ -50,7 +50,7 @@ const handlers: UIHandlers = {
 const stock=host.querySelector<HTMLElement>("#supplies");if(stock&&game){
     game.market.shop(stock);
     const f=game.family;
-    if(f.leader&&f.plot){
+    if(f.leader&&f.state.created){
       const b=document.createElement("button");b.disabled=!!f.state.familyNameChangeCount;
       b.textContent=b.disabled?"팸명 변경권 · 유료 전용":"팸명 변경권 · 50,000원";
       b.onclick=()=>{if(game?.canVisit("shop")){f.rename();ui.openPanel("shop")}};stock.prepend(b);
@@ -162,6 +162,9 @@ class AjitGame {
   }
 
   tryOn(id:number){
+    if(this.outfit.owned.includes(id)&&canUse(id)){
+      void this.fitting.show(id,this.outfit,this.money,()=>{if(this.outfit.owned.includes(id))this.sample(id)});return;
+    }
     if(direct(id)&&canUse(id)&&this.canVisit("shop"))void this.fitting.show(id,this.outfit,this.money,()=>{
       if(this.canVisit("shop"))this.sample(id);
     });
@@ -383,15 +386,20 @@ class AjitGame {
     if(TEMP_DEMO_USERS)this.demo=new DemoUsers(this.world);
     this.family=new Family(profile,this.world.plots,{
       camera:()=>this.resetCamera(),exchange:tab=>this.market.open(tab),
-      report:()=>ui.openPanel("report"),credit:amount=>this.money+=amount,nearEstate:()=>this.canVisit("estate"),
+      balance:()=>this.money,report:()=>ui.openPanel("report"),credit:amount=>this.money+=amount,nearEstate:()=>this.canVisit("estate"),
       pay:(n=50000)=>{if(this.money<n)return false;this.money-=n;return true},
       move:build=>this.visit(build),inside:()=>this.indoors,
       region:()=>arrival.changeRegion(),rank:()=>ui.openPanel("ranking"),sync:()=>this.syncFamily()
     });
     this.editor=new Construction(this.world,this.family,this.buildScene,{
       notify:text=>ui.toast(text),
-      count:k=>this.pack.reduce((n,s)=>n+(s.kind===k?s.amount:0),0),
-      consume:kind=>this.isBuilding&&this.family.ownsPlot()&&this.removeResource(kind,1)
+      count:k=>(this.family.state.warehouse?.[bricks.indexOf(k)]??0)+this.pack.reduce((n,s)=>n+(s.kind===k?s.amount:0),0),
+      consume:kind=>{
+        if(!this.isBuilding||!this.family.ownsPlot())return false;
+        const stock=this.family.state.warehouse,i=bricks.indexOf(kind);
+        if(stock&&stock[i]>0){stock[i]--;return true}
+        return this.removeResource(kind,1);
+      }
     });
     this.syncFamily();
     this.outfit=wardrobe(profile.wardrobe);
@@ -477,7 +485,7 @@ class AjitGame {
   private photos=new Map<string,Portrait>();
   private get fullSet(){return completedSet(this.outfit)}
   private person=():Person=>({id:this.family.key,name:this.nickname,level:this.level,gender:this.gender,
-    store:this.family.linked?.name,family:this.family.plot?this.family.name:"",gear:this.outfit});
+    store:this.family.linked?.name,family:this.family.state.created?this.family.name:"",gear:this.outfit});
   private startMarket(region:string){
     this.neighbours=new Neighbours(region,this.scene,this.family.key,this.player);
     this.tutor.root.position.copy(this.world.safePosition(-3,9,1));this.scene.add(this.tutor.root);tag(this.tutor.root,undefined,[]);
@@ -555,6 +563,7 @@ class AjitGame {
       if(!this.family.ownsPlot()||this.indoors)return bad();
       return this.family.testBuilding(cmd==="건물완공"?"fill":"clear");
     }else if(cmd==="가상유저"&&this.demo&&["켜기","끄기"].includes(a))this.demo.enabled=a==="켜기";
+    else if(cmd==="경매마감"){void this.family.closeMonth(true);return}
     else if(cmd==="경매초기화"){void this.market.clearAuctions();return}
     else if(cmd==="도감해금")this.collection.seen=samples.map((_,i)=>i);
     else if(cmd==="친구추가"||cmd==="거래"){
@@ -691,7 +700,7 @@ class AjitGame {
       ),this.camera);
       if(this.indoors)return;
       const {staff,miningNodes,house}=this.world;
-      if(this.family.state.ticket&&!this.family.plot){
+      if(this.family.state.created&&this.canVisit("estate",false)){
         const sign=ray.intersectObjects(this.world.plotSigns,true)[0];
         if(sign){this.stopMining();this.family.offerPlot(sign.object.userData.plot);return}
       }
@@ -836,8 +845,8 @@ class AjitGame {
 
   createFam(){
     if(!this.canVisit("shop"))return;
-    if(this.family.plot||this.family.state.ticket){ui.closePanel();this.family.manage();return}
-    confirmPurchase("팸 만들기 구매권 · 부지 1곳",50000,this.money,()=>{
+    if(this.family.state.created||this.family.plot||this.family.state.ticket){ui.closePanel();this.family.manage();return}
+    confirmPurchase("팸 만들기 구매권 · 부지 별도 경매",50000,this.money,()=>{
       if(this.canVisit("shop")){ui.closePanel();this.family.buy(true)}
     });
   }
@@ -848,11 +857,12 @@ class AjitGame {
     else this.world.clearHouse();
     this.world.paintBuilding(finishes[f.state.finish??-1]?.[1]);
     this.doors=this.world.plots.filter(p=>f.isFinished(p));
+    if(this.entry&&(this.entry.plot!==f.plot?.id||!f.canBuild))this.leaveBuild();
     this.world.syncDoors(this.doors,f.plot);
     this.world.syncLots(f);
     if(this.roomPlot&&!f.canEnter(this.roomPlot.id))this.leaveRoom();
     this.map.sync(f);
-    ui.setFamily(f.state.plot,f.plot?f.name:"",f.linked?.name??"");
+    ui.setFamily(f.state.plot,f.state.created?f.name:"",f.linked?.name??"");
     this.editor?.reload();
     for(const plot of this.world.plots)this.world.paintPlot(plot,f.ownerName(plot));
     this.updateUI();
@@ -908,7 +918,7 @@ class AjitGame {
   private leaveBuild(){
     const entry=this.entry;
     if(!entry)return;
-    this.player.planning=false;this.entry=undefined;this.lift=0;
+    this.input.minPitch=.04;this.player.planning=false;this.entry=undefined;this.lift=0;
     this.scene.add(...this.borrowed);this.borrowed=[];
     this.scene.visible=true;
     const {x,y,z,yaw}=entry.pose;

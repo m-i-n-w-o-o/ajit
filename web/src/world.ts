@@ -46,7 +46,7 @@ export class AjitWorld {
     ...[-1,1].map(side=>new THREE.BoxGeometry(.034,.93,1).translate(side*.483,0,0))
   ]),new THREE.MeshStandardMaterial({color:"#c9c9c2",roughness:1}),BRICKS_PER_MATERIAL);
   readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
-  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean}>=[];
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean;bottom?:number}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
@@ -57,7 +57,7 @@ export class AjitWorld {
   blocked(x:number,z:number,y=0,r=.34){
     if(Math.abs(x)>this.limit||Math.abs(z)>this.limit)return true;
     return this.obstacles.some(b=>{
-      if((b.node&&!b.node.visible)||(b.top!==undefined&&y>=b.top-.06))return false;
+      if((b.bottom!==undefined&&b.bottom>y+2.1)||(b.node&&!b.node.visible)||(b.top!==undefined&&y>=b.top-.06))return false;
       const dx=Math.abs(x-b.x),dz=Math.abs(z-b.z);
       return b.circle?dx*dx+dz*dz<(b.w+r)**2:dx<b.w+r&&dz<b.d+r;
     });
@@ -89,7 +89,7 @@ export class AjitWorld {
         p.z=THREE.MathUtils.clamp(p.z,-this.limit,this.limit);
         let pushed=false;
         for(const b of this.obstacles){
-          if((b.node&&!b.node.visible)||(b.top!==undefined&&p.y>=b.top-.06))continue;
+          if((b.bottom!==undefined&&b.bottom>p.y+2.1)||(b.node&&!b.node.visible)||(b.top!==undefined&&p.y>=b.top-.06))continue;
           const x=p.x-b.x,z=p.z-b.z;
           const px=b.w+.34-Math.abs(x),pz=b.d+.34-Math.abs(z);
           if(px<=0||pz<=0)continue;
@@ -803,7 +803,7 @@ export class AjitWorld {
     const oldMat=board.material as THREE.MeshBasicMaterial;
     oldMat.map?.dispose();oldMat.dispose();
     board.material=(board.children[0] as THREE.Mesh).material=face.material;
-    face.geometry.dispose();board.scale.x=name?2:1;
+    board.userData.text=board.children[0].userData.text=name||String(plot.number);face.geometry.dispose();board.scale.x=name?2:1;
     (pad.material as THREE.MeshStandardMaterial).color.set(name?"#74b69c":"#c59e6c");
     const old=pad.getObjectByName("family-name") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>|undefined;
     if(old){

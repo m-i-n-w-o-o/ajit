@@ -41,17 +41,29 @@ function cottage(n:number){
     add(trim,i*.4,h+.52,z,.14,1,.14);add(trim,i*.4,h+1,z,.41,.17,.23);
     if(!(i%3))add("#728852",i*.39,h+.76,z*.73,.88,1.36,.85);
   }
+  // Entrance step, low planters and trim at the eaves.
+  add(trim,0,.16,4.02,2.48,.28,.85);
+  for(const side of [-1,1]){
+    add(trim,side*3,.28,4.04,2.62,.42,.7);
+    for(let i=0;i<6;i++){
+      const x=side*(2+i*.4);
+      add("#78904f",x,.54,4,.42,.42+.12*Math.cos(i),.54);
+      add(i%2?"#e8ae72":"#ffdbc9",x,.79,4.04,.14,.13,.14);
+    }
+    if(n<5)for(let j=0;j<18;j++)
+      add("#4e4037",side*(j+.5)*.269,h+2.15-j*.113,0,.027,.055,7.92,-side*.4);
+  }
   for(const [color,list] of parts){
     const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({color}),list.length);
     list.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=true;group.add(mesh);
   }
   group.name="sample-"+n;return group;
 }
-export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceKind,T.InstancedMesh>,block:(b:{x:number;z:number;w:number;d:number;top:number})=>void){
+export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceKind,T.InstancedMesh>,block:(b:{x:number;z:number;w:number;d:number;bottom?:number;top:number})=>void){
   const samples:T.Group[]=root.userData.samples??=TEMP_DEMO_BUILDINGS?colors.map((_,i)=>cottage(i+1)):[];
   for(const child of root.children)if(child instanceof T.InstancedMesh)child.dispose();
   root.clear();
-  const free=plots.filter(p=>!p.ownerId);
+  const free=plots.filter(p=>!p.ownerId).sort((a,b)=>a.z-b.z||a.x-b.x);
   samples.forEach((g,i)=>{
     const p=free[i];if(!p)return;
     g.position.set(p.x,.13,p.z);root.add(g);block({x:p.x,z:p.z,w:4.6,d:3.75,top:3.4*(i+1)+2.2});
@@ -59,17 +71,18 @@ export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceK
   for(const p of plots){
     const own=p===f.plot,s=own?f.state:f.snapshot(p);
     if(!s?.wall)continue;
-    const cells=s.cells??legacyCells(s.wall.length),columns=new Map<string,number>(),batches=new Map<ResourceKind,number[]>();
+    const cells=s.cells??legacyCells(s.wall.length),columns=new Map<string,{id:number;bottom:number}>(),batches=new Map<ResourceKind,number[]>();
     cells.forEach((id,i)=>{
       const b=footprint(id),key=[b.x,b.z,b.w,b.d].join();
-      columns.set(key,Math.max(columns.get(key)??0,id));
+      const prev=columns.get(key);
+      columns.set(key,{id:Math.max(prev?.id??0,id),bottom:Math.min(prev?.bottom??Infinity,center(id).y-DY/2)});
       if(!own){
         const k=bricks[+s.wall[i]];if(!batches.has(k))batches.set(k,[]);batches.get(k)!.push(id);
       }
     });
-    for(const id of columns.values()){
+    for(const {id,bottom} of columns.values()){
       const v=center(id),b=footprint(id);
-      block({x:p.x+v.x,z:p.z+v.z,w:b.w*DX/8,d:b.d*DX/8,top:v.y+DY/2});
+      block({x:p.x+v.x,z:p.z+v.z,w:b.w*DX/8,d:b.d*DX/8,bottom,top:v.y+DY/2});
     }
     for(const [k,ids] of batches){
       const source=meshes.get(k)!;

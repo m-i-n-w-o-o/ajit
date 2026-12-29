@@ -36,3 +36,6 @@ body #exchange[data-trading] footer{display:grid;grid-template-columns:1fr 1fr;g
 #exchange button[data-do=cancel]{background:#bc6549;color:white}
 body #exchange[data-trading] output{order:2;text-align:center;font-size:10px;padding:0}
 body #exchange[data-trading] fieldset{position:absolute;inset:10% 5%;z-index:4;display:grid;background:var(--linen);align-content:center;gap:5px}
+#fam section label.choice{display:grid;grid-template-columns:42px 1fr 32%;align-items:center;gap:5px}
+#fam section .choice :is(input,select){width:100%;min-width:0}
+body:has(#exchange[data-trading]) #overlay :is(.side-menu,.action-cluster,#chat-dock,#emote-button){visibility:hidden}

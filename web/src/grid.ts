@@ -1,8 +1,8 @@
 import {Matrix4,Vector3,InstancedBufferAttribute,type InstancedMesh,DynamicDrawUsage} from "three";
 
-export const DX=.19,DZ=.095,DY=.088,WIDTH=72,DEPTH=144,LAYER=WIDTH*DEPTH;
+export const DX=.38,DZ=.19,DY=.176,WIDTH=36,DEPTH=72,LAYER=WIDTH*DEPTH;
 export const floorY=.13;
-export const MAX_BUILDING_HEIGHT=5*64*DY;
+export const MAX_BUILDING_HEIGHT=5*32*DY;
 export const MAX_LAYERS=Math.round(MAX_BUILDING_HEIGHT/DY);
 
 // A completion milestone is not an instance limit. Grow only the batch in use.
@@ -20,31 +20,21 @@ export function cell(x:number,z:number,y:number){
   const col=Math.floor(x/DX+WIDTH/2),row=Math.floor(z/DZ+DEPTH/2);
   return col<0||col>=WIDTH||row<0||row>=DEPTH||y<0||y>=MAX_LAYERS?-1:y*LAYER+row*WIDTH+col;
 }
-// Use the same logical IDs as existing saves. X and Z are in quarter-brick
-// units, so half-laps, corner returns and jamb cuts all fall on exact edges.
+// Quarter-brick units are shared by the render, ray traversal and collision bounds.
 const UNIT=DX/4;
 export const FINE_X=WIDTH*4,FINE_Z=DEPTH*2;
 export function footprint(id:number){
   const y=Math.floor(id/LAYER),col=id%WIDTH,row=Math.floor(id/WIDTH)%DEPTH;
   const lap=y%2*2;
   let x=col*4,z=row*2,w=4,d=2,side=false;
-  // The automatic perimeter uses two long faces with short returns between.
-  if((row===12||row===131)&&col>=6&&col<=65){
-    z=row===12?25:261;
-    const jamb=row===131&&y<34;
-    const left=col===6||jamb&&col===41,right=col===65||jamb&&col===30;
-    x+=left?0:lap;w+=(left?lap:0)-(right?lap:0);
-  }else if((col===6||col===65)&&row>=15&&row<=129&&row%2===1){
+  if((col===3||col===32)&&row>=7&&row<=63&&row%2){
     side=true;x++;w=2;
-    const first=row===15,last=row===129;
-    z=first?27:row*2-2+lap;
-    d=(last?261:row*2+2+lap)-z;
+    z=row*2+(row===7?0:lap);
+    d=(row===63?130:row*2+4+lap)-z;
   }else{
-    // Stop offsets at the lot boundary, corners and door jambs.
-    const end=(c:number)=>c===0||c===WIDTH||((row===12||row===131)&&
-      (c===6||c===66||row===131&&y<34&&(c===31||c===41)));
-    x+=end(col)?0:lap;
-    w+= (end(col+1)?0:lap)-(end(col)?0:lap);
+    const edge=(c:number)=>c===0||c===WIDTH||c===3||c===33||row===65&&y<17&&(c===15||c===21);
+    x+=edge(col)?0:lap;
+    w+=(edge(col+1)?0:lap)-(edge(col)?0:lap);
   }
   return {x,z,w,d,side,y};
 }
@@ -63,29 +53,25 @@ export function mortar(id:number){
   return new Matrix4().makeRotationY(side?Math.PI/2:0)
     .scale(new Vector3((side?d:w)*UNIT,DY,(side?w:d)*UNIT-.009)).setPosition(center(id));
 }
-// Older saves store only material order around a 60 × 60 perimeter.
-const ring=Array.from({length:236},(_,i)=>{
-  const side=Math.floor(i/59),p=(i%59-29.5)*DX,r=29.5*DX;
-  return {x:[p,r,-p,-r][side],z:[-r,p,r,-p][side],side};
-});
-const lower=ring.filter(p=>p.side!==2||Math.abs(p.x)>.95);
-function legacy(i:number){
-  const top=i>=lower.length*34,course=top?ring:lower;
-  const n=top?i-lower.length*34:i;
-  return {...course[n%course.length],y:Math.floor(n/course.length)+(top?34:0)};
-}
+// 118 blocks per full course, six omitted below the door lintel.
+export const FIRST_FLOOR=118*32-6*17;
 export function legacyCells(count:number){
-  return Array.from({length:count},(_,i)=>{
-    const {x,z,y}=legacy(i);
-    return cell(x,z,y);
-  });
+  const result:number[]=[];
+  for(let y=0;result.length<count&&y<MAX_LAYERS;y++){
+    const push=(col:number,row:number)=>result.push(y*LAYER+row*WIDTH+col);
+    for(const row of [6,65])for(let col=3;col<=32;col++){
+      if(row===65&&col>=15&&col<21&&y<17)continue;
+      push(col,row);
+    }
+    for(const col of [3,32])for(let row=7;row<=63;row+=2)push(col,row);
+  }
+  return result.slice(0,count);
 }
-
 // Four reusable course maps: below/above the lintel, even/odd.
 // Resolve cut faces last so a tap on a jamb always snaps to that jamb.
 const courseMaps=new Map<number,Int16Array>();
 export function snapCell(x:number,y:number,z:number){
-  const pattern=(y<34?0:34)+y%2;
+  const pattern=(y<17?0:18)+y%2;
   let map=courseMaps.get(pattern);
   if(!map){
     map=new Int16Array(FINE_X*FINE_Z).fill(-1);

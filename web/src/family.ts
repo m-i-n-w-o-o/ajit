@@ -1,7 +1,9 @@
 import {plotPrefix,routeProfile,transferPlot} from "./servers";
 import {isAdmin} from "./wardrobe";
 import {sound} from "./sound";
-import {legacyCells,LAYER,center} from "./grid";
+import {ledger,settle,submit,type Ledger,type Choice} from "./estate";
+import {bricks,goods,won} from "./economy";
+import {legacyCells,LAYER,center,FIRST_FLOOR,cell} from "./grid";
 import {icon} from "./inventory";
 import qr from "qrcode-generator";
 
@@ -14,7 +16,7 @@ export const finishes=[
   ["크림","#ffe8bd"],["테라코타","#c96344"],["세이지","#93af89"],
   ["슬레이트","#66778a"],["샌드","#dcaf74"],["브라운","#8b573e"]
 ] as const;
-export const BRICKS_PER_FLOOR=15000;
+export const BRICKS_PER_FLOOR=FIRST_FLOOR;
 type Consent="approved"|"pending"|"off";
 type Store={storeId:string;name:string;couponTitle:string;discountText:string;qrPrefix:string;consentStatus:Consent;storeType:"independent"|"franchise"};
 export const stores:Store[]=[
@@ -27,12 +29,13 @@ export const stores:Store[]=[
 
 type Coupon={id:string;issued:number;used:boolean};
 export interface FamilyState {
+  created?:boolean;warehouse?:number[];gridVersion?:number;settled?:number;net?:number;
   canBuild?:Record<string,boolean>;familyNameChangeCount?:number;
   finish?:number;
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={balance:()=>number;report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -51,18 +54,19 @@ export class Family {
   labels=["닉네임","팸명","업체명"]
   shown:boolean[]=JSON.parse(localStorage.getItem("ajit.names")??"[true,true,true]")
   rename(){
-    if(!this.leader||!this.plot||this.state.familyNameChangeCount)return;
+    if(!this.leader||!this.state.created||this.state.familyNameChangeCount||this.read()?.familyNameChangeCount)return;
     const name=prompt("팸명 변경권 · 50,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
     if(!name)return;
     if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(name)||/운영|관리자|공식|안내원|admin|gm|시발|씨발|병신|개새끼/i.test(name)||
-      this.plots.some(p=>this.ownerName(p).toLowerCase()===name.toLowerCase())||stores.some(s=>s.name===name))return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
+      this.duplicate(name)||this.plots.some(p=>this.ownerName(p).toLowerCase()===name.toLowerCase())||stores.some(s=>s.name===name))return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
     if(confirm(name+"으로 변경할까요? 50,000원이 차감돼요.")&&this.hooks.pay()){
       Object.assign(this.state,{base:name,trade:false,familyNameChangeCount:1});this.save();
     }
   }
   snapshot(plot:Plot):FamilyState|undefined{
     if(!plot.ownerId?.startsWith("ajit.phase1.fam."))return;
-    return JSON.parse(localStorage.getItem(plot.ownerId)??"null")??undefined;
+    const s=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
+    if(s)this.migrate(s);return s??undefined;
   }
   private nickname:string;
   constructor(profile:Profile,private plots:Plot[],private hooks:Hooks){
@@ -71,7 +75,8 @@ export class Family {
     this.region=plotPrefix(plan.to);
     const legacy="ajit.phase1.fam."+profile.province+"."+profile.city+".";
     this.key=legacy+localStorage.getItem("ajit.phase1.session")+"."+profile.nickname;
-    plan.profile.family??=this.read();
+    const savedNet=profile.family?.net??0;
+    plan.profile.family=this.read()??profile.family;
     const oldLease=legacy+plan.profile.family?.plot;
     transferPlot(plan,this.key,plots.map(p=>p.id));
     if(localStorage.getItem(oldLease)===this.key)localStorage.removeItem(oldLease);
@@ -80,16 +85,14 @@ export class Family {
       ticket:false,plot:"",base:profile.nickname+"팸",trade:false,storeId:"",consentStatus:"off",
       approval:false,requests:[],members:[],wall:"",coupons:{}
     };
-    // Rebuild the shared lookup from the atomic player snapshot after a crash.
-    if(profile.family){
-      for(const p of plots){
-        const k=this.region+p.id,owner=localStorage.getItem(k);
-        if(p.id===this.state.plot&&!owner)localStorage.setItem(k,this.key);
-        else if(p.id!==this.state.plot&&owner===this.key)localStorage.removeItem(k);
-      }
-      localStorage.setItem(this.key,JSON.stringify(this.state));
-    }
-    this.dialog.id="fam";
+    this.personal.net=savedNet;
+    this.migrate(this.personal);
+    if(this.personal.plot)this.personal.created=true;
+    const book=this.book();
+    this.reconcile(book);
+    this.collect(book);
+    localStorage.setItem(this.key,JSON.stringify(this.personal));
+    this.dialog.id=    this.dialog.id="fam";
     document.body.append(this.dialog);
     this.dialog.onclose=()=>{pressed=false;clearInterval(this.timer)};
     // A touch on a world sign opens this dialog during pointerup. Its synthetic
@@ -113,9 +116,13 @@ export class Family {
       }
     };
     this.occupancy();
+    const check=()=>{if(Date.now()>=this.book().deadline)void this.closeMonth(false)};
+    window.setInterval(check,15000);queueMicrotask(check);
     window.addEventListener("storage",e=>{
       if(!e.key?.startsWith(this.region)&&!e.key?.startsWith("ajit.phase1.fam."))return;
-      if(e.key===this.key)this.state=this.read();
+      const net=this.personal.net??0;
+      if(e.key===this.key||e.key===this.region+"ledger")this.personal=this.read();
+      this.personal.net=net;this.collect(this.book());
       this.occupancy();this.hooks.sync();
     });
   }
@@ -132,7 +139,7 @@ export class Family {
     this.joined=undefined;
     for(const p of this.plots){
       p.ownerId=localStorage.getItem(this.region+p.id);
-      if(!this.personal.plot&&p.ownerId&&p.ownerId!==this.key){
+      if(!this.personal.created&&!this.personal.plot&&p.ownerId&&p.ownerId!==this.key){
         const other=this.snapshot(p);
         if(other?.members.includes(this.nickname))this.joined=other;
       }
@@ -162,15 +169,15 @@ export class Family {
   get store(){return stores.find(s=>s.storeId===this.state.storeId)}
   get linked(){return this.complete&&this.state.consentStatus==="approved"&&this.store?.consentStatus==="approved"?this.store:undefined}
   get name(){return this.state.trade&&this.linked?this.linked.name:this.state.base}
-  get progress(){return this.state.wall.length.toLocaleString("ko-KR")+" / 15,000장"}
+  get progress(){return this.state.wall.length.toLocaleString("ko-KR")+" / "+BRICKS_PER_FLOOR.toLocaleString("ko-KR")+"장"}
   save(){
     if(this.joined){
       const p=this.plot;
       if(!p||!this.ownsPlot())return;
       const owner=this.snapshot(p)!;
       if(!owner.canBuild?.[this.nickname]||!owner.members.includes(this.nickname))return;
-      const {wall,cells,legacyCount,finish}=this.state;
-      localStorage.setItem(p.ownerId!,JSON.stringify(Object.assign(owner,{wall,cells,legacyCount,finish})));
+      const {wall,cells,legacyCount,finish,warehouse,gridVersion}=this.state;
+      localStorage.setItem(p.ownerId!,JSON.stringify(Object.assign(owner,{wall,cells,legacyCount,finish,warehouse,gridVersion})));
     }else localStorage.setItem(this.key,JSON.stringify(this.state));
     this.hooks.sync();
   }
@@ -186,7 +193,7 @@ export class Family {
     const row=(id:string,label:string,note="")=>btn(id,label+(note?"<small>"+note+"</small>":""));
     const panes:Record<string,string>={
       프로필:row("me",icon("smile")+escapeText(this.nickname),"내 프로필 · 장착 정보")+row("friends",icon("group")+"친구 · 거래")+row("auction",icon("hammer")+"경매장")+row("wallet",icon("ticket")+"내 쿠폰"),
-      팸:row("manage","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")+row("estate","부동산","부지 구매 · 선점 · 매매"),
+      팸:row("manage","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")+row("estate","부동산","월간 입찰 · 방어"),
       도감:row("catalog","통합 아이템 도감","6개 분류 · 수집률")+row("exchange","행운상자 · 장비","교환 · 개봉 · 장착"),
       설정:row("report","신고")+this.labels.map((v,i)=>btn("label"+i,v+" 표시 · "+(this.shown[i]?"ON":"OFF"),this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
       음량:"",
@@ -202,48 +209,127 @@ export class Family {
     this.dialog.append(nav);
     if(tab==="음량")this.dialog.querySelector("section")!.append(sound.controls());
   }
-  estate(){
-    if(!this.hooks.nearEstate()){this.dialog.close();return}
-    this.occupancy();
-    const free=this.plots.filter(p=>!p.ownerId).length;
-    this.page("부동산",`<article><small>수원 광장 · 로컬 테스트</small><h2>빈 부지 ${free} / ${this.plots.length}</h2>
-      ${this.plot?this.plot.number+" · "+escapeText(this.name):"부지 한 곳을 선택해 팸을 시작하세요."}</article>`+
-      (this.plot?btn("manage","내 부지 관리")+btn("sale","부지 매도 · 50,000원"):
-        this.state.ticket?btn("manage","빈 부지 선택 · 선점"):btn("buy","팸 만들기 구매권 · 50,000원")));
+  private duplicate(name:string){
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i)!;
+      if(key===this.key||!key.startsWith("ajit.phase1.fam."))continue;
+      const other=JSON.parse(localStorage.getItem(key)??"null");
+      if((other?.created||other?.plot)&&other.base?.toLowerCase()===name.toLowerCase())return true;
+    }
+    return false;
   }
-  private async sell(){
-    const plot=this.plot;
-    if(!plot||!this.hooks.nearEstate())return;
+  private migrate(s:FamilyState){
+    if(s.gridVersion===2)return;
+    s.gridVersion=2;s.warehouse??=bricks.map(()=>0);
+    const old=s.wall;
+    if(!old)return;
+    // Preserve the old course pattern for filled shells. For custom walls
+    // collapse coincident larger cells and bank the surplus by material.
+    const shell=old.length>=15000||!s.cells;
+    const ids=shell?legacyCells(Math.min(old.length,FIRST_FLOOR)):s.cells!;
+    const used=new Set<number>();s.cells=[];s.wall="";
+    for(let i=0;i<old.length;i++){
+      const v=ids[i],id=shell?v:cell((v%72-35.5)*.19,(Math.floor(v/72)%144-71.5)*.095,Math.floor(v/(72*144*2)));
+      if(id===undefined||id<0||used.has(id)){s.warehouse[+old[i]]++;continue}
+      used.add(id);s.wall+=old[i];s.cells.push(id);
+    }
+  }
+  private book():Ledger{
+    const k=this.region+"ledger",saved=localStorage.getItem(k);
+    if(saved)return JSON.parse(saved);
+    const book=ledger(Date.now());
+    for(const p of this.plots){
+      const owner=localStorage.getItem(this.region+p.id);
+      if(owner)book.leases[p.id]={owner,price:0};
+    }
+    localStorage.setItem(k,JSON.stringify(book));return book;
+  }
+  private collect(book:Ledger){
+    const net=book.net[this.key]??0;
+    this.hooks.credit(net-(this.personal.net??0));this.personal.net=net;
+  }
+  private reconcile(book:Ledger){
+    // Replay from a single journal write. The round marker prevents double returns.
+    for(const [key,c] of Object.entries(book.changes)){
+      const s:FamilyState=key===this.key?this.personal:JSON.parse(localStorage.getItem(key)??"null");
+      if(!s||(s.settled??0)>=c.round)continue;
+      this.migrate(s);
+      if(c.lost){
+        for(const digit of s.wall)s.warehouse![+digit]++;
+        Object.assign(s,{wall:"",cells:[],finish:undefined,legacyCount:0});
+      }
+      s.plot=c.plot;s.settled=c.round;s.created=true;
+      localStorage.setItem(key,JSON.stringify(s));
+    }
+    for(const p of this.plots){
+      const k=this.region+p.id,owner=book.leases[p.id]?.owner;
+      if(owner)localStorage.setItem(k,owner);
+      else localStorage.removeItem(k);
+    }
+  }
+  private commit(book:Ledger){
+    localStorage.setItem(this.region+"ledger",JSON.stringify(book));
+    this.reconcile(book);this.collect(book);this.occupancy();
+    localStorage.setItem(this.key,JSON.stringify(this.personal));this.hooks.sync();
+  }
+  async closeMonth(test:boolean){
+    if(test&&!isAdmin())return;
     await this.exclusive(this.region,()=>{
-      if(localStorage.getItem(this.region+plot.id)!==this.key||this.read().plot!==plot.id)return;
-      localStorage.removeItem(this.region+plot.id);
-      Object.assign(this.state,{plot:"",finish:undefined,wall:"",cells:[],legacyCount:0,storeId:"",trade:false,consentStatus:"off",requests:[],members:[]});
-      this.hooks.credit(50000);
-      this.occupancy();this.save();
+      const book=this.book();
+      if(settle(book,Date.now(),test))this.commit(book);
     });
-    this.estate();
+    if(test)this.showAuction();
+  }
+  private async bid(){
+    if(!this.leader||!this.personal.created||!this.hooks.nearEstate())return;
+    const choices:Choice[]=[];
+    for(const [i,row] of this.dialog.querySelectorAll<HTMLElement>(".choice").entries()){
+      const plot=row.querySelector("select")!.value,price=Number(row.querySelector("input")!.value);
+      if(!plot&&!price)continue;
+      if(i!==choices.length||!this.plots.some(p=>p.id===plot))return alert("1지망부터 차례로 선택하세요.");
+      choices.push({plot,price});
+    }
+    try{
+      await this.exclusive(this.region,()=>{
+        const book=this.book();
+        if(settle(book,Date.now())){this.commit(book);throw Error("마감됐어요. 새 회차를 확인하세요.")}
+        submit(book,this.key,choices,this.hooks.balance());this.commit(book);
+      });
+      this.showAuction();
+    }catch(e){alert((e as Error).message)}
+  }
+  private storageInfo(){
+    return "<article>팸 창고 · 건축 시 먼저 사용<br>"+bricks.map((k,i)=>goods[k][0]+" "+(this.state.warehouse?.[i]??0)).join(" · ")+"</article>";
+  }
+  estate(id=""){
+    if(!this.hooks.nearEstate()){this.dialog.close();return}
+    this.showAuction(id);
+  }
+  private showAuction(id=""){
+    const book=this.book(),mine=book.bids.find(b=>b.owner===this.key),fund=book.realEstateTreasury;
+    const form=[1,2,3].map(i=>'<label class="choice">'+i+'지망<select><option value="">부지 선택</option>'+
+      this.plots.map(p=>'<option value="'+p.id+'" '+(i===1&&id===p.id?'selected':'')+'>'+p.number+'번 · '+(p.ownerId?escapeText(this.ownerName(p))+" "+won(book.leases[p.id]?.price??0):"빈 부지")+'</option>').join("")+
+      '</select><input inputmode="numeric" type="number" min="1" placeholder="입찰가 (원)"></label>').join("");
+    this.page("부동산 · 월간 경매",'<article>'+new Date(book.deadline).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul"})+
+      ' 00:00 KST 마감 · 매월 1일<br>입찰금 전액 예치 후 낙찰가만 차감합니다. 종전 가격을 넘겨야 소유권이 바뀌며 동액은 선입찰 우선입니다.</article>'+
+      (!this.leader?"팸장만 입찰할 수 있어요.":!this.state.created?btn("manage","팸 만들기"):mine?mine.choices.map((c,i)=>'<p>'+ (i+1)+'지망 · '+this.plots.find(p=>p.id===c.plot)?.number+'번 · '+won(c.price)+' 예치</p>').join(""):form+btn("submit","입찰금 예치 · 제출"))+
+      '<article>부동산 공용 금고 · '+won(fund.balance)+' · 낙찰 '+fund.history.length+'건</article>'+btn("manage","팸 관리")+(isAdmin()?btn("settle","[운영자] 경매 마감"):""));
   }
   buy(confirmed=false){
-    if(!this.plot&&!this.state.ticket&&!confirmed&&!window.confirm("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
-    if(!this.plot&&!this.state.ticket&&this.hooks.pay()){
+    if(!this.state.created&&!this.state.ticket&&!confirmed&&!window.confirm("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
+    if(!this.state.created&&!this.state.ticket&&this.hooks.pay()){
       this.state.ticket=true;this.save();
     }
     this.manage();
   }
   ownsPlot(){
-    return !!this.plot&&localStorage.getItem(this.region+this.state.plot)===this.plot.ownerId&&!!this.plot.ownerId&&this.canBuild;
+    return !!this.plot&&(!this.leader||this.plot.ownerId===this.key)&&localStorage.getItem(this.region+this.state.plot)===this.plot.ownerId&&!!this.plot.ownerId&&this.canBuild;
   }
-  offerPlot(id:string){
-    this.occupancy();
-    if(this.plot||!this.state.ticket||!this.plots.some(p=>p.id===id&&!p.ownerId))return;
-    this.page("이 위치에 개설하기",`<article><h2>${this.plots.find(p=>p.id===id)!.number}</h2>팸 개설권 1장을 사용해 ${escapeText(this.state.base)}을 개설할까요?</article>
-      <input type="hidden" id="claim-location" value="${id}">
-      <output></output>${btn("close","취소")}${btn("claim","이 위치에 개설하기")}`);
-  }
+  offerPlot(id:string){this.estate(id)}
   private naming(){
     const s=this.state;
     return `<h3>팸 이름</h3><div>${btn("direct","직접 팸명",!s.trade)}${btn("trade","등록 상호명",s.trade)}</div>
-      <label>기본 팸명<input maxlength="16" id="fam-name" ${this.plot?"readonly":""} value="${escapeText(s.base)}"></label>
+      <label>기본 팸명<input maxlength="16" id="fam-name" ${this.state.created?"readonly":""} value="${escapeText(s.base)}"></label>
       <label>가상 업체 선택<select id="store-choice"><option value="">연결 안 함</option>${stores.map(x=>`<option value="${x.storeId}" ${s.storeId===x.storeId?"selected":""}>${x.name}</option>`).join("")}</select></label>
       <p>독립 점포는 점주 동의, 프랜차이즈는 본사 승인이 필요해요. 완공 후 등록할 수 있고 비노출 시 기본 팸명으로 돌아가요.</p>`;
   }
@@ -251,18 +337,17 @@ export class Family {
     const s=this.state;
     if(!this.plot){
       this.occupancy();
-      this.page("팸 관리",s.ticket?this.naming()+`<h3>빈 부지 선택</h3><p>번호 아래는 동서(X) · 남북(Z) 좌표예요. 선택 후 개설하면 자리가 확정돼요.</p>
-        <div class="plots">${this.plots.map(p=>`<button data-fam="plot" data-id="${p.id}" ${p.ownerId?"disabled":""}>${p.number}<small>${p.ownerId?"선점":p.x+" · "+p.z}</small></button>`).join("")}</div>
-        <output></output>${btn("claim","선택한 부지에 팸 개설")}`:
-        '<h3>아직 만든 팸이 없어요</h3><p>구매권 한 장으로 원하는 빈 부지에 팸을 만들 수 있어요.</p>'+btn("buy","팸 만들기 구매권 · 50,000원"));
+      this.page("팸 관리",s.created?escapeText(s.base)+this.storageInfo()+btn("settings","팸 설정")+btn("estate","월간 부지 경매"):
+        (s.ticket?this.naming()+btn("create","팸 개설"):btn("buy","팸 만들기 구매권 · 50,000원"))+
+        this.plots.filter(p=>p.ownerId).map(p=>'<button data-fam="join" data-id="'+p.id+'">'+escapeText(this.ownerName(p))+(this.snapshot(p)?.requests.includes(this.nickname)?" · 승인 대기":" · 가입")+'</button>').join(""));
       return;
     }
     if(!this.leader)return this.page("팸 관리",escapeText(this.name)+" · "+this.progress+btn("visit","부지 이동")+btn("build","건축 모드 입장"));
     this.page("팸 관리",`<article><small>${this.complete?"1층 완공":"건설 중"} · ${this.plot.number}</small><h2>${escapeText(this.name)}</h2>
       ${s.trade?"등록 상호명":"직접 팸명"} · ${s.approval?"승인 후 가입":"자유 가입"}
-      <progress max="${BRICKS_PER_FLOOR}" value="${s.wall.length}"></progress>1층　${this.progress}<small>하루 500장 기준 30일</small>
+      <progress max="${BRICKS_PER_FLOOR}" value="${s.wall.length}"></progress>1층　${this.progress}<small>하루 375장 기준 한 달에 3층</small>
       <p>업체 · ${this.linked?.name??"미등록"}　간판 · ${this.linked?"노출":"없음"}</p></article>
-      <div>${btn("visit","부지 이동")}${btn("build","건설 진입")}</div>
+      <div>${this.storageInfo()}${btn("visit","부지 이동")}${btn("build","건설 진입")}</div>
       ${!this.complete&&TEMP_DEV_CONTROLS?btn("fill","[임시] 1층 완공 테스트"):""}
       ${btn("settings","팸 설정 · 가입 신청 "+s.requests.length+"건")}
       ${this.naming()}${btn("save","팸명 저장")}
@@ -278,12 +363,20 @@ export class Family {
   }
   private remember(){
     const name=this.dialog.querySelector<HTMLInputElement>("#fam-name")?.value.trim();
-    if(name&&!this.plot)this.state.base=name.slice(0,16);
+    if(name&&!this.state.created)this.state.base=name.slice(0,16);
   }
   private async click(id:string,source:HTMLButtonElement){
     const s=this.state;
     this.remember();
     if(id.startsWith("idx-"))return this.menu(id.slice(4));
+    if(id==="join"){
+      const p=this.plots.find(p=>p.id===source.dataset.id);
+      if(!p?.ownerId||this.personal.created||this.joined)return;
+      const owner=this.snapshot(p);
+      if(!owner||owner.requests.includes(this.nickname)||owner.members.includes(this.nickname))return;
+      (owner.approval?owner.requests:owner.members).push(this.nickname);
+      localStorage.setItem(p.ownerId,JSON.stringify(owner));this.occupancy();this.hooks.sync();return this.manage();
+    }
     if(id==="report"){this.dialog.close();return this.hooks.report()}
     if(id.startsWith("label")){
       const i=+id.slice(5);this.shown[i]=!this.shown[i];localStorage.setItem("ajit.names",JSON.stringify(this.shown));return this.menu("설정");
@@ -301,30 +394,14 @@ export class Family {
     if(id==="region"){this.dialog.close();return this.hooks.region()}
     if(id==="ranking"){this.dialog.close();return this.hooks.rank()}
     if(id==="estate")return this.estate();
-    if(id==="sale"&&this.plot){
-      this.page("부지 매도",`<h3>${this.plot.number}번 부지를 매도하시겠습니까?</h3><p>매도 대금은 50,000원입니다. 기존 팸과 건물, 벽돌 및 업체 연결이 사라지며 되돌릴 수 없어요.</p>`+btn("estate","취소")+btn("sell","매도 확정"));
-      return;
+    if(id==="create"&&s.ticket&&!s.created&&this.leader){
+      if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(s.base)||/운영|관리자|공식|안내원|admin|gm|시발|씨발|병신/i.test(s.base)||this.duplicate(s.base))
+        return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
+      s.ticket=false;s.created=true;this.save();return this.manage();
     }
-    if(id==="sell")return this.sell();
     if(id==="buy")return this.buy();
-    if(id==="plot"){
-      const current=source;
-      if(!current)return;
-      this.dialog.querySelectorAll(".plots button").forEach(b=>b.setAttribute("aria-pressed",String(b===current)));
-      this.dialog.querySelector("output")!.textContent=this.plots.find(p=>p.id===current.dataset.id)!.number+" 선택";
-      return;
-    }
-    if(id==="claim"){
-      const p=this.dialog.querySelector<HTMLInputElement>("#claim-location")?.value??this.dialog.querySelector<HTMLButtonElement>('.plots [aria-pressed=true]')?.dataset.id;
-      if(!p||!this.plots.some(plot=>plot.id===p)||!s.ticket){this.dialog.querySelector("output")!.textContent="빈 부지를 선택해 주세요.";return}
-      await this.exclusive(this.region,()=>{
-        if(localStorage.getItem(this.region+p)||this.read().plot||!this.read().ticket)return;
-        localStorage.setItem(this.region+p,this.key);
-        s.plot=p;s.ticket=false;s.cells=[];s.legacyCount=0;this.occupancy();this.save();
-      });
-      this.state=this.read();
-      this.occupancy();this.hooks.sync();return this.manage();
-    }
+    if(id==="submit")return this.bid();
+    if(id==="settle"&&isAdmin())return this.closeMonth(true);
     if(id==="visit"||id==="build"){
       this.dialog.close();this.hooks.move(id==="build");
       return;
@@ -379,7 +456,7 @@ export class Family {
         for(const id of legacyCells(BRICKS_PER_FLOOR+500)){
           if(s.cells.length>=BRICKS_PER_FLOOR)break;
           // The timber lintel supports the first course spanning the doorway.
-          const lintel=Math.floor(id/LAYER)===34&&center(id).z>5.5&&Math.abs(center(id).x)<1;
+          const lintel=Math.floor(id/LAYER)===17&&center(id).z>5.5&&Math.abs(center(id).x)<1.2;
           if(id>=0&&!occupied.has(id)&&(id<LAYER||lintel||occupied.has(id-LAYER))){
             s.cells.push(id);occupied.add(id);
           }
