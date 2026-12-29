@@ -42,11 +42,11 @@ export class ChibiCharacter {
   private groundSit = false;
   readonly ready: Promise<void>;
 
-  constructor(gender: Gender = "male") {
+  constructor(gender: Gender = "male", preloadOther = true) {
     this.root.add(this.visual);
     this.visual.add(this.accessory);
     this.ready = this.setGender(gender);
-    void this.ensureModel(gender === "male" ? "female" : "male");
+    if(preloadOther)void this.ensureModel(gender === "male" ? "female" : "male");
   }
 
   private ensureModel(gender: Gender) {

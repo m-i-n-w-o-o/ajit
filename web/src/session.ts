@@ -31,7 +31,7 @@ export const previewAuth: AuthAdapter={
 export type LocationState={x:number;y:number;z:number;yaw:number;facing:number};
 export type Progress={
   wardrobe?:import("./wardrobe").Wardrobe; location?:LocationState;
-  money?:number; pack?:ResourceStack[]; bank?:ResourceStack[]; expansions?:number;
+  starterBricks?:boolean; money?:number; pack?:ResourceStack[]; bank?:ResourceStack[]; expansions?:number;
   tool?:string; family?:FamilyState; xp:number;
 };
 export type Profile=Region & Progress & {nickname:string;gender:Gender};

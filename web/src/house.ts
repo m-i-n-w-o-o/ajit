@@ -7,7 +7,22 @@ function box(parent:T.Object3D,color:string,w:number,h:number,d:number,x:number,
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color}));
   m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
 }
-export const ROOM_HALF=22;
+// Repeating fine plaster grain with faint trowel marks.
+function plaster(){
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=256;
+  const ctx=tile.getContext("2d")!;
+  ctx.fillStyle="#c9c9c6";ctx.fillRect(0,0,256,256);
+  for(let i=0;i<14000;i++){
+    ctx.fillStyle=i%2?"#ffffff25":"#413e3614";
+    ctx.fillRect(Math.random()*256,Math.random()*256,i%30===0?10:1,1);
+  }
+  const texture=new T.CanvasTexture(tile);
+  texture.colorSpace=T.SRGBColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.repeat.set(6,1.25);
+  return new T.MeshStandardMaterial({map:texture,roughness:1});
+}
+export const ROOM_HALF=12;
 export class House {
   readonly shell=new T.Group();
   readonly sign=new T.Group();
@@ -19,9 +34,18 @@ export class House {
   constructor(scene:T.Scene){
     const s=this.shell;
     scene.add(s);s.visible=false;s.name="fam-house";
-    s.add(this.roof);
+    this.roof.name="roof";s.add(this.roof);
     box(this.roof,"#44594d",12,.34,12,0,5.97,0);
     box(this.roof,"#f5e2bc",11.7,.18,11.7,0,5.74,0);
+    // Continuous backing behind the finished wall, cut out around the door.
+    const core=new T.Group();core.name="wall-backing";s.add(core);
+    const cement="#c9c9c2";
+    box(core,cement,11.18,5.78,.08,0,3,-5.53);
+    for(const side of [-1,1]){
+      box(core,cement,.08,5.78,11.18,side*5.53,3,0);
+      box(core,cement,4.69,5.78,.08,side*3.245,3,5.53);
+    }
+    box(core,cement,1.84,2.92,.08,0,4.43,5.53);
     for(const x of [-1,1])box(this.door,"#805139",.18,3.17,.25,x,1.71,5.65);
     box(this.door,"#805139",2.2,.18,.28,0,3.16,5.65);
     box(this.door,"#364841",1.86,3,.07,0,1.63,5.5);
@@ -43,20 +67,27 @@ export class House {
     const sun=new T.DirectionalLight(0xffefd2,1.65);sun.position.set(6,10,3);room.add(sun);
     const h=ROOM_HALF;
     for(let i=0;i<2*h;i++)box(room,i%2?"#dfba91":"#e7c69e",2*h,.12,1,0,-.06,i-h+.5);
-    box(room,"#f5eddb",2*h,5,.2,0,2.5,-h);
-    for(const x of [-h,h])box(room,"#dce7da",.2,5,2*h,x,2.5,0);
-    for(let x=-18;x<=18;x+=6){
+    const finish=plaster();
+    const wall=(length:number,x:number,z:number,turn=0)=>{
+      const panel=new T.Mesh(new T.BoxGeometry(length,5,.2),finish);
+      panel.position.set(x,2.5,z);panel.rotation.y=turn;room.add(panel);
+    };
+    wall(2*h,0,-h);
+    for(const x of [-h,h])wall(2*h,x,0,Math.PI/2);
+    for(let x=-9;x<=9;x+=6){
       box(room,"#7b604b",4.6,3,.15,x,2.75,-h+.2);
       for(const dx of [-1.08,1.08])box(room,"#b6e1ed",2.05,2.6,.18,x+dx,2.75,-h+.23);
     }
-    for(const sign of [-1,1])box(room,"#779282",h-1,1,.2,sign*(h+1)/2,.5,h);
+    for(const sign of [-1,1])wall(h-1,sign*(h+1)/2,h);
     box(room,"#286952",2,.04,1.8,0,.015,h-1);
   }
   paintRoof(color?:string){
     const top=this.roof.children[0] as T.Mesh<T.BoxGeometry,T.MeshStandardMaterial>;
     top.material.color.set(color??"#44594d");
   }
-  showRoof(visible:boolean){this.roof.visible=visible}
+  showRoof(visible:boolean){
+    this.roof.visible=visible;this.shell.getObjectByName("wall-backing")!.visible=visible;
+  }
   update(plot:Plot,amount:number,label:string,cells:number[]){
     const levels=cells.reduce((h,id)=>Math.max(h,1+Math.floor(id/LAYER)),0);
     this.roof.position.y=Math.max(0,floorY+levels*DY-5.65);

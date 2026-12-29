@@ -2,7 +2,7 @@ import {brickIcon} from "./clay";
 import {sound} from "./sound";
 import * as T from "three";
 import {bricks,goods,type Kind} from "./economy";
-import {MAX_LAYERS,DX,DY,DZ,WIDTH,DEPTH,LAYER,floorY,legacyCells,snapped,center} from "./grid";
+import {MAX_LAYERS,DX,DY,snapCell,FINE_X,FINE_Z,footprint,LAYER,floorY,legacyCells,snapped,center} from "./grid";
 import {TEMP_DEV_CONTROLS,finishes,type Family} from "./family";
 import type {AjitWorld} from "./world";
 
@@ -12,30 +12,39 @@ type Inventory={
   notify:(text:string)=>void;
 };
 
-const dimensions=[WIDTH,MAX_LAYERS,DEPTH];
-const size=new T.Vector3(DX,DY,DZ);
+const dimensions=[FINE_X,MAX_LAYERS,FINE_Z];
+const size=new T.Vector3(DX/4,DY,DX/4);
 const aim=new T.Vector2();
 const bounds=new T.Box3(new T.Vector3(),new T.Vector3(...dimensions));
-const at=([x,y,z]:number[])=>y*LAYER+z*WIDTH+x;
+const address=(x:number,y:number,z:number)=>(y*FINE_Z+z)*FINE_X+x;
 
-// Walk the centre ray through the plot grid. Only crossed cells are queried,
-// independent of the number of instances or holes in a clay brick.
-function traceGrid(ray:T.Ray,index:Map<number,number>){
+function eachTile(id:number,fn:(key:number)=>void){
+  const b=footprint(id);
+  for(let i=b.x;i<b.x+b.w;i++)for(let j=b.z;j<b.z+b.d;j++)fn(address(i,b.y,j));
+}
+
+// Ray traversal follows the same quarter-brick cuts as the visible courses.
+function traceGrid(ray:T.Ray,tiles:Map<number,number>){
   const p=ray.origin.clone();
   if(!bounds.containsPoint(p)&&!ray.intersectBox(bounds,p))return;
   const d=ray.direction.toArray(),step=d.map(Math.sign);
   const cell=p.addScaledVector(ray.direction,1e-6).toArray().map(Math.floor);
   const delta=d.map(v=>Math.abs(1/v));
   const next=cell.map((v,i)=>d[i]?(v+Number(d[i]>0)-ray.origin.getComponent(i))/d[i]:Infinity);
-  let previous=-1;
+  let previous=-1,entry=-1;
   while(cell.every((v,i)=>v>=0&&v<dimensions[i])){
-    const id=at(cell);
-    if(index.has(id))return {hit:id,target:previous};
-    const axis=next.indexOf(Math.min(...next));
-    if(axis===1&&cell[1]===0&&step[1]<0)return {hit:-1,target:id};
-    previous=id;
-    cell[axis]+=step[axis];
-    next[axis]+=delta[axis];
+    const [x,y,z]=cell;
+    const hit=tiles.get(address(x,y,z));
+    if(hit!==undefined){
+      // Keep the logical support column when hitting the top face.
+      const target=entry===1&&step[1]<0?hit+LAYER:previous;
+      return {hit,target:target>=MAX_LAYERS*LAYER?-1:target};
+    }
+    previous=snapCell(x,y,z);
+    entry=next.indexOf(Math.min(...next));
+    if(entry===1&&y===0&&step[1]<0)return {hit:-1,target:previous};
+    cell[entry]+=step[entry];
+    next[entry]+=delta[entry];
   }
 }
 
@@ -46,6 +55,7 @@ export class Construction {
   private ghost=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({
     color:0xff6b6b,toneMapped:false,transparent:true,opacity:.48,depthWrite:false
   }));
+  private tiles=new Map<number,number>();
   private index=new Map<number,number>();
   private target=-1;
   private hit=-1;
@@ -91,7 +101,11 @@ export class Construction {
   reload(){
     const s=this.family.state;
     if(this.plot!==s.plot){this.plot=s.plot;this.hide()}
-    this.index=new Map((s.cells??legacyCells(s.wall.length)).map((id,i)=>[id,i]));
+    this.index.clear();this.tiles.clear();
+    (s.cells??legacyCells(s.wall.length)).forEach((id,i)=>{
+      this.index.set(id,i);
+      eachTile(id,key=>this.tiles.set(key,id));
+    });
     this.refresh();
   }
   private hide(){
@@ -115,12 +129,17 @@ export class Construction {
     this.marker.hidden=false;
     this.ray.setFromCamera(aim,camera);
     const ray=this.ray.ray;
-    ray.origin.sub(new T.Vector3(plot.x,floorY,plot.z)).divide(size).add(new T.Vector3(WIDTH/2,0,DEPTH/2));
+    ray.origin.sub(new T.Vector3(plot.x,floorY,plot.z)).divide(size).add(new T.Vector3(FINE_X/2,0,FINE_Z/2));
     ray.direction.divide(size).normalize();
-    const result=traceGrid(ray,this.index);
+    const result=traceGrid(ray,this.tiles);
     let target=result?.target??-1;
     const hit=result?.hit??-1;
     let status="";
+    if(target>=0){
+      let overlap=false;
+      eachTile(target,key=>{if(this.tiles.has(key))overlap=true});
+      if(overlap){target=-1;status="이미 벽돌이 있는 칸이에요"}
+    }
     if(target>=0){
       const p=center(target);
       if(Math.hypot(p.x+plot.x-player.x,p.z+plot.z-player.z)<.44&&p.y+DY/2>player.y&&p.y-DY/2<player.y+2.1){

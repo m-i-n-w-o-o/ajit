@@ -28,8 +28,6 @@
 
 #chat-dock-handle{margin-left:auto;width:auto;border-radius:10px;padding:7px;background:none}
 #chat-dock .chat-dock-title,#chat-dock .chat-dock-grip{display:none}
-#chat-dock[data-size="0"] form{display:none}
-#chat-dock[data-size="0"] .chat-dock-chevron{transform:rotate(180deg)}
 #chat-dock .chat-dock-log{background:#ffffff29;height:var(--chat-log-h);overflow-wrap:anywhere}
 #chat-dock .chat-line strong{margin-right:6px}
 #chat-dock #recipient{flex:0 1 30%}

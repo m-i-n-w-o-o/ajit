@@ -118,7 +118,12 @@
 #brick-tray div button{min-height:48px;word-break:keep-all}
 #brick-tray svg{display:block;margin:auto;max-width:100%;height:25px}
 #brick-tray [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--clay);background:#ffdbb1}
-#overlay:has(#brick-tray.open) :is(#chat-dock,#emote-button,#emote-palette),
+#overlay.building #chat-dock{
+  top:max(8px,env(safe-area-inset-top));bottom:auto;left:var(--left);transform:none;
+  width:min(260px,calc(50vw - var(--left) - 58px))
+}
+#overlay.building #chat-dock-log{max-height:calc(100dvh - 250px)}
+#overlay:has(#brick-tray.open) :is(#emote-button,#emote-palette),
 #overlay:has(#panel:not(.hidden)) :is(#reticle,#brick-tray){visibility:hidden}
 
 /* The same play camera and joystick serve the isolated plot. */

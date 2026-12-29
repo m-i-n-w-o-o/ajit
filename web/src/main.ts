@@ -1,3 +1,4 @@
+import {DemoUsers,TEMP_DEMO_USERS} from "./demoUsers";
 import {Portrait} from "./portrait";
 import {sound} from "./sound";
 import {watchUpdates} from "./updates";
@@ -5,16 +6,16 @@ import {FittingRoom,confirmPurchase} from "./fitting";
 import type {Service} from "./plaza";
 import {ROOM_HALF} from "./house";
 import {MAX_BUILDING_HEIGHT,floorY} from "./grid";
-import {Family,finishes} from "./family";
+import {Family,finishes,TEMP_DEV_CONTROLS} from "./family";
 import {Construction} from "./construction";
 import {TownMap} from "./map";
 import {wardrobe,samples,hasWings,operatorIds,canUse} from "./wardrobe";
 import {miningRoute} from "./navigation";
-import {drop,goods,won,expansionPrices} from "./economy";
+import {bricks,drop,goods,won,expansionPrices} from "./economy";
 import * as THREE from "three";
 import { ChibiCharacter, type EmoteName, type Gender } from "./character";
 import { InputController } from "./input";
-import type { ResourceKind, ResourceStack, GameSnapshot } from "./types";
+import type { Plot, ResourceKind, ResourceStack, GameSnapshot } from "./types";
 import { GameUI, type UIHandlers } from "./ui";
 import { AjitWorld, type Bench } from "./world";
 import "./styles.css";
@@ -215,6 +216,11 @@ class AjitGame {
   }
   family!:Family;
   private indoors=false;
+  private roomPlot?:Plot;
+  private demo?:DemoUsers;
+  private doors:Plot[]=[];
+  private starterBricks=false;
+  private stackLimit(kind:ResourceKind){return TEMP_DEV_CONTROLS&&bricks.includes(kind)?9999:10}
   private transitioning=false;
   private buildScene=new THREE.Scene();
   private borrowed:THREE.Object3D[]=[];
@@ -276,7 +282,6 @@ class AjitGame {
     this.bindTaps(this.renderer.domElement);
     document.getElementById("enter-build")!.onclick=()=>this.enterBuild();
     document.getElementById("exit-build")!.onclick=()=>this.leaveBuild();
-    document.getElementById("enter-room")!.onclick=()=>{this.leaveBuild();void this.enterRoom()};
     for(const button of overlay.querySelectorAll<HTMLButtonElement>("[data-lift]")){
       button.onpointerdown=e=>{
         if(!this.isBuilding)return;
@@ -303,7 +308,7 @@ class AjitGame {
     const {x,y,z}=this.playerPosition;
     const safe=!this.isBuilding&&!this.indoors&&this.grounded&&!this.seated&&!this.world.blocked(x,z,y);
     try{
-      arrival.saveProgress({xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
+      arrival.saveProgress({starterBricks:this.starterBricks,xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
         tool:this.activeTool,wardrobe:this.outfit,family:this.family.state,
         ...(safe?{location:{x,y,z,yaw:this.input.yaw,facing:this.player.root.rotation.y}}:{})});
     }catch{ui.toast("진행도를 저장할 수 없어요. 기기 저장 공간을 확인해 주세요.")}
@@ -314,10 +319,21 @@ class AjitGame {
     this.money=profile.money??this.money;
     this.pack.push(...profile.pack??[]);this.bank.push(...profile.bank??[]);
     this.expansions=profile.expansions??0;
+    this.starterBricks=!!profile.starterBricks;
+    if(TEMP_DEV_CONTROLS&&!this.starterBricks){
+      // One grant per region. Never overwrite a full bag or replenish spent bricks on reload.
+      for(const kind of bricks){
+        const stack=this.pack.find(s=>s.kind===kind);
+        if(stack)stack.amount+=1000;
+        else this.pack.push({kind,amount:1000});
+      }
+      this.starterBricks=true;
+    }
+    if(TEMP_DEMO_USERS)this.demo=new DemoUsers(this.world);
     this.family=new Family(profile,this.world.plots,{
       credit:amount=>this.money+=amount,nearEstate:()=>this.canVisit("estate"),
       pay:()=>{if(this.money<50000)return false;this.money-=50000;return true},
-      move:build=>this.visit(build),enter:()=>this.enterRoom(),inside:()=>this.indoors,
+      move:build=>this.visit(build),inside:()=>this.indoors,
       region:()=>arrival.changeRegion(),rank:()=>ui.openPanel("ranking"),sync:()=>this.syncFamily()
     });
     this.editor=new Construction(this.world,this.family,this.buildScene,{
@@ -494,7 +510,6 @@ class AjitGame {
       }
       if(house.shell.visible){
         if(house.sign.visible&&ray.intersectObject(house.sign,true).length){void this.family.issue();return}
-        if(ray.intersectObject(house.door,true).length){this.enterRoom();return}
       }
       const roots=[...staff.map(s=>s.npc),...miningNodes,...this.world.facilities.values()];
       const hit=ray.intersectObjects(roots,true).find(h=>{
@@ -589,7 +604,8 @@ class AjitGame {
   }
 
   private room(kind:ResourceKind){
-    return Math.max(0,this.packSize-this.pack.length)*10+this.pack.filter(s=>s.kind===kind).reduce((n,s)=>n+10-s.amount,0);
+    const limit=this.stackLimit(kind);
+    return Math.max(0,this.packSize-this.pack.length)*limit+this.pack.filter(s=>s.kind===kind).reduce((n,s)=>n+Math.max(0,limit-s.amount),0);
   }
 
   emote(name: EmoteName): void {
@@ -652,6 +668,9 @@ class AjitGame {
     if(f.plot)this.world.syncHouse(f.plot,f.state.wall,f.linked?.name??"",f.state.cells,f.state.legacyCount);
     else this.world.clearHouse();
     this.world.paintBuilding(finishes[f.state.finish??-1]?.[1]);
+    this.doors=this.world.plots.filter(p=>f.isFinished(p));
+    this.world.syncDoors(this.doors,f.plot);
+    if(this.roomPlot&&!f.canEnter(this.roomPlot.id))this.leaveRoom();
     this.map.sync(f);
     ui.setFamily(f.state.plot,f.plot?f.name:"",f.linked?.name??"");
     this.editor?.reload();
@@ -695,7 +714,7 @@ class AjitGame {
     this.scene.visible=false;
     // Transfer only objects that belong to this plot. Async world loads stay outside.
     this.borrowed=[this.world.plotMeshes.get(plot.id)!,this.world.plotSigns[plot.number-1],
-      this.world.house.shell,...this.world.brickMeshes.values(),this.player.root];
+      this.world.house.shell,this.world.joints,...this.world.brickMeshes.values(),this.player.root];
     this.buildScene.add(...this.borrowed);
     this.input.yaw=Math.atan2(x-plot.x,plot.z-z);
     this.input.pitch=.72;this.input.distance=4.8;this.input.minPitch=-1.15;
@@ -733,8 +752,8 @@ class AjitGame {
     return Math.hypot(input.moveX,input.moveZ);
   }
 
-  private async enterRoom(){
-    if(this.indoors||this.isBuilding||this.transitioning||!this.family.complete)return;
+  private async enterRoom(plot:Plot){
+    if(this.indoors||this.isBuilding||this.transitioning||!this.family.canEnter(plot.id))return;
     this.transitioning=true;
     this.updateAim();
     this.ride(false);this.stopMining();this.standUp();this.player.setSeated(false);
@@ -743,15 +762,19 @@ class AjitGame {
     const veil=document.getElementById("room-fade")!;
     veil.hidden=false;
     await veil.animate([{opacity:0},{opacity:1}],{duration:200,fill:"forwards"}).finished;
+    if(!this.family.canEnter(plot.id)){
+      veil.hidden=true;veil.getAnimations().forEach(a=>a.cancel());this.transitioning=false;return;
+    }
+    this.roomPlot=plot;
     this.indoors=true;this.flightControls();
     this.world.house.roomScene.add(this.player.root);
     this.scene.visible=false;
     this.playerPosition.set(0,0,5);this.velocityY=0;this.grounded=true;
     this.player.root.position.copy(this.playerPosition);
-    this.input.distance=26;this.input.pitch=.78;this.input.yaw=Math.PI;
+    this.input.distance=16;this.input.pitch=.78;this.input.yaw=Math.PI;
     overlay.classList.add("indoors");
     document.querySelector("#exit-room")!.classList.remove("hidden");
-    ui.closePanel();ui.setMessage("팸 1층 · 핀치 또는 휠로 확대·축소");
+    ui.closePanel();
     await veil.animate([{opacity:1},{opacity:0}],{duration:200}).finished;
     veil.hidden=true;veil.getAnimations().forEach(a=>a.cancel());
     this.transitioning=false;
@@ -761,7 +784,7 @@ class AjitGame {
     this.indoors=false;this.flightControls();
     this.scene.visible=true;
     this.scene.add(this.player.root);
-    const plot=this.family.plot;
+    const plot=this.roomPlot;this.roomPlot=undefined;
     if(plot)this.debugTeleport(plot.x,plot.z+6.65,...this.previousCamera);
     else this.debugTeleport(-21,23,...this.previousCamera);
     overlay.classList.remove("indoors");
@@ -830,9 +853,12 @@ class AjitGame {
         if(this.playerPosition.z>ROOM_HALF-1&&Math.abs(this.playerPosition.x)<1){this.leaveRoom();return 0}
       }else{
         this.world.slide(this.playerPosition,dx,dz);
-        const plot=this.family.plot;
-        if(this.grounded&&plot&&this.family.complete&&Math.abs(this.playerPosition.x-plot.x)<.65&&
-          Math.abs(this.playerPosition.z-plot.z-5.6)<.32){this.enterRoom();return 0}
+        for(const plot of this.doors){
+          const threshold=plot.z+5.96;
+          if(Math.abs(this.playerPosition.x-plot.x)>.67||z<threshold||this.playerPosition.z>=threshold)continue;
+          this.playerPosition.z=threshold;
+          if(this.grounded&&this.family.canEnter(plot.id)){void this.enterRoom(plot);return 0}
+        }
       }
       const mx=this.playerPosition.x-x,mz=this.playerPosition.z-z;
       this.distanceMoved=Math.hypot(mx,mz);
@@ -878,6 +904,7 @@ class AjitGame {
           this.playerPosition.y = landTop;
           this.velocityY = 0;
           this.grounded = true;
+          if(ui.jumping)this.jump();
         }
       }
     }
@@ -967,7 +994,6 @@ class AjitGame {
   private updateAim(){
     const near=!this.isBuilding&&!this.transitioning&&this.grounded&&this.nearOwnPlot()&&this.family.plot?.ownerId===this.family.key;
     document.getElementById("enter-build")!.hidden=!near;
-    document.getElementById("enter-room")!.hidden=!(this.family.complete&&(near||this.isBuilding));
     this.editor?.update(this.camera,this.playerPosition,this.isBuilding);
   }
 
@@ -979,13 +1005,14 @@ class AjitGame {
 
   private store(list:ResourceStack[],limit:number,kind:ResourceKind,amount:number){
     let left=amount;
+    const max=this.stackLimit(kind);
     while(left>0){
-      let stack=list.find(s=>s.kind===kind&&s.amount<10);
+      let stack=list.find(s=>s.kind===kind&&s.amount<max);
       if(!stack){
         if(list.length>=limit)break;
         stack={kind,amount:0};list.push(stack);
       }
-      const n=Math.min(10-stack.amount,left);stack.amount+=n;left-=n;
+      const n=Math.min(max-stack.amount,left);stack.amount+=n;left-=n;
     }
     return amount-left;
   }
@@ -1032,6 +1059,7 @@ class AjitGame {
     this.sun.position.set(this.playerPosition.x - 45, 85, this.playerPosition.z + 35);
     const now=performance.now();
     this.player.update(dt,now,this.distanceMoved,this.grounded,this.velocityY,input.running||moveAmount>.91,this.flying||this.isBuilding);
+    if(!this.indoors&&!this.isBuilding)this.demo?.update(now);
     if(!this.indoors&&!this.isBuilding)for(const {character} of this.world.staff)character.update(dt,now,0,true);
     this.updateCamera(input);
     this.updateAim();

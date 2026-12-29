@@ -29,7 +29,7 @@ export interface FamilyState {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;enter:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -40,7 +40,9 @@ export class Family {
   private timer=0;
   private couponStore="";
   state:FamilyState;
+  private nickname:string;
   constructor(profile:Profile,private plots:Plot[],private hooks:Hooks){
+    this.nickname=profile.nickname;
     this.region="ajit.phase1.fam."+profile.province+"."+profile.city+".";
     this.key=this.region+localStorage.getItem("ajit.phase1.session")+"."+profile.nickname;
     this.state=profile.family??this.read()??{
@@ -99,6 +101,25 @@ export class Family {
     for(const p of this.plots)p.ownerId=localStorage.getItem(this.region+p.id);
   }
   get plot(){return this.plots.find(p=>p.id===this.state.plot)}
+  isFinished(plot:Plot){
+    if(!plot.ownerId?.startsWith(this.region))return false;
+    if(plot.ownerId===this.key)return this.state.plot===plot.id&&this.complete;
+    try{
+      const other:FamilyState=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
+      return other?.plot===plot.id&&other.wall.length>=BRICKS_PER_FLOOR;
+    }catch{return false}
+  }
+  // Local preview only. Resolve the owner from the channel, not the caller.
+  canEnter(plotId:string){
+    const owner=localStorage.getItem(this.region+plotId);
+    if(!owner?.startsWith(this.region))return false;
+    try{
+      const building:FamilyState=JSON.parse(localStorage.getItem(owner)??"null");
+      if(!building||building.plot!==plotId||building.wall.length<BRICKS_PER_FLOOR)return false;
+      if(owner===this.key)return this.state.plot===plotId&&this.complete;
+      return !this.state.plot&&building.members.includes(this.nickname);
+    }catch{return false}
+  }
   get complete(){return this.state.wall.length>=BRICKS_PER_FLOOR}
   get store(){return stores.find(s=>s.storeId===this.state.storeId)}
   get linked(){return this.complete&&this.state.consentStatus==="approved"&&this.store?.consentStatus==="approved"?this.store:undefined}
@@ -186,7 +207,7 @@ export class Family {
       <progress max="${BRICKS_PER_FLOOR}" value="${s.wall.length}"></progress>1층　${this.progress}<small>하루 500장 기준 30일</small>
       <p>업체 · ${this.linked?.name??"미등록"}　간판 · ${this.linked?"노출":"없음"}</p></article>
       <div>${btn("visit","부지 이동")}${btn("build","건설 진입")}</div>
-      ${this.complete?btn("enter","1층 실내 입장"):TEMP_DEV_CONTROLS?btn("fill","[임시] 1층 완공 테스트"):""}
+      ${!this.complete&&TEMP_DEV_CONTROLS?btn("fill","[임시] 1층 완공 테스트"):""}
       ${btn("settings","팸 설정 · 가입 신청 "+s.requests.length+"건")}
       ${this.naming()}${btn("save","팸명 저장")}
       <p>${this.store?.name??"선택한 업체 없음"} · ${s.consentStatus==="approved"?"동의 완료":s.consentStatus==="pending"?"등록 대기":"비노출"}</p>
@@ -234,9 +255,8 @@ export class Family {
       this.state=this.read();
       this.occupancy();this.hooks.sync();return this.manage();
     }
-    if(id==="visit"||id==="build"||id==="enter"){
+    if(id==="visit"||id==="build"){
       this.dialog.close();this.hooks.move(id==="build");
-      if(id==="enter"&&this.complete)this.hooks.enter();
       return;
     }
     if(id==="direct"||id==="trade"){
@@ -288,7 +308,9 @@ export class Family {
         const occupied=new Set(s.cells);
         for(const id of legacyCells(BRICKS_PER_FLOOR+500)){
           if(s.cells.length>=BRICKS_PER_FLOOR)break;
-          if(id>=0&&!occupied.has(id)&&(id<LAYER||occupied.has(id-LAYER))){
+          // The timber lintel supports the first course spanning the doorway.
+          const lintel=Math.floor(id/LAYER)===34&&center(id).z>5.5&&Math.abs(center(id).x)<1;
+          if(id>=0&&!occupied.has(id)&&(id<LAYER||lintel||occupied.has(id-LAYER))){
             s.cells.push(id);occupied.add(id);
           }
         }

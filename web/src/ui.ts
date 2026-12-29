@@ -26,7 +26,7 @@ export interface UIHandlers {
 
 type Room="전체"|"팸채팅"|"귓속말";
 interface ChatEntry { room?:Room|"시스템"; to?:string; family?:string; name: string; text: string; own?: boolean }
-const CHAT_SIZES = ["접힘", "기본", "넓게"];
+const CHAT_SIZES = ["작게", "중간", "크게"];
 
 export class GameUI {
   readonly root: HTMLElement;
@@ -38,6 +38,8 @@ export class GameUI {
   private selected=-1;
   private toastTimer = 0;
   private speechTimer = 0;
+  private jumpPointer:number|null=null;
+  get jumping(){return this.jumpPointer!==null}
   private chatSize = 0;
   private readonly messages: ChatEntry[] = [{ name: "운영안내", text: "이곳은 로컬 미리보기 채팅입니다." }];
 
@@ -68,10 +70,9 @@ export class GameUI {
       <div id="build-actions">
         <button id="enter-build" hidden>건축 모드 입장</button>
         <button id="exit-build">나가기</button>
-        <button id="enter-room" hidden>1층 입장</button>
       </div>
       <div id="build-lift"><button data-lift="1">↑ 상승</button><button data-lift="-1">↓ 하강</button></div>
-      <div id="room-fade" hidden>1층으로 이동 중…</div>
+      <div id="room-fade" hidden></div>
       <button id="exit-room" class="hidden">1층 나가기 ↗</button>
 
       <div class="world-tag"><span class="world-ping"></span><span id="world-message">채널을 둘러보세요</span></div>
@@ -107,7 +108,7 @@ export class GameUI {
       <section id="chat-dock" class="chat-dock" data-size="0" aria-label="실시간 채팅">
         <nav><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
         <button id="chat-dock-handle" class="chat-dock-handle" aria-label="채팅창 크기 조절">
-          <span class="chat-dock-grip"></span><span class="chat-dock-title">채팅</span><span id="chat-dock-size" class="chat-dock-size">기본</span><span class="chat-dock-chevron">▾</span>
+          <span class="chat-dock-grip"></span><span class="chat-dock-title">채팅</span><span id="chat-dock-size" class="chat-dock-size">작게</span><span class="chat-dock-chevron">▾</span>
         </button>
         </nav>
         <div id="chat-dock-log" class="chat-dock-log" aria-live="polite"></div>
@@ -135,10 +136,19 @@ export class GameUI {
     };
     for(const [id,activate] of Object.entries(actions)){
       const button=this.root.querySelector<HTMLButtonElement>("#"+id)!;
+      if(id==="jump-button"){
+        const release=(e:PointerEvent)=>{if(this.jumpPointer===e.pointerId)this.jumpPointer=null};
+        button.addEventListener("pointerup",release);
+        button.addEventListener("pointercancel",release);
+        button.addEventListener("lostpointercapture",release);
+        window.addEventListener("blur",()=>this.jumpPointer=null);
+        document.addEventListener("visibilitychange",()=>{if(document.hidden)this.jumpPointer=null});
+      }
       button.addEventListener("pointerdown",event=>{
         if(event.button!==0)return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
+        if(id==="jump-button")this.jumpPointer=event.pointerId;
         activate();
       });
       // Retain keyboard and assistive activation without replaying a pointer tap.
@@ -193,9 +203,9 @@ export class GameUI {
       this.room=rooms.value as Room;
       this.root.querySelector("#speech-bubble")!.classList.remove("show");
       this.root.querySelector<HTMLInputElement>("#recipient")!.hidden=this.room!=="귓속말";
-      this.setChatSize(Math.max(1,this.chatSize));this.renderChat();
+      this.renderChat();
     };
-    // Chat dock height: tap cycles 접힘 → 기본 → 넓게, drag resizes smoothly and snaps on release.
+    // Tap to cycle or drag between the three reading heights.
     const handle = this.root.querySelector<HTMLButtonElement>("#chat-dock-handle")!;
     let drag: { id: number; y: number; from: number; moved: boolean } | null = null;
     handle.addEventListener("pointerdown", (event) => {
@@ -210,7 +220,7 @@ export class GameUI {
       if (Math.abs(dy) > 10) drag.moved = true;
       if (!drag.moved) return;
       const dock = this.root.querySelector<HTMLElement>("#chat-dock")!;
-      const raw = Math.max(0, Math.min(132, (drag.from >= 1 ? 62 : 0) + dy));
+      const raw = Math.max(24, Math.min(126, [24,64,126][drag.from] + dy));
       dock.style.setProperty("--chat-log-h", raw + "px");
     });
     const finishDrag = (event: PointerEvent) => {
@@ -224,7 +234,7 @@ export class GameUI {
       }
       const raw = parseFloat(dock.style.getPropertyValue("--chat-log-h")) || 0;
       dock.style.removeProperty("--chat-log-h");
-      this.setChatSize(raw < 28 ? 0 : raw < 100 ? 1 : 2);
+      this.setChatSize(raw < 44 ? 0 : raw < 95 ? 1 : 2);
     };
     handle.addEventListener("pointerup", finishDrag);
     handle.addEventListener("pointercancel", finishDrag);
@@ -236,7 +246,7 @@ export class GameUI {
     if (!dock) return;
     dock.dataset.size = String(this.chatSize);
     this.setText("#chat-dock-size", CHAT_SIZES[this.chatSize]);
-    dock.querySelector("button#chat-dock-handle")!.setAttribute("aria-expanded",String(this.chatSize>0));
+    dock.querySelector("button#chat-dock-handle")!.setAttribute("aria-label","채팅 크기 · "+CHAT_SIZES[this.chatSize]);
     const log = this.root.querySelector<HTMLElement>("#chat-dock-log");
     if (log) log.scrollTop = log.scrollHeight;
   }
@@ -260,7 +270,6 @@ export class GameUI {
   mineral(name:string,item:string){
     const m:ChatEntry={room:"시스템",name:"[시스템]",text:name+"님이 희귀 광물 "+item+"을(를) 획득했습니다!"};
     this.receive(m);this.bus?.postMessage(m);
-    if(!this.chatSize&&this.isPublic)this.setChatSize(1);
   }
   private receive(m:ChatEntry){
     if(m.room==="귓속말"&&!m.own&&m.to!==this.nickname)return;

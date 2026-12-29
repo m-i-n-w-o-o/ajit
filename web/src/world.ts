@@ -1,5 +1,6 @@
+import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {gate,estate,lettering,type Service} from "./plaza";
-import {snapped,legacyMatrix,appendBrick} from "./grid";
+import {snapped,legacyCells,mortar,appendBrick} from "./grid";
 import {House} from "./house";
 import {attendant,type ChibiCharacter} from "./character";
 import {loadModel} from "./assets";
@@ -37,8 +38,13 @@ export class AjitWorld {
   readonly plotSigns:THREE.Mesh[]=[];
   private wall="";
   private cells:number[]=[];
+  // Bed and two head joints leave the brick face and all three bores exposed.
+  readonly joints=new THREE.InstancedMesh(mergeGeometries([
+    new THREE.BoxGeometry(1,.07,1).translate(0,-.5,0),
+    ...[-1,1].map(side=>new THREE.BoxGeometry(.034,.93,1).translate(side*.483,0,0))
+  ]),new THREE.MeshStandardMaterial({color:"#c9c9c2",roughness:1}),BRICKS_PER_MATERIAL);
   readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
-  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number}>=[];
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
@@ -697,6 +703,9 @@ export class AjitWorld {
   }
 
   private buildBrickBatches(): void {
+    this.joints.count=0;
+    this.joints.name="mortar";
+    this.scene.add(this.joints);
     const extrude=(perforated:boolean)=>{
       const outline=new THREE.Shape();
       outline.moveTo(-.38,-.19);outline.lineTo(.38,-.19);outline.lineTo(.38,.19);outline.lineTo(-.38,.19);outline.closePath();
@@ -797,15 +806,40 @@ export class AjitWorld {
     this.house.paintRoof(color);
   }
 
+  private neighbours=new THREE.Group();
+  private doorKey="";
+  syncDoors(plots:Plot[],own?:Plot){
+    const key=[own?.id,...plots.map(p=>p.id)].join("/");
+    if(this.doorKey===key)return;
+    this.doorKey=key;
+    this.neighbours.clear();
+    this.scene.add(this.neighbours);
+    for(let i=this.obstacles.length-1;i>=0;i--){
+      if(this.obstacles[i].finished)this.obstacles.splice(i,1);
+    }
+    for(const plot of plots){
+      this.obstacles.push({x:plot.x,z:plot.z,w:5.55,d:5.55,finished:true});
+      if(plot===own)continue;
+      const exterior=this.house.shell.clone();
+      exterior.position.set(plot.x,0,plot.z);
+      exterior.visible=true;
+      exterior.getObjectByName("local-store-sign")!.visible=false;
+      exterior.getObjectByName("wall-backing")!.visible=true;
+      const roof=exterior.getObjectByName("roof")!;
+      roof.visible=true;roof.position.y=0;
+      this.neighbours.add(exterior);
+    }
+  }
+
   clearHouse(){
     if(!this.chosen)return;
     this.syncHouse(this.chosen,"","");
     this.chosen=undefined;
   }
 
-  syncHouse(plot:Plot,wall:string,label:string,cells:number[]=[],legacyCount=wall.length){
+  syncHouse(plot:Plot,wall:string,label:string,cells=legacyCells(wall.length),legacyCount=wall.length){
     if(!this.chosen){
-      this.chosen=plot;
+      this.chosen=plot;this.joints.position.set(plot.x,0,plot.z);
       for(const mesh of this.brickMeshes.values())mesh.position.set(plot.x,0,plot.z);
     }
     this.house.update(plot,wall.length,label,cells);
@@ -827,14 +861,16 @@ export class AjitWorld {
     // Rebuild only on undo/replace. Ordinary placement appends one instance.
     let first=this.wall.length;
     if(!samePrefix||!wall.startsWith(this.wall)){
-      first=0;
+      first=0;this.joints.count=0;
       for(const mesh of this.brickMeshes.values())mesh.count=0;
     }
     for(let i=first;i<wall.length;i++){
       const mesh=this.brickMeshes.get(bricks[Number(wall[i])])!;
-      appendBrick(mesh,i<legacyCount?legacyMatrix(i):snapped(cells[i]));
+      appendBrick(mesh,snapped(cells[i]));
+      appendBrick(this.joints,mortar(cells[i]));
       mesh.boundingSphere=null;mesh.instanceMatrix.needsUpdate=true;
     }
+    this.joints.boundingSphere=null;this.joints.instanceMatrix.needsUpdate=true;
     this.cells=cells.slice();this.wall=wall;
   }
 }
