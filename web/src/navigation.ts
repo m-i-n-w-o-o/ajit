@@ -69,5 +69,36 @@ export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3,exact=f
     if(last&&before&&((p.x===last.x&&last.x===before.x)||(p.z===last.z&&last.z===before.z)))path.pop();
     path.push(p);
   }
-  return [...approach.reverse().map(point),...path.reverse()];
+  const lanes=path.reverse();
+  const clear=(a:Vector3,b:Vector3)=>{
+    const n=Math.max(1,Math.ceil(a.distanceTo(b)/.12));
+    for(let i=0;i<=n;i++){
+      const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
+      if(!road(x,z)||!safe(x,z))return false;
+    }
+    return true;
+  };
+  // Shorten only the public lane section. Check every curved segment too.
+  const stops=[lanes[0]];
+  for(let i=0;i<lanes.length-1;){
+    let j=lanes.length-1;
+    while(j>i+1&&!clear(lanes[i],lanes[j]))j--;
+    stops.push(lanes[j]);i=j;
+  }
+  const result=[...approach.reverse().map(point),stops[0]];
+  for(let i=1;i<stops.length-1;i++){
+    const a=stops[i-1],b=stops[i],c=stops[i+1];
+    let rounded=false;
+    for(const radius of [2,1,.5]){
+      const left=b.clone().lerp(a,Math.min(.4,radius/b.distanceTo(a)));
+      const right=b.clone().lerp(c,Math.min(.4,radius/b.distanceTo(c)));
+      const arc=Array.from({length:9},(_,j)=>{
+        const t=j/8;return left.clone().lerp(b,t).lerp(b.clone().lerp(right,t),t);
+      });
+      if(arc.every((p,j)=>!j||clear(arc[j-1],p))){result.push(...arc);rounded=true;break}
+    }
+    if(!rounded)result.push(b);
+  }
+  if(stops.length>1)result.push(stops.at(-1)!);
+  return result;
 }

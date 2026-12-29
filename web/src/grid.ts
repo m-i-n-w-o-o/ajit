@@ -85,3 +85,20 @@ export function snapCell(x:number,y:number,z:number){
   const i=map[z*FINE_X+x];
   return i<0?-1:y*LAYER+i;
 }
+
+export const STOREY=32*DY;
+const perimeter=legacyCells(FIRST_FLOOR+4*118*32);
+export const endCourse=(floor:number)=>FIRST_FLOOR+(floor-1)*118*32;
+export function finished(cells:number[]){
+  if(cells.length<FIRST_FLOOR)return 0;
+  const occupied=new Set(cells);
+  let i=0;
+  for(let level=1;level<=5;level++){
+    if(cells.length<endCourse(level))return level-1;
+    for(;i<endCourse(level);i++)if(!occupied.has(perimeter[i]))return level-1;
+  }
+  return 5;
+}
+export function lintel(id:number){
+  return Math.floor(id/LAYER)===17&&Math.floor(id/WIDTH)%DEPTH===65&&id%WIDTH>=15&&id%WIDTH<21;
+}

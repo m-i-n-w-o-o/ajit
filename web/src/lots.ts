@@ -2,7 +2,9 @@ import * as T from "three";
 import type {Family} from "./family";
 import type {Plot,ResourceKind} from "./types";
 import {bricks} from "./economy";
-import {footprint,center,DX,DY,snapped,legacyCells} from "./grid";
+import {ceiling} from "./house";
+import {blank,decorate} from "./decor";
+import {STOREY,floorY,finished,footprint,center,DX,DY,snapped,legacyCells} from "./grid";
 export const TEMP_DEMO_BUILDINGS=import.meta.env.VITE_AJIT_MODE!=="server";
 const colors=["#bc624a","#dba84f","#8a9864","#65778e","#ebdfc8"];
 function cottage(n:number){
@@ -72,6 +74,15 @@ export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceK
     const own=p===f.plot,s=own?f.state:f.snapshot(p);
     if(!s?.wall)continue;
     const cells=s.cells??legacyCells(s.wall.length),columns=new Map<string,{id:number;bottom:number}>(),batches=new Map<ResourceKind,number[]>();
+    if(!own){
+      const facade=new T.Group();facade.position.set(p.x,0,p.z);root.add(facade);
+      const levels=finished(cells);
+      for(let i=0;i<levels;i++){
+        const layout=s.decor?.[i];
+        ceiling(facade,"#44594d",floorY+i*STOREY,layout??blank());
+        if(layout)decorate(facade,layout,5.6,true,floorY+i*STOREY);
+      }
+    }
     cells.forEach((id,i)=>{
       const b=footprint(id),key=[b.x,b.z,b.w,b.d].join();
       const prev=columns.get(key);

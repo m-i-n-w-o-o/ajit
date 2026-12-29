@@ -410,6 +410,7 @@ export class AjitWorld {
       // Offset the clerk from the door centre so the entrance remains passable.
       npc.position.copy(this.safePosition(centerX+(isShop?-1.65:1.65),centerZ+7.95,0));
       this.scene.add(npc);
+      const badge=this.makeLabel(isShop?"보람":"윤슬");badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:isShop?"shop":"bank",npc,character});
       this.round(npc.position.x,npc.position.z,.42,npc);
       if(!model)return;
@@ -433,6 +434,22 @@ export class AjitWorld {
       const scaled = new THREE.Box3().setFromObject(outer);
       outer.position.set(-(scaled.min.x + scaled.max.x) / 2, FACILITY_FLOOR - scaled.min.y, -(scaled.min.z + scaled.max.z) / 2);
       group.add(outer);
+      if(isShop){
+        // The scanned facade slopes across X. Cap the broken apron with a
+        // continuous plinth and recessed timber panels clear of the left door.
+        const trim=(x:number,y:number,z:number,w:number,h:number,d:number,color:string)=>{
+          const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(color));
+          m.position.set(x,y,z);m.rotation.y=.054;m.receiveShadow=true;group.add(m);
+        };
+        trim(0,.51,5.53,14.3,.62,.21,"#b9aa94");
+        for(const [x,w] of [[-5.45,3], [3.22,7.23]]){
+          const z=5.54-.054*x;
+          trim(x,1.07,z,w,.67,.19,"#98623e");
+          for(let i=.15;i<w;i+=.31)trim(x-w/2+i,1.08,z+.097+.054*(w/2-i),.024,.53,.012,"#75432b");
+          for(const y of [.77,1.4])trim(x,y,z+.035,w+.03,.102,.29,"#764928");
+          trim(x,.68,z+.048,w+.08,.13,.34,"#dac7ad");
+        }
+      }
       outer.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = true; o.receiveShadow = true;
@@ -473,7 +490,7 @@ export class AjitWorld {
 
   distance(service:Service,p:THREE.Vector3){
     const {x,z}=this.facilities.get(service)!.position;
-    const agent=service==="estate";
+    const agent=service!=="shop"&&service!=="bank";
     const wall=Math.hypot(Math.max(0,Math.abs(x-p.x)-(agent?5.5:7.5)),Math.max(0,Math.abs(z-p.z)-(agent?4:6)));
     const clerk=this.staff.find(s=>s.service===service)?.npc.position;
     return clerk?Math.min(wall,Math.hypot(clerk.x-p.x,clerk.z-p.z)):wall;
@@ -492,12 +509,24 @@ export class AjitWorld {
       const npc=character.root;
       npc.name="estate-agent";
       npc.position.copy(this.safePosition(-19.5,-7.5,0));
-      const badge=this.makeLabel("부동산");badge.position.y=2.52;npc.add(badge);
+      const badge=this.makeLabel("다온");badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:"estate",npc,character});this.scene.add(npc);
       this.round(npc.position.x,npc.position.z,.42,npc);
     });
     this.addFacility("resource-shop-open", -22, 12, "#ad8968", "상점");
     this.addFacility("plaza-bank-open", 22, 12, "#779186", "은행");
+    for(const [service,title,name,x,z,paint] of [
+      ["auction","경매장","이든",21,-13,"#685675"],["furniture","나무결 가구","소담",-31,28,"#995c3b"]
+    ] as const){
+      const shop=estate(title,paint);shop.position.set(x,.04,z);shop.name=service;
+      this.facilities.set(service,shop);this.scene.add(shop);this.block(x,z,11,8.6);
+      shop.traverse(m=>{if(m instanceof THREE.Mesh)this.fadeables.push(m)});
+      void attendant(true).then(character=>{
+        const npc=character.root;npc.position.copy(this.safePosition(x,z+5.5,0));
+        const badge=this.makeLabel(name);badge.position.y=2.52;npc.add(badge);
+        this.staff.push({service,npc,character});this.scene.add(npc);this.round(npc.position.x,npc.position.z,.42,npc);
+      });
+    }
     // Empty marked pads reserve future public facilities without imposing a closed town layout.
     for (let i = 0; i < 7; i++) {
       const angle = (i / 7) * Math.PI * 2;
@@ -677,6 +706,8 @@ export class AjitWorld {
   private buildMiningNodes(): void {
     // Node origins sit on the inward face, not at the buried centre of the cliff.
     const stone=new THREE.IcosahedronGeometry(1,1);
+    // A flatter central striking face keeps both the waist tether and tool clear of the cliff collider.
+    const faceStone=new THREE.IcosahedronGeometry(1,3);
     const materials=["#807368","#9b8b78","#736c62"].map(color=>new THREE.MeshStandardMaterial({color,flatShading:true}));
     const outcrop=(x:number,z:number)=>{
       const face=new THREE.Group();
@@ -685,8 +716,8 @@ export class AjitWorld {
       const eastWest=Math.abs(x)>Math.abs(z);
       face.rotation.y=eastWest?-Math.sign(x)*Math.PI/2:z>0?Math.PI:0;
       for(let i=-1;i<=1;i++){
-        const slab=new THREE.Mesh(stone,materials[i+1]);
-        slab.scale.set(1.69,i===0?5.7:4.2,6.3);
+        const slab=new THREE.Mesh(i===0?faceStone:stone,materials[i+1]);
+        slab.scale.set(i===0?2.55:1.69,i===0?5.7:4.2,6.3);
         slab.position.set(i*2.03,.58,-6.25-Math.abs(i)*.42);
         slab.castShadow=slab.receiveShadow=true;
         face.add(slab);
@@ -844,6 +875,7 @@ export class AjitWorld {
       exterior.getObjectByName("local-store-sign")!.visible=false;
       exterior.getObjectByName("wall-backing")!.visible=true;
       const roof=exterior.getObjectByName("roof")!;
+      roof.clear();exterior.getObjectByName("facade")!.clear();
       roof.visible=true;roof.position.y=0;
       this.neighbours.add(exterior);
     }

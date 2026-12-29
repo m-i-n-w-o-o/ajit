@@ -250,9 +250,9 @@ export class Market{
     }).join("")||"";
     if(tab==="도감")body=catalog(this.section,all,me.gear,c.seen,me.gender);
     if(tab==="친구")body=this.people(b).map(p=>button("person:"+p.id,(c.friends.includes(p.id)?"♥ ":"")+p.name+" · Lv."+p.level)).join("")||"아직 만난 이웃이 없어요.";
-    if((tab==="프로필"||tab==="내 프로필")&&peer)body='<article><canvas width="180" height="180"></canvas><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3><p>팸 "+esc(peer.family||"—")+"</p>"+
-      (peer.gear.selected.map((id,i)=>peer.gear.equipped[i]&&id>=0?labelId(id):"").filter(Boolean).join(" · ")||"기본 장비")+
-      "<p>"+(completedSet(peer.gear)?"풀세트 효과 활성":"세트 효과 없음")+"</p>"+(peer===me?button("tab:장비","내 장비"):button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기"))+(h.seatLabel(peer.id)?button("board",h.seatLabel(peer.id)):"")+"</article>";
+    if((tab==="프로필"||tab==="내 프로필")&&peer)body='<div class="identity"><canvas class="full-body" width="320" height="320"></canvas><section><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3>"+esc(peer.family||"")+
+      '<div class="worn">'+peer.gear.selected.map((id,i)=>peer.gear.equipped[i]&&id>=0?'<span title="'+esc(labelId(id))+'">'+picture("i:"+id,1)+'</span>':"").join("")+'</div>'+
+      (completedSet(peer.gear)?"풀세트 효과 활성":"")+(peer===me?button("tab:장비","내 장비"):button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기"))+(h.seatLabel(peer.id)?button("board",h.seatLabel(peer.id)):"")+"</section></div>";
     if(tab==="경매장"){
       const listings=b.list.filter(a=>this.auctions===0||(this.auctions===1?a.seller:a.bidder)===this.me);
       const form='<article><select id="lot">'+owned.filter(id=>!operatorIds.includes(id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>';
@@ -287,6 +287,7 @@ export class Market{
     if(tab==="경매장")nav.splice(0,nav.length,...["scale","vault","hammer"].map((key,i)=>
       '<button data-do="auction:'+i+'" aria-label="'+["경매장","내 판매","내 입찰"][i]+'" '+(i===this.auctions?"disabled":"")+'>'+relief(key)+'</button>'));
     if(tab==="내 프로필"||tab==="명령어")nav.splice(0,nav.length,tabButton("current",tab,true),tabButton("tab:장비","장비"),tabButton("tab:친구","친구"));
+    if(tab==="프로필"||tab==="내 프로필")nav.splice(0,nav.length,tabButton("current",tab,true));
     const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
     d.toggleAttribute("data-trading",!!this.trading);d.dataset.page=tab;
     d.innerHTML='<header><strong>'+esc(tab)+'</strong><button data-do="close" aria-label="닫기">×</button></header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
@@ -307,7 +308,7 @@ export class Market{
         if(key){field("item")!.value=key;field("qty")!.value=String(o[key])}
       });
     }
-    if((tab==="프로필"||tab==="내 프로필")&&peer)h.portrait(peer,d.querySelector("canvas")!);
+    if((tab==="프로필"||tab==="내 프로필")&&peer){h.portrait(peer,d.querySelector("canvas")!);h.thumbnails(d)}
   }
   private bot(b:Board){
     return b.bots[this.peer]??={cash:100000,brick:100,ochre:50,bug:10,"b:1":2};

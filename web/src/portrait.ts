@@ -24,7 +24,7 @@ export class Portrait {
     this.doll.wear(outfit);
     this.doll.update(0,0,0,true);
     const cap=outfit.equipped[3]&&outfit.selected[3]>=0;
-    const full=canvas.id==="mannequin";this.scene.background=new T.Color(full?"#ede4d3":"#c2cf9c");
+    const full=canvas.id==="mannequin"||canvas.classList.contains("full-body");this.scene.background=new T.Color(full?"#ede4d3":"#c2cf9c");
     const radius=full?1.32:cap?.84:.72;
     const y=full?1.14:(this.gender==="female"?1.45:1.41)+(cap?.11:0);
     const c=this.camera;

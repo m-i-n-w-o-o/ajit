@@ -39,7 +39,7 @@ body dialog#exchange{width:min(760px,92vw);height:min(640px,100dvh - 75px);paddi
   position:absolute;inset:auto 28px 100% 18px;display:flex;gap:8px;padding:0;margin:0 0 3px;
   align-items:end;justify-content:flex-start;background:transparent;box-shadow:none;border:0;z-index:2
 }
-#exchange nav.folders button,#arrival .auth-card nav.folders button,#overlay #panel nav.folders button,
+#studio nav.folders button,#exchange nav.folders button,#arrival .auth-card nav.folders button,#overlay #panel nav.folders button,
 #fam.indexed nav button{
   display:flex;align-items:center;justify-content:center;gap:5px;flex:1;
   margin:0;min-width:0;height:42px;min-height:0;padding:4px 2px;
@@ -50,7 +50,7 @@ body dialog#exchange{width:min(760px,92vw);height:min(640px,100dvh - 75px);paddi
   white-space:nowrap;opacity:1;touch-action:manipulation
 }
 nav.folders svg{width:clamp(14px,2.2vw,19px);height:auto;flex:none;pointer-events:none}
-#exchange nav.folders button:disabled,#arrival .auth-card nav.folders [aria-pressed=true],
+#studio nav.folders [aria-pressed=true],#exchange nav.folders button:disabled,#arrival .auth-card nav.folders [aria-pressed=true],
 #overlay #panel nav.folders [aria-pressed=true]{
   position:relative;background:linear-gradient(180deg, #FCF9F2 0%, var(--linen) 65%);
   border:3px solid #FBF7ED;border-bottom:0;border-radius:18px 18px 0 0;height:46px;

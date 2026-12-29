@@ -203,6 +203,17 @@ export class ChibiCharacter {
     }
   }
 
+  waist(){
+    const bone=this.current?.rig.joint("Hips").bone;
+    return (bone??this.root).getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,bone?.06:.62,0));
+  }
+  strikePoint(){
+    const [,blade,pick]=this.hoe.children[0].children;
+    const tips=blade.visible?[blade.localToWorld(new THREE.Vector3(0,0,.09))]:
+      pick.children.map(o=>o.localToWorld(new THREE.Vector3(0,.105,0)));
+    const dir=this.root.getWorldDirection(new THREE.Vector3());
+    return tips.sort((a,b)=>b.dot(dir)-a.dot(dir))[0];
+  }
   planning=false;
   private plan?:THREE.Mesh;
   update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false, flying=false) {

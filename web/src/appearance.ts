@@ -139,13 +139,14 @@ export class Appearance {
     const brass=new T.MeshStandardMaterial({color:"#ddae66",roughness:.82});
     const glasses=variant(10,0,head);
     glasses.scale.copy(this.cap.scale);glasses.quaternion.copy(this.cap.quaternion);
-    const eyeY=y-.33;
+    const eyeY=(female?1.41:1.35)-rig.joint("Head").point.y;
+    glasses.position.x=0;
     for(const side of [-1,1]){
       const lens=new T.Mesh(new T.TorusGeometry(.119,.013,8,36),leather);
-      lens.position.set(.145*side,eyeY,.438);lens.rotation.y=side*.24;glasses.add(lens);
-      round(glasses,leather,.27*side,eyeY,.245,.016,.018,.34);
+      lens.position.set((female?.01:.016)+.164*side,eyeY,.42);lens.rotation.y=side*.24;glasses.add(lens);
+      round(glasses,leather,.28*side,eyeY,.235,.016,.018,.34);
     }
-    round(glasses,leather,0,eyeY,.466,.075,.018,.023);
+    round(glasses,leather,.01,eyeY,.448,.105,.018,.023);
     this.cap.add(crown,band);
     round(variant(3,0,this.cap),ivory,0,y+.055,.495,.14,.095,.035);
     round(variant(3,0,this.cap),this.fabric,0,y+.336,0,.08,.06,.08);

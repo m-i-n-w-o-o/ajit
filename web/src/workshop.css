@@ -1,0 +1,49 @@
+html body *:not(input,textarea){user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important}
+body :is(input,textarea){user-select:text!important;-webkit-user-select:text!important;-webkit-touch-callout:default}
+body:has(#panel[data-view=bag]:not(.hidden)) #world{right:54%;height:86%;top:7%;border-radius:20px}
+body:has(#panel[data-view=bag]:not(.hidden)) #game-shell{background:#f6f0e3}
+#overlay #panel.sheet[data-view=bag]:not(.hidden){width:50%;inset:calc(50% + 21px) max(18px,env(safe-area-inset-right)) auto auto;transform:translateY(-50%);height:min(350px,100dvh - 85px)}
+#overlay #panel.sheet[data-view=bag] nav.folders button{padding:3px;font-size:12px}
+#overlay #panel.sheet[data-view=bag] nav.folders svg{width:24px}
+#overlay #panel.sheet[data-view=bag] #panel-body{gap:5px}
+#overlay #panel.sheet[data-view=bag] .closet{padding:3px;gap:2px}
+#overlay #panel.sheet[data-view=bag] #pack-meter{gap:4px;padding:4px}
+#overlay #panel.sheet[data-view=bag] #pack-meter button{font-size:11px}
+#overlay #panel.sheet[data-view=bag] .stacks{gap:4px;grid-auto-rows:calc(25% - 3px)}
+#overlay #panel.sheet[data-view=bag] .stacks b{font-size:9px}
+#overlay #panel.sheet[data-view=bag] canvas#mannequin{height:60%}
+#exchange .identity{display:grid;grid-template-columns:37% minmax(0,1fr);gap:12px;align-items:center;height:100%}
+#exchange .identity canvas.full-body{width:100%;height:auto;float:none;margin:0}
+.worn{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:10px 0}
+.worn span{min-width:0;aspect-ratio:1;background:var(--linen);border-radius:14px;box-shadow:var(--tile)}
+#exchange .worn img{max-width:100%;width:100%;height:100%;object-fit:contain}
+.worn b{display:none}
+#exchange:has(.identity) output{display:none}
+dialog.decision,body dialog#studio{color:#61472f;background:var(--linen);border:6px solid #fbf7ed;border-radius:26px;box-shadow:var(--soft-edge);padding:12px;text-align:center}
+dialog.decision::backdrop,#studio::backdrop{background:#251d134d;backdrop-filter:blur(2px)}
+.decision button,#studio aside button,#studio select,#studio input,#arrange{border:none;padding:8px 12px;background:var(--moss);border-radius:12px;color:white;font:700 13px system-ui;margin:3px}
+.decision button:first-of-type,#studio select,#studio input{background:#fffcf4;color:#61472f;box-shadow:var(--tile);max-width:100%}
+#studio[open]{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;width:min(710px,87vw);height:min(515px,100dvh - 70px);margin:auto;top:42px;overflow:visible}
+#studio nav.folders{display:flex;gap:8px;position:absolute;align-items:flex-end;left:18px;bottom:100%}
+#studio nav.folders button{position:relative;flex:none;padding-inline:14px}
+#studio .shut{position:absolute;right:-12px;top:-12px;box-shadow:var(--tile);border-radius:50%;background:var(--linen);width:34px;height:34px;font-size:24px}
+#studio aside{display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;gap:5px;font-size:13px}
+#studio label input{width:60px}
+#studio output{color:#9e3921}
+.catalogue,.layout{display:grid;grid-template:repeat(3,1fr)/repeat(4,1fr);min-height:0;gap:7px}
+.layout{grid-template:repeat(11,1fr)/repeat(11,1fr);gap:2px;height:100%;aspect-ratio:1;max-width:100%;justify-self:center}
+#studio :is(.catalogue,.layout) button{display:grid;position:relative;place-items:center;background:#f0e8db;border:2px solid var(--linen-hi);padding:0;min-height:0;min-width:0;border-radius:15%;box-shadow:var(--tile);overflow:hidden}
+#studio .catalogue [aria-pressed=true]{outline:3px solid #819869}
+#studio .layout .rim{background:#c7b18b}
+#studio .layout .hole{outline:2px solid #477251;color:#315b3e;z-index:1}
+.layout b{position:absolute;right:1px;bottom:0;color:#5f4324;background:#fff9;font-size:10px}
+.piece,.coil{display:block;aspect-ratio:1;height:100%;max-width:100%;border-radius:14%;background-repeat:no-repeat}
+.piece.outer{background-image:url(../../docs/design/furniture-exterior-stairs-v1.png);background-size:563%}
+.piece.inner{background-image:url(../../docs/design/furniture-interior-v1.png);background-size:415%}
+#studio aside .piece{height:min(53%,26vw);flex:none}
+.coil{width:65px;height:65px;background:url(../../docs/design/climbing-rope-v1.png) 98% center/206% auto}
+.buy-rope{display:flex;align-items:center;gap:8px;width:100%}
+#arrange{display:none}
+#overlay.building #arrange{display:block;position:absolute;top:8px;left:calc(50% + 64px);z-index:15;pointer-events:auto}
+body #overlay:has(#panel[data-view=bag]:not(.hidden)),body #overlay:has(#panel[data-view=bag]:not(.hidden)) .scrim{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+#overlay #panel .buy-rope{background:var(--linen);color:var(--grove);font:700 14px system-ui;border:3px solid var(--linen-hi);border-radius:18px;box-shadow:var(--tile);padding:5px 12px}

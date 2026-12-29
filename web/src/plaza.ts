@@ -1,7 +1,7 @@
 import * as T from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 
-export type Service="shop"|"bank"|"estate";
+export type Service="shop"|"bank"|"estate"|"auction"|"furniture";
 export function lettering(text:string,w:number,h:number,bg:string,fg="#ffffff"){
   const canvas=document.createElement("canvas");
   canvas.width=512;canvas.height=Math.round(512*h/w);
@@ -85,11 +85,11 @@ export function gate(){
   return group;
 }
 
-export function estate(){
+export function estate(title="아지트 부동산",trim="#345f59"){
   const {box,finish}=architecture();
   const group=new T.Group();group.name="estate";group.position.set(-21,.04,-13);
   box("#efdcc3",0,2,0,11,4,8);
-  box("#345f59",0,4.16,0,11.6,.34,8.6);
+  box(trim,0,4.16,0,11.6,.34,8.6);
   box("#f8f0de",0,4.45,0,10.9,.24,7.92);
   for(const x of [-3.32,0,3.32]){
     box("#476262",x,1.45,4.02,2.92,2.87,.11);
@@ -97,9 +97,9 @@ export function estate(){
     box("#f7f1e1",x,1.6,4.16,.095,2.38,.05);
     if(x)box("#669359",x,.46,4.21,3,.56,.44);
   }
-  for(let i=-12;i<=12;i++)box(i%2?"#f8f2d7":"#4c9580",i*.44,3.04,4.43,.44,.22,1.02);
+  for(let i=-12;i<=12;i++)box(i%2?"#f8f2d7":trim,i*.44,3.04,4.43,.44,.22,1.02);
   group.add(finish());
-  const sign=lettering("아지트 부동산",5.3,1,"#18493f");sign.position.set(0,3.7,4.34);
+  const sign=lettering(title,5.3,1,trim);sign.position.set(0,3.7,4.34);
   group.add(sign);
   return group;
 }

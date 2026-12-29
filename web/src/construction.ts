@@ -2,7 +2,7 @@ import {brickIcon} from "./clay";
 import {sound} from "./sound";
 import * as T from "three";
 import {bricks,goods,type Kind} from "./economy";
-import {MAX_LAYERS,DX,DY,snapCell,FINE_X,FINE_Z,footprint,LAYER,floorY,legacyCells,snapped,center} from "./grid";
+import {lintel,MAX_LAYERS,DX,DY,snapCell,FINE_X,FINE_Z,footprint,LAYER,floorY,legacyCells,snapped,center} from "./grid";
 import {TEMP_DEV_CONTROLS,finishes,type Family} from "./family";
 import type {AjitWorld} from "./world";
 
@@ -116,7 +116,7 @@ export class Construction {
     this.bar.classList.remove("open");
   }
   private supported(id:number){
-    return id>=0&&id<LAYER*MAX_LAYERS&&(id<LAYER||this.index.has(id-LAYER));
+    return id>=0&&id<LAYER*MAX_LAYERS&&(id<LAYER||lintel(id)||this.index.has(id-LAYER));
   }
   update(camera:T.PerspectiveCamera,player:T.Vector3,building:boolean){
     const plot=this.family.plot;
@@ -171,7 +171,8 @@ export class Construction {
     });
     for(const op of ["place","replace","remove"])this.bar.querySelector("[data-op="+op+"]")!.setAttribute("aria-pressed",String(op===this.mode));
     if(TEMP_DEV_CONTROLS){
-      this.bar.querySelector<HTMLButtonElement>("[data-op=fill]")!.disabled=this.family.complete;
+      const fill=this.bar.querySelector<HTMLButtonElement>("[data-op=fill]")!;
+      const floors=this.family.floors;fill.disabled=floors>=5;fill.textContent=floors===5?"5층 완공":"[임시] "+(floors+1)+"층 완공";
       this.bar.querySelectorAll<HTMLButtonElement>("[data-finish]").forEach(b=>
         b.setAttribute("aria-pressed",String(this.family.state.finish===Number(b.dataset.finish))));
     }
@@ -196,11 +197,12 @@ export class Construction {
     const id=op==="place"?this.target:this.hit,i=this.index.get(id);
     if(!this.family.ownsPlot()||s.plot!==this.plot||!this.bar.classList.contains("open"))return;
     if(op==="place"){
+      if(Math.floor(id/LAYER)>=32*(this.family.floors+1))return this.inventory.notify("아래층 외벽 32단을 먼저 완성하세요");
       if(!this.ghost.visible||!this.supported(id)||i!==undefined||this.status)
         return this.inventory.notify(this.status||"쌓을 수 없는 칸이에요");
     }else if(i===undefined)return this.inventory.notify(this.prompt());
     if(op==="remove"&&i!==undefined){
-      if(this.index.has(id+LAYER))return this.inventory.notify("위쪽 벽돌부터 삭제하세요");
+      if(this.index.has(id+LAYER)&&!lintel(id+LAYER))return this.inventory.notify("위쪽 벽돌부터 삭제하세요");
       s.cells??=legacyCells(s.wall.length);s.cells.splice(i,1);
       s.wall=s.wall.slice(0,i)+s.wall.slice(i+1);this.family.save();return;
     }

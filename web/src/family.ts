@@ -3,7 +3,7 @@ import {isAdmin} from "./wardrobe";
 import {sound} from "./sound";
 import {ledger,settle,submit,type Ledger,type Choice} from "./estate";
 import {bricks,goods,won} from "./economy";
-import {legacyCells,LAYER,center,FIRST_FLOOR,cell} from "./grid";
+import {legacyCells,LAYER,center,FIRST_FLOOR,cell,finished,endCourse} from "./grid";
 import {icon} from "./inventory";
 import qr from "qrcode-generator";
 
@@ -29,6 +29,8 @@ export const stores:Store[]=[
 
 type Coupon={id:string;issued:number;used:boolean};
 export interface FamilyState {
+  ownerName?:string;levels?:Record<string,number>;
+  decor?:import("./decor").Layout[];
   created?:boolean;warehouse?:number[];gridVersion?:number;settled?:number;net?:number;
   canBuild?:Record<string,boolean>;familyNameChangeCount?:number;
   finish?:number;
@@ -85,7 +87,7 @@ export class Family {
       ticket:false,plot:"",base:profile.nickname+"팸",trade:false,storeId:"",consentStatus:"off",
       approval:false,requests:[],members:[],wall:"",coupons:{}
     };
-    this.personal.net=savedNet;
+    this.personal.ownerName=this.nickname;this.personal.net=savedNet;
     this.migrate(this.personal);
     if(this.personal.plot)this.personal.created=true;
     const book=this.book();
@@ -133,7 +135,7 @@ export class Family {
     const other:FamilyState=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
     if(!other)return "선점 부지";
     const shop=stores.find(s=>s.storeId===other.storeId&&s.consentStatus==="approved");
-    return other.trade&&other.wall.length>=BRICKS_PER_FLOOR&&other.consentStatus==="approved"&&shop?shop.name:other.base;
+    return other.trade&&finished(other.cells??legacyCells(other.wall.length))>0&&other.consentStatus==="approved"&&shop?shop.name:other.base;
   }
   private occupancy(){
     this.joined=undefined;
@@ -151,7 +153,7 @@ export class Family {
     if(plot.ownerId===this.key)return this.state.plot===plot.id&&this.complete;
     try{
       const other:FamilyState=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
-      return other?.plot===plot.id&&other.wall.length>=BRICKS_PER_FLOOR;
+      return other?.plot===plot.id&&finished(other.cells??legacyCells(other.wall.length))>0;
     }catch{return false}
   }
   // Local preview only. Resolve the owner from the channel, not the caller.
@@ -160,12 +162,21 @@ export class Family {
     if(!owner?.startsWith("ajit.phase1.fam."))return false;
     try{
       const building:FamilyState=JSON.parse(localStorage.getItem(owner)??"null");
-      if(!building||building.plot!==plotId||building.wall.length<BRICKS_PER_FLOOR)return false;
+      if(!building||building.plot!==plotId||!finished(building.cells??legacyCells(building.wall.length)))return false;
       if(owner===this.key)return this.state.plot===plotId&&this.complete;
       return !this.personal.plot&&building.members.includes(this.nickname);
     }catch{return false}
   }
-  get complete(){return this.state.wall.length>=BRICKS_PER_FLOOR}
+  recordLevel(level:number){
+    const s=this.state;if(!s.created||s.levels?.[this.nickname]===level)return;
+    const key=this.joined?this.plot?.ownerId:this.key;
+    if(!key)return;
+    const saved:FamilyState=JSON.parse(localStorage.getItem(key)??"null")??s;
+    s.levels=saved.levels={...saved.levels,[this.nickname]:level};
+    localStorage.setItem(key,JSON.stringify(saved));
+  }
+  get floors(){return finished(this.state.cells??legacyCells(this.state.wall.length))}
+  get complete(){return this.floors>0}
   get store(){return stores.find(s=>s.storeId===this.state.storeId)}
   get linked(){return this.complete&&this.state.consentStatus==="approved"&&this.store?.consentStatus==="approved"?this.store:undefined}
   get name(){return this.state.trade&&this.linked?this.linked.name:this.state.base}
@@ -176,8 +187,8 @@ export class Family {
       if(!p||!this.ownsPlot())return;
       const owner=this.snapshot(p)!;
       if(!owner.canBuild?.[this.nickname]||!owner.members.includes(this.nickname))return;
-      const {wall,cells,legacyCount,finish,warehouse,gridVersion}=this.state;
-      localStorage.setItem(p.ownerId!,JSON.stringify(Object.assign(owner,{wall,cells,legacyCount,finish,warehouse,gridVersion})));
+      const {wall,cells,legacyCount,finish,warehouse,gridVersion,decor}=this.state;
+      localStorage.setItem(p.ownerId!,JSON.stringify(Object.assign(owner,{wall,cells,legacyCount,finish,warehouse,gridVersion,decor})));
     }else localStorage.setItem(this.key,JSON.stringify(this.state));
     this.hooks.sync();
   }
@@ -256,7 +267,7 @@ export class Family {
       this.migrate(s);
       if(c.lost){
         for(const digit of s.wall)s.warehouse![+digit]++;
-        Object.assign(s,{wall:"",cells:[],finish:undefined,legacyCount:0});
+        Object.assign(s,{wall:"",cells:[],decor:[],finish:undefined,legacyCount:0});
       }
       s.plot=c.plot;s.settled=c.round;s.created=true;
       localStorage.setItem(key,JSON.stringify(s));
@@ -445,28 +456,15 @@ export class Family {
     const s=this.state;
     if(action==="clear"){
       if(!confirm("이 부지의 건물과 벽돌을 모두 삭제할까요? 팸과 부지 소유권은 유지돼요."))return;
-      Object.assign(s,{wall:"",cells:[],legacyCount:0,finish:undefined});
+      Object.assign(s,{wall:"",cells:[],decor:[],legacyCount:0,finish:undefined});
     }else if(action==="paint"){
       if(finish!==undefined&&!finishes[finish])return;
       s.finish=finish;
-    }else if(!this.complete){
-      // Keep hand-placed cells and fill only supported columns in the test shortcut.
-      if(s.cells){
-        const occupied=new Set(s.cells);
-        for(const id of legacyCells(BRICKS_PER_FLOOR+500)){
-          if(s.cells.length>=BRICKS_PER_FLOOR)break;
-          // The timber lintel supports the first course spanning the doorway.
-          const lintel=Math.floor(id/LAYER)===17&&center(id).z>5.5&&Math.abs(center(id).x)<1.2;
-          if(id>=0&&!occupied.has(id)&&(id<LAYER||lintel||occupied.has(id-LAYER))){
-            s.cells.push(id);occupied.add(id);
-          }
-        }
-        // Finish with a supported floor inside the wall ring.
-        for(let id=0;s.cells.length<BRICKS_PER_FLOOR&&id<LAYER;id++){
-          if(!occupied.has(id)&&Math.abs(center(id).x)<5&&Math.abs(center(id).z)<5)s.cells.push(id);
-        }
-        s.wall=s.wall.padEnd(s.cells.length,"012345");
-      }else s.wall=s.wall.padEnd(BRICKS_PER_FLOOR,"012345");
+    }else if(this.floors<5){
+      s.cells??=legacyCells(s.wall.length);
+      const occupied=new Set(s.cells);
+      for(const id of legacyCells(endCourse(this.floors+1)))if(!occupied.has(id))s.cells.push(id);
+      s.wall=s.wall.padEnd(s.cells.length,"012345");
     }
     this.save();
   }
