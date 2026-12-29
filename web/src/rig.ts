@@ -116,9 +116,9 @@ export class Rig {
   }
 
   // Two-link IK in the vehicle frame. Keep knees forward and elbows out.
-  ride(angle:number,radius:number){
+  ride(angle:number,radius:number,passenger=false){
     this.reset();
-    this.shiftHip(.785-this.hipHeight);
+    this.shiftHip((passenger?.855:.785)-this.hipHeight);
     this.turn("Spine",.12);
     this.turn("Neck",-.1);
     const frame=this.model.parent!;
@@ -136,6 +136,12 @@ export class Rig {
       const reach=(limbs:string[],goal:T.Vector3,pole:T.Vector3)=>{
         const [a,b,c]=limbs.map(l=>this.joint(side+l).bone);
         const start=position(a),mid=position(b),end=position(c);
+        // A passenger wraps both elbows outside the driver's waist.
+        if(passenger&&limbs[0]==="Arm"){
+          const scale=clamp(start.distanceTo(goal)*1.09/(start.distanceTo(mid)+mid.distanceTo(end)),1,1.95);
+          b.position.multiplyScalar(scale);c.position.multiplyScalar(scale);
+          a.updateMatrixWorld(true);mid.copy(position(b));end.copy(position(c));
+        }
         const upper=start.distanceTo(mid),lower=mid.distanceTo(end);
         const axis=goal.clone().sub(start);
         const d=clamp(axis.length(),Math.abs(upper-lower)+.0001,upper+lower-.0001);
@@ -149,8 +155,8 @@ export class Rig {
         orient(b,position(c).sub(joint),goal.sub(joint));
         c.quaternion.copy(b.getWorldQuaternion(new T.Quaternion()).invert().multiply(rest));
       };
-      reach(["UpLeg","Leg","Foot"],new T.Vector3(s*.175,.465+s*radius*Math.cos(angle),.075+s*radius*Math.sin(angle)),new T.Vector3(.14*s,0,1));
-      reach(["Arm","ForeArm","Hand"],new T.Vector3(s*.26,1.045,.29),new T.Vector3(s*.55,-1,0));
+      reach(["UpLeg","Leg","Foot"],new T.Vector3(s*(passenger?.24:.175),.465+s*radius*Math.cos(angle),.075+s*radius*Math.sin(angle)),new T.Vector3(.14*s,0,1));
+      reach(["Arm","ForeArm","Hand"],passenger?new T.Vector3(s*.2,.96,.665):new T.Vector3(s*.26,1.045,.29),passenger?new T.Vector3(s,-.32,0):new T.Vector3(s*.55,-1,0));
     }
   }
 

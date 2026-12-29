@@ -2,17 +2,26 @@ import {ChibiCharacter} from "./character";
 import type {Person} from "./market";
 import type {Scene} from "three";
 
-type Presence={person:Person;x:number;y:number;z:number;yaw:number};
+type Presence={motor:boolean;passenger:string;person:Person;x:number;y:number;z:number;yaw:number};
 export class Neighbours {
   private bus?:BroadcastChannel;
   private peers=new Map<string,{doll:ChibiCharacter;person:Person;last:number}>();
+  passenger="";
+  driver="";
+  private riders=new Map<string,string>();
   private sent=-Infinity;
-  constructor(region:string,scene:Scene,me:string){
+  constructor(region:string,scene:Scene,private me:string,private player:ChibiCharacter){
     if(typeof BroadcastChannel==="undefined")return;
     this.bus=new BroadcastChannel("ajit.presence."+region);
-    this.bus.onmessage=({data}:{data:Presence})=>{
+    this.bus.onmessage=({data})=>{
+      if(data.to===this.me&&data.action==="board"&&this.player.motor&&!this.passenger){
+        const guest=this.peers.get(data.from);
+        if(guest&&confirm(guest.person.name+"님을 뒷자리에 태울까요?"))this.passenger=data.from;
+      }
+      if(data.to===this.me&&data.action==="exit"&&this.passenger===data.from)this.passenger="";
+      if(!data.person)return;
       const {person,x,y,z,yaw}=data;
-      if(person.id===me||!person.id.startsWith("ajit.phase1.fam.")||![x,y,z,yaw].every(Number.isFinite))return;
+      if(person.id===this.me||!person.id.startsWith("ajit.phase1.fam.")||![x,y,z,yaw].every(Number.isFinite))return;
       let other=this.peers.get(person.id);
       if(!other){
         const doll=new ChibiCharacter(person.gender,false);
@@ -22,16 +31,35 @@ export class Neighbours {
       other.last=performance.now();other.person=person;
       other.doll.root.position.set(x,y,z);other.doll.root.rotation.y=yaw;
       other.doll.wear(person.gear);
+      if(other.doll.motor!==data.motor)other.doll.mount(data.motor?1:undefined);
+      this.riders.set(person.id,data.motor?data.passenger:"");
+      if(data.passenger===this.me&&data.motor&&!this.player.motor)this.driver=person.id;
+      else if(this.driver===person.id){this.driver="";this.player.endRide()}
     };
+  }
+  get driverDoll(){return this.peers.get(this.driver)?.doll}
+  canBoard(id:string){return this.peers.get(id)?.doll.motor&&!this.riders.get(id)}
+  board(to:string){this.bus?.postMessage({action:"board",to,from:this.me})}
+  exit(){
+    if(this.driver)this.bus?.postMessage({action:"exit",to:this.driver,from:this.me});
+    this.driver="";this.passenger="";this.player.endRide();
+  }
+  seat(){
+    for(const [id,rider] of this.riders){
+      const driver=this.peers.get(id)?.doll;
+      if(driver&&rider)this.peers.get(rider)?.doll.sitBehind(driver);
+    }
+    this.peers.get(this.passenger)?.doll.sitBehind(this.player);
+    if(this.driverDoll)this.player.sitBehind(this.driverDoll);
   }
   get roots(){return Array.from(this.peers.values(),p=>p.doll.root)}
   get people(){return Array.from(this.peers.values(),p=>p.person)}
   update(now:number,dt:number,person:()=>Person,pose:{x:number;y:number;z:number;yaw:number},indoors:boolean){
-    if(!indoors&&now-this.sent>500){
-      this.sent=now;this.bus?.postMessage({person:person(),...pose});
+    if(!indoors&&now-this.sent>(this.player.motor?75:500)){
+      this.sent=now;this.bus?.postMessage({person:person(),motor:this.player.motor,passenger:this.passenger,...pose});
     }
     for(const [id,p] of this.peers){
-      if(now-p.last>4000){p.doll.root.removeFromParent();this.peers.delete(id)}
+      if(now-p.last>4000){p.doll.root.removeFromParent();this.peers.delete(id);this.riders.delete(id);if(this.passenger===id)this.passenger="";if(this.driver===id)this.exit()}
       else p.doll.update(dt,now,0,true);
     }
   }

@@ -1,64 +1,73 @@
 import {Vector3} from "three";
 import type {AjitWorld} from "./world";
 
-// Search on the ground, then remove grid turns only along clear sight lines.
+// Shared with the street atlas. The paved plaza is a pedestrian zone.
+export const rings=[52,80,111];
+export function road(x:number,z:number){
+  const r=Math.max(Math.abs(x),Math.abs(z));
+  return r<=40||Math.min(Math.abs(x),Math.abs(z))<=3||
+    rings.some(edge=>Math.abs(r-edge)<=(edge===111?1:3));
+}
 export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3,exact=false){
-  const limit=world.limit, size=2*limit+1;
+  const limit=world.limit,size=limit*2+1,total=size*size;
   const id=(x:number,z:number)=>(z+limit)*size+x+limit;
   const point=(i:number)=>new Vector3(i%size-limit,0,Math.floor(i/size)-limit);
-  const clear=(a:Vector3,b:Vector3)=>{
-    const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.15);
-    for(let k=1;k<=n;k++){
-      if(world.blocked(a.x+(b.x-a.x)*k/n,a.z+(b.z-a.z)*k/n,0,.35))return false;
+  const cache=new Int8Array(total);
+  const inside=(p:typeof world.plots[number],x:number,z:number)=>Math.abs(x-p.x)<7.45&&Math.abs(z-p.z)<7.45;
+  let exitLot=world.plots.find(p=>inside(p,start.x,start.z));
+  const safe=(x:number,z:number)=>!world.blocked(x,z,0,.5)&&
+    !world.plots.some(p=>p!==exitLot&&inside(p,x,z));
+  const open=(i:number)=>{
+    if(!cache[i]){
+      const p=point(i);
+      cache[i]=safe(p.x,p.z)?1:-1;
     }
-    return true;
+    return cache[i]>0;
   };
-  const prev=new Int32Array(size*size).fill(-1);
-  // Visit cells nearest the selected cliff first. Keep the remaining
-  // frontier so a dead end can still be escaped without a new search.
+  const prev=new Int32Array(total).fill(-1);
   const queue:number[]=[];
-  const rank=new Float32Array(size*size);
-  function enqueue(i:number){
-    rank[i]=point(i).distanceToSquared(target);
-    let pos=queue.length;
-    while(pos>0&&rank[queue[pos-1]]<rank[i]){
-      queue[pos]=queue[pos-1];
-      pos--;
+  // An off-road start may only approach the nearest public lane. Once on
+  // the network, never leave it, even when the pin is inside a private lot.
+  for(let x=Math.floor(start.x);x<=Math.ceil(start.x);x++)
+    for(let z=Math.floor(start.z);z<=Math.ceil(start.z);z++){
+      const i=id(x,z);
+      if(!open(i)||!safe((x+start.x)/2,(z+start.z)/2))continue;
+      prev[i]=-2;queue.push(i);
     }
-    queue[pos]=i;
-  }
-  for(let x=Math.floor(start.x)-1;x<=Math.ceil(start.x)+1;x++)
-    for(let z=Math.floor(start.z)-1;z<=Math.ceil(start.z)+1;z++){
-      if(world.blocked(x,z,0,.46)||!clear(start,new Vector3(x,0,z)))continue;
-      prev[id(x,z)]=-2;
-      enqueue(id(x,z));
-    }
-  while(queue.length){
-    const i=queue.pop()!,p=point(i);
-    if(exact ? p.distanceTo(target)<1.6&&clear(p,target) : p.distanceTo(target)<=3.4){
-      const path:Vector3[]=[];
-      for(let j=i;j>=0;j=prev[j])path.push(point(j));
-      const result:Vector3[]=[];
-      let from=start;
-      for(let j=path.length-1;j>=0;){
-        let next=j;
-        while(next>0&&clear(from,path[next-1]))next--;
-        from=path[next];
-        result.push(from);
-        j=next-1;
-      }
-      if(exact)result.push(target.clone());
-      return result;
-    }
-    for(const j of [i-1,i+1,i-size,i+size]){
+  const next=(i:number,lanes:boolean)=>{
+    const p=point(i);
+    for(const j of [i+1,i-1,i+size,i-size]){
       if(prev[j]!==-1)continue;
       const q=point(j);
-      if(Math.abs(q.x-p.x)>1)continue;
-      if(world.blocked(q.x,q.z,0,.46)){prev[j]=-2;continue}
-      if(!clear(p,q))continue;
-      prev[j]=i;
-      enqueue(j);
+      if(Math.abs(q.x-p.x)>1||lanes&&!road(q.x,q.z)||!open(j)||!safe((p.x+q.x)/2,(p.z+q.z)/2))continue;
+      prev[j]=i;queue.push(j);
     }
+  };
+  let first=-1;
+  for(let k=0;k<queue.length;k++){
+    const i=queue[k],p=point(i);
+    if(road(p.x,p.z)){first=i;break}
+    next(i,false);
   }
-  return [];
+  if(first<0)return [];
+  const approach:number[]=[];
+  for(let i=prev[first];i>=0;i=prev[i])approach.push(i);
+  exitLot=undefined;cache.fill(0);prev.fill(-1);prev[first]=-2;
+  queue.length=0;queue.push(first);
+  let best=-1,dist=Infinity;
+  // Unit-cost shortest paths. A blocked pin resolves to its nearest public approach.
+  for(let k=0;k<queue.length;k++){
+    const i=queue[k],p=point(i),d=Math.hypot(p.x-target.x,p.z-target.z);
+    if(d<dist){dist=d;best=i}
+    if(d<=(exact?.71:3.3))break;
+    next(i,true);
+  }
+  if(!exact&&dist>3.5)return [];
+  const path:Vector3[]=[];
+  for(let i=best;i>=0;i=prev[i]){
+    const p=point(i),last=path.at(-1),before=path.at(-2);
+    if(last&&before&&((p.x===last.x&&last.x===before.x)||(p.z===last.z&&last.z===before.z)))path.pop();
+    path.push(p);
+  }
+  return [...approach.reverse().map(point),...path.reverse()];
 }

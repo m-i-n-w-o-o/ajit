@@ -23,7 +23,7 @@ export function watchUpdates(){
       announced=latest.bundle;
       const d=document.createElement("dialog");
       d.id="update-dialog";
-      d.innerHTML='<h2>새 업데이트가 있어요</h2><strong></strong><p></p><footer><button>나중에</button><button>업데이트하기</button></footer>';
+      d.innerHTML='<div class="folder-title">업데이트</div><h2>새 업데이트가 있어요</h2><strong></strong><p></p><footer><button>나중에</button><button>업데이트하기</button></footer>';
       d.querySelector("strong")!.textContent="v"+latest.version+" · "+latest.bundle;
       d.querySelector("p")!.textContent=latest.notes;
       const [later,apply]=d.querySelectorAll("button");

@@ -1,3 +1,4 @@
+import {plotPrefix,routeProfile,transferPlot} from "./servers";
 import {isAdmin} from "./wardrobe";
 import {sound} from "./sound";
 import {legacyCells,LAYER,center} from "./grid";
@@ -30,7 +31,7 @@ export interface FamilyState {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -44,8 +45,15 @@ export class Family {
   private nickname:string;
   constructor(profile:Profile,private plots:Plot[],private hooks:Hooks){
     this.nickname=profile.nickname;
-    this.region="ajit.phase1.fam."+profile.province+"."+profile.city+".";
-    this.key=this.region+localStorage.getItem("ajit.phase1.session")+"."+profile.nickname;
+    const plan=routeProfile(profile);
+    this.region=plotPrefix(plan.to);
+    const legacy="ajit.phase1.fam."+profile.province+"."+profile.city+".";
+    this.key=legacy+localStorage.getItem("ajit.phase1.session")+"."+profile.nickname;
+    plan.profile.family??=this.read();
+    const oldLease=legacy+plan.profile.family?.plot;
+    transferPlot(plan,this.key,plots.map(p=>p.id));
+    if(localStorage.getItem(oldLease)===this.key)localStorage.removeItem(oldLease);
+    Object.assign(profile,plan.profile);
     this.state=profile.family??this.read()??{
       ticket:false,plot:"",base:profile.nickname+"팸",trade:false,storeId:"",consentStatus:"off",
       approval:false,requests:[],members:[],wall:"",coupons:{}
@@ -84,7 +92,7 @@ export class Family {
     };
     this.occupancy();
     window.addEventListener("storage",e=>{
-      if(!e.key?.startsWith(this.region))return;
+      if(!e.key?.startsWith(this.region)&&!e.key?.startsWith("ajit.phase1.fam."))return;
       if(e.key===this.key)this.state=this.read();
       this.occupancy();this.hooks.sync();
     });
@@ -92,7 +100,7 @@ export class Family {
   ownerName(plot:Plot){
     if(!plot.ownerId)return "";
     if(plot.ownerId===this.key)return this.name;
-    if(!plot.ownerId.startsWith(this.region))return "선점 부지";
+    if(!plot.ownerId.startsWith("ajit.phase1.fam."))return "선점 부지";
     const other:FamilyState=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
     if(!other)return "선점 부지";
     const shop=stores.find(s=>s.storeId===other.storeId&&s.consentStatus==="approved");
@@ -103,7 +111,7 @@ export class Family {
   }
   get plot(){return this.plots.find(p=>p.id===this.state.plot)}
   isFinished(plot:Plot){
-    if(!plot.ownerId?.startsWith(this.region))return false;
+    if(!plot.ownerId?.startsWith("ajit.phase1.fam."))return false;
     if(plot.ownerId===this.key)return this.state.plot===plot.id&&this.complete;
     try{
       const other:FamilyState=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
@@ -113,7 +121,7 @@ export class Family {
   // Local preview only. Resolve the owner from the channel, not the caller.
   canEnter(plotId:string){
     const owner=localStorage.getItem(this.region+plotId);
-    if(!owner?.startsWith(this.region))return false;
+    if(!owner?.startsWith("ajit.phase1.fam."))return false;
     try{
       const building:FamilyState=JSON.parse(localStorage.getItem(owner)??"null");
       if(!building||building.plot!==plotId||building.wall.length<BRICKS_PER_FLOOR)return false;
@@ -133,26 +141,29 @@ export class Family {
   private page(title:string,body:string){
     clearInterval(this.timer);
     this.dialog.classList.toggle("actions-drawer",title==="행동");
+    this.dialog.classList.remove("indexed");
     this.dialog.innerHTML=`<header><h2>${title}</h2>${btn("close","닫기")}</header><section>${body}</section>`;
     if(!this.dialog.open)this.dialog.showModal();
     this.dialog.scrollTop=0;
   }
-  menu(){
-    const row=(id:string,glyph:string,label:string,note:string)=>
-      `<button data-fam="${id}">${icon(glyph)}<span>${label}<small>${note}</small></span>${icon("next")}</button>`;
-    this.page("행동",`<h3>우리 동네</h3><div>
-      ${row("manage","group","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")}
-      ${row("estate","estate","부동산","부지 구매 · 선점 · 매매")}
-      ${row("region","estate","서버 변경","지역별 진행도 이어하기")}
-      ${row("ranking","star","랭킹","채널 순위")}</div>
-      <h3>교환과 수집</h3><div>
-      ${row("exchange","bag","상자 · 장비","재료 교환 및 세트 착용")}
-      ${row("catalog","star","아이템 도감","획득처와 확률")}
-      ${row("auction","ticket","경매장","등록 · 입찰 · 즉시구매")}
-      ${row("friends","group","친구 · 거래","프로필과 1:1 거래")}
-      ${isAdmin()?row("commands","star","운영자 명령어","채팅 단축어"):""}</div>
-      <h3>내 활동</h3><div>${row("wallet","ticket","내 쿠폰","발급 내역과 남은 시간")}</div>`);
-    this.dialog.querySelector("section")!.append(sound.controls());
+  menu(tab="프로필"){
+    const row=(id:string,label:string,note="")=>btn(id,label+(note?"<small>"+note+"</small>":""));
+    const panes:Record<string,string>={
+      프로필:row("me",escapeText(this.nickname),"내 프로필 · 장착 정보")+row("friends","친구 · 거래")+row("auction","경매장")+row("wallet","내 쿠폰"),
+      팸:row("manage","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")+row("estate","부동산","부지 구매 · 선점 · 매매"),
+      도감:row("catalog","통합 아이템 도감","6개 분류 · 수집률")+row("exchange","행운상자 · 장비","교환 · 개봉 · 장착"),
+      설정:row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
+      음량:"",
+      서버:row("region","서버 변경","상세 지역별 진행도 이어하기")
+    };
+    if(isAdmin())panes.운영자=row("commands","운영자 명령어","채팅 단축어");
+    if(!Object.hasOwn(panes,tab))return;
+    this.page("행동",'<h3>'+tab+'</h3>'+panes[tab]);
+    this.dialog.classList.add("indexed");
+    const nav=document.createElement("nav");
+    nav.innerHTML=Object.keys(panes).map(name=>btn("idx-"+name,name,name===tab)).join("");
+    this.dialog.append(nav);
+    if(tab==="음량")this.dialog.querySelector("section")!.append(sound.controls());
   }
   estate(){
     if(!this.hooks.nearEstate()){this.dialog.close();return}
@@ -234,8 +245,12 @@ export class Family {
   private async click(id:string,source:HTMLButtonElement){
     const s=this.state;
     this.remember();
+    if(id.startsWith("idx-"))return this.menu(id.slice(4));
+    if(id==="notice")return this.page("공지",'<article>광역 서버와 통합 도감, 오토바이 동승 기능이 추가됐어요.</article>'+btn("idx-설정","돌아가기"));
+    if(id==="camera"){this.dialog.close();return this.hooks.camera()}
+    if(id==="me"){this.dialog.close();return this.hooks.exchange("내 프로필")}
     if(id==="close")return this.dialog.close();
-    const tabs:Record<string,string>={exchange:"상자",catalog:"도감",auction:"경매장",friends:"친구",commands:"명령어"};
+    const tabs:Record<string,string>={exchange:"행운상자",catalog:"도감",auction:"경매장",friends:"친구",commands:"명령어"};
     if(tabs[id]){this.dialog.close();return this.hooks.exchange(tabs[id])}
     if(id==="region"){this.dialog.close();return this.hooks.region()}
     if(id==="ranking"){this.dialog.close();return this.hooks.rank()}

@@ -135,7 +135,11 @@ export class Appearance {
       const m=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,.065),material);
       m.position.set(x,y,z);group.add(m);return m;
     };
+    const leather=new T.MeshStandardMaterial({color:"#684539",roughness:.96});
+    const brass=new T.MeshStandardMaterial({color:"#ddae66",roughness:.82});
     this.cap.add(crown,band);
+    round(variant(3,0,this.cap),ivory,0,y+.055,.495,.14,.095,.035);
+    round(variant(3,0,this.cap),this.fabric,0,y+.336,0,.08,.06,.08);
     royal.crown(variant(3,3,this.cap),y);
     variant(3,0,this.cap).add(brim);
     const sunhat=new T.Mesh(new T.CylinderGeometry(.64,.66,.045,48),this.fabric);
@@ -160,7 +164,10 @@ export class Appearance {
       glove.scale.setScalar(1/hand.getWorldScale(new T.Vector3()).x);
       round(glove,this.trim[0],0,.04,0,.155,.18,.16);
     }
-    round(variant(8,0,trunk),this.trim[1],0,mid-.13,0,.61,.085,.48);
+    const belt=variant(8,0,trunk);
+    round(belt,this.trim[1],0,mid-.13,0,.61,.085,.48);
+    round(belt,brass,0,mid-.13,.26,.127,.096,.039);
+    for(const sign of [-1,1])round(variant(9,0,trunk),brass,sign*.08,mid+.173,.246,.021,.219,.021).rotation.z=-sign*.73;
     round(variant(9,0,trunk),this.trim[2],0,mid+.09,.26,.12,.14,.045);
     this.aura.rotation.x=Math.PI/2;this.aura.position.y=mid-.38;
     this.aura.visible=false;trunk.add(this.aura);
@@ -178,6 +185,17 @@ export class Appearance {
         }
       }
       round(coat,ivory,0,mid,.244,.017,.4,.015);
+      for(const sign of [-1,1]){
+        const sleeve=round(coat,this.coat,sign*.297,mid+.08,0,.16,.24,.29);
+        sleeve.rotation.z=sign*.38;
+        round(coat,ivory,sign*.091,mid+.18,.19,.16,.079,.081).rotation.z=sign*.5;
+        round(coat,this.coat,sign*.145,mid-.091,.207,.142,.106,.061);
+        round(bag,leather,sign*.145,mid,-.472,.048,.345,.055);
+        round(bag,brass,sign*.145,mid-.023,-.534,.066,.052,.025);
+      }
+      for(const dy of [-.12,-.022,.075])round(coat,brass,0,mid+dy,.26,.038,.038,.021);
+      round(bag,leather,0,mid+.235,-.305,.213,.125,.048);
+      round(bag,this.pack,0,mid+.079,-.435,.454,.149,.117);
       round(bag,this.pack,0,mid,-.32,.51+style*.04,.41+style*.081,.25);
       round(bag,this.pack,0,mid-.062,-.475,.39,.19,.099);
       if(style===1)for(const sign of [-1,1])round(bag,ivory,sign*.29,mid,-.34,.086,.25,.15);
@@ -202,7 +220,9 @@ export class Appearance {
       };
       part(width,.128,depth,.076,0,this.upper);
       part(width+.004,.037,depth+.003,.0185,0,sole);
-      for(const dz of [.005,.048])part(.115,.012,.017,.143,dz,sole);
+      part(width*.95,.072,.12,.094,depth*.365,sole);
+      part(width,.074,.07,.117,-depth*.41,this.upper);
+      for(const dz of [-.026,.012,.05])part(.115,.012,.017,.143,dz,sole);
       for(const style of [1,2]){
         const ankle=variant(0,style,shoe);
         round(ankle,this.upper,x,.14-point.y+style*.024,-.005,width,.079+style*.058,.198);

@@ -7,6 +7,7 @@ function stage(){
   const scene=new T.Scene();
   const light=new T.DirectionalLight(0xfff6ed,2.1);
   light.position.set(3,6,5);
+  const rim=new T.DirectionalLight(0xfff3db,1.25);rim.position.set(-3,2,-4);scene.add(rim);
   scene.add(light,new T.HemisphereLight(0xffffff,0xe2e4db,1.9));
   return scene;
 }
@@ -19,6 +20,14 @@ export class FittingRoom {
   private camera=new T.OrthographicCamera(-1,1,1,-1,.01,20);
   private dialog=document.createElement("dialog");
   private cache=new Map<number,string>();
+  private visible=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries){
+      if(!isIntersecting)continue;
+      this.visible.unobserve(target);
+      target.setAttribute("data-ready","");
+    }
+    this.paint();
+  },{rootMargin:"64px"});
   private drawing=false;
   private host?:HTMLElement;
   constructor(gender:Gender){
@@ -47,14 +56,15 @@ export class FittingRoom {
       group.add(copy);
     });
     scene.add(group);
-    group.rotation.y=(item.slot===6?1.23:item.slot>=4?Math.PI:0)-.47;
+    group.rotation.y=(item.slot===6?1.23:item.slot===4||item.slot===5?Math.PI:0)-.47;
+    group.updateMatrixWorld(true);
     const box=new T.Box3().setFromObject(group,true);
     const size=box.getSize(new T.Vector3());
     group.position.sub(box.getCenter(new T.Vector3()));
-    const r=Math.max(size.x,size.y+size.z*.27)*.59;
+    const r=Math.max(size.x,size.y+size.z*.27)*.65;
     const camera=new T.OrthographicCamera(-r,r,r,-r,.01,10);
     camera.position.set(0,1.2,5);camera.lookAt(0,0,0);
-    this.renderer.setSize(112,112,false);
+    this.renderer.setSize(168,168,false);
     this.renderer.render(scene,camera);
     return this.renderer.domElement.toDataURL();
   }
@@ -63,13 +73,21 @@ export class FittingRoom {
     if(!host)return;
     this.host=host;
     await this.doll.ready;
+    if(this.host!==host)return;
+    this.visible.disconnect();
+    host.querySelectorAll("img[data-thumb]:not([src])").forEach(el=>this.visible.observe(el));
+  }
+  private paint(){
+    const host=this.host;
+    if(!host)return;
     if(this.drawing||this.dialog.open)return;
     this.drawing=true;
     const next=()=>{
       this.drawing=false;
-      if(this.dialog.open||host.closest(".hidden"))return;
+      if(host!==this.host)return this.paint();
+      if(this.dialog.open||host.closest(".hidden")||host.matches("dialog:not([open])"))return;
       let generated=0;
-      for(const image of host.querySelectorAll<HTMLImageElement>("img[data-thumb]:not([src])")){
+      for(const image of host.querySelectorAll<HTMLImageElement>("img[data-ready]:not([src])")){
         const id=Number(image.dataset.thumb);
         if(!this.cache.has(id)){
           if(generated++>=3){this.drawing=true;requestAnimationFrame(next);return}
@@ -88,11 +106,11 @@ export class FittingRoom {
     next.selected[item.slot]=id;next.equipped[item.slot]=true;
     this.doll.mount(item.slot===6?item.style:undefined);
     this.doll.wear(next);
-    this.doll.root.rotation.y=item.slot===6?1.23:item.slot>=4?Math.PI:0;
+    this.doll.root.rotation.y=item.slot===6?1.23:item.slot===4||item.slot===5?Math.PI:0;
     this.doll.update(0,0,0,true);
     const d=this.dialog;
     d.innerHTML=`<div class="model" aria-label="좌우로 드래그해 회전"></div><section>
-      <button class="dismiss" aria-label="닫기">×</button><small>미리 착용 · 좌우로 회전</small>
+      <button class="dismiss" aria-label="닫기">×</button><small class="folder-title">미리 착용 · 좌우로 회전</small>
       <h2>${item.name}</h2><p>${item.option}</p><strong>${won(item.price)}</strong>
       ${owned?"<p>보유 중</p>":`<h3>구매하시겠습니까?</h3><p>구매 후 잔액　${won(money-item.price)}</p>`}
       <footer><button>취소</button><button class="accept" ${!owned&&item.price>money?"disabled":""}>${owned?(active?"해제":"장착"):"구매"}</button></footer></section>`;
@@ -124,7 +142,7 @@ export class FittingRoom {
 export function confirmPurchase(name:string,price:number,money:number,accept:()=>void){
   const d=document.createElement("dialog");
   d.className="purchase";
-  d.innerHTML=`<h2>구매하시겠습니까?</h2><p>${name} · ${won(price)}</p>
+  d.innerHTML=`<div class="folder-title">구매 확인</div><h2>구매하시겠습니까?</h2><p>${name} · ${won(price)}</p>
     <p>구매 후 잔액　${won(money-price)}</p><footer><button>취소</button><button class="accept" ${price>money?"disabled":""}>구매</button></footer>`;
   document.body.append(d);
   d.onclose=()=>d.remove();

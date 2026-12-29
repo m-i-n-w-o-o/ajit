@@ -39,6 +39,7 @@ export class Onboarding{
         <div role="progressbar" aria-label="로딩" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
       </section>
       <section class="auth-card">
+        <nav class="folders"><button data-auth="login" aria-pressed="true">로그인</button><button data-auth="join" aria-pressed="false">회원가입</button></nav>
         <h1>간편하게 시작하기</h1>
         ${providers.map((id,i)=>`<button data-provider="${id}">${logos[i]}${loginLabels[i]}</button>`).join("")}
         <small>만 14세 이상 · 이용약관 · 개인정보처리방침</small>
@@ -60,11 +61,18 @@ export class Onboarding{
     document.querySelector("#game-shell")!.append(this.root);
     document.querySelector<HTMLElement>("#overlay")!.inert=true;
 
+    let joining=false;
+    const tabs=this.root.querySelectorAll<HTMLButtonElement>("[data-auth]");
+    for(const tab of tabs)tab.onclick=()=>{
+      joining=tab.dataset.auth==="join";
+      for(const b of tabs)b.setAttribute("aria-pressed",String(b===tab));
+      this.get(".auth-card h1").textContent=joining?"내 캐릭터 만들기":"간편하게 시작하기";
+    };
     this.root.querySelectorAll<HTMLButtonElement>("[data-provider]").forEach((button,i)=>{
       button.onclick=async()=>{
         const card=this.get(".auth-card");
         card.inert=true;
-        try{this.id=await this.auth.signIn(providers[i]);await this.resume()}
+        try{this.id=await this.auth.signIn(providers[i]);await this.resume(joining)}
         catch{this.error()}finally{card.inert=false}
       };
     });
@@ -142,12 +150,12 @@ export class Onboarding{
     }catch{this.error()}
   }
 
-  private async resume(){
+  private async resume(joining=false){
     if(!this.id){this.root.dataset.stage="login";return}
     const {profile,pending}=readState(this.id);
     if(profile){this.enter(profile);return}
     // Only the local adapter can skip registration. Keep explicit channel resets.
-    if(this.auth===previewAuth&&!pending){
+    if(this.auth===previewAuth&&!pending&&!joining){
       const guest:Profile={province:"경기도",city:"수원시",nickname:"새싹"+(providers.indexOf(this.id as typeof providers[number])+1),gender:"male",xp:0};
       saveState(this.id,{profile:guest});
       this.enter(guest);return;

@@ -1,3 +1,4 @@
+import {districtCode,routeProfile} from "./servers";
 import type {ResourceStack} from "./types";
 import type {FamilyState} from "./family";
 import {kinds} from "./economy";
@@ -35,11 +36,11 @@ export type Progress={
   starterBricks?:boolean; money?:number; pack?:ResourceStack[]; bank?:ResourceStack[]; expansions?:number;
   tool?:string; family?:FamilyState; xp:number;
 };
-export type Profile=Region & Progress & {nickname:string;gender:Gender};
+export type Profile=Region & Progress & {homeDistrictCode?:string; serverId?:string;nickname:string;gender:Gender};
 type RecordState={profile?:Profile;pending?:Region};
 type Archive={active?:string;pending?:Region;playerProgressByRegion:Record<string,Profile>};
 const key=(id:string)=>prefix+"character."+id;
-export const regionCode=(r:Region)=>r.province+"/"+r.city;
+export const regionCode=districtCode;
 const valid=(r:Region)=>regions.get(r.province)?.includes(r.city);
 const allowed=/^[가-힣a-zA-Z0-9]{2,8}$/;
 const positive=(n:number)=>Number.isSafeInteger(n)&&n>=0;
@@ -82,7 +83,11 @@ export function saveState(id:string,state:RecordState){
   const a:Archive=archive(id);
   a.pending=state.pending;
   a.active=state.profile?regionCode(state.profile):undefined;
-  if(a.active&&state.profile)a.playerProgressByRegion[a.active]=state.profile;
+  if(a.active&&state.profile){
+    const plan=routeProfile(state.profile);
+    // Keep the previous server until Family has moved the plot lease.
+    a.playerProgressByRegion[a.active]={...plan.profile,serverId:state.profile.serverId??plan.to};
+  }
   const next=JSON.stringify(a);
   if(next===previous)return;
   if(!decode(next))throw Error("잘못된 저장 상태");

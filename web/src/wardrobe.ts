@@ -32,7 +32,7 @@ for(const [style,name] of ["달빛 깃털","산호 나비","북극광 날개"].e
 }
 samples.push(
   {gender:"unisex",slot:6,style:0,name:"민트 자전거",color:"#6ac8aa",price:25000,bonus:0,option:"지상 속도 ×1.65"},
-  {gender:"unisex",slot:6,style:1,name:"노을 오토바이",color:"#e36c49",price:150000,bonus:0,option:"지상 속도 ×2.5"}
+  {gender:"unisex",slot:6,style:1,name:"노을 2인 오토바이",color:"#e36c49",price:150000,bonus:0,option:"지상 속도 ×2.5"}
 );
 // Preserve the original indices for saved equipment. Wings and mounts are extras.
 export const wingIds=samples.flatMap((item,id)=>item.slot===5&&item.style!==3?[id]:[]);

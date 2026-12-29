@@ -10,6 +10,8 @@ export const TEMP_DEMO_USERS=import.meta.env.VITE_AJIT_MODE!=="server";
 export class DemoUsers {
   private last=-Infinity;
   enabled=true;
+  passenger="";
+  get rider(){return this.actors.find(a=>a.person.id===this.passenger)?.doll}
   get people(){return this.enabled?this.actors.map(a=>a.person):[]}
   get roots(){return this.enabled?this.actors.filter(a=>a.doll.root.visible).map(a=>a.doll.root):[]}
   private actors=Array.from({length:10},(_,i)=>{
@@ -46,6 +48,7 @@ export class DemoUsers {
     this.actors.forEach((a,i)=>{
       const {role,doll}=a,root=doll.root;
       const wall=this.walls[i-7];
+      if(a.person.id===this.passenger){if(wall)wall.visible=false;return}
       const cliff=this.world.miningNodes[Math.floor(i*this.world.miningNodes.length/4)];
       const clerk=this.world.staff[i-4]?.npc,lot=lots[i-7];
       const site=cliff?.name||clerk?.uuid||lot?.id;

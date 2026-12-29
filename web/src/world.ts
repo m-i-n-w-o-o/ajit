@@ -1,3 +1,4 @@
+import {rings} from "./navigation";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {gate,estate,lettering,type Service} from "./plaza";
 import {snapped,legacyCells,mortar,appendBrick} from "./grid";
@@ -274,15 +275,17 @@ export class AjitWorld {
     for(const [width,color] of [[12,"#cdc8b8"],[8,"#555663"]] as const){
       c.fillStyle=color;
       for(let i=0;i<4;i++){
-        c.fillRect(-80-width/2,80-width/2,160+width,width);
-        c.fillRect(-52-width/2,52-width/2,104+width,width);
+        for(const edge of rings){
+          const w=edge===111?width/2:width;
+          c.fillRect(-edge-w/2,edge-w/2,2*edge+w,w);
+        }
         c.fillRect(-width/2,39,width,89);
         c.rotate(Math.PI/2);
       }
     }
     for(let i=0;i<4;i++){
       c.fillStyle="#fffbea";
-      for(const edge of [52,80]){
+      for(const edge of rings){
         for(let x=9;x<edge-6;x+=5) for(const sign of [-1,1])c.fillRect(sign*x-1,edge-.115,2,.23);
         for(const x of [-edge+6,-6,6,edge-6])for(let k=-3;k<=3;k++)c.fillRect(x-1.3,edge+k-.28,2.6,.56);
         for(const z of [edge-6,edge+6])for(let k=-3;k<=3;k++)c.fillRect(k-.28,z-1.3,.56,2.6);
@@ -544,6 +547,7 @@ export class AjitWorld {
       board.name="sign-"+id;board.userData.plot=id;this.plotSigns.push(board);
       board.position.set(plot.x-4.8,1.26,plot.z+7.26);
       this.scene.add(board);
+      this.block(board.position.x,board.position.z,1.52,.18);
       board.attach(this.addBox("plot-post",board.position.x,.55,board.position.z,.14,1.1,.14,"#845e44"));
       this.addRectSurface(plot.x,plot.z,PLOT_SIZE/2,PLOT_SIZE/2,.13);
       for(const sign of [-1,1]){

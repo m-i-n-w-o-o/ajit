@@ -1,3 +1,4 @@
+import {sections,catalog,chest,cost} from "./catalog";
 import {bricks,goods,kinds,recipes,insects,WING_RATE,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
 import {samples,sets,tierFor,wingIds,operatorIds,completedSet,isAdmin,type Wardrobe} from "./wardrobe";
 import type {ResourceStack} from "./types";
@@ -7,7 +8,7 @@ export type Person={id:string;name:string;gender:"male"|"female";level:number;fa
 export type Collection={boxes:number[];seen:number[];friends:string[]};
 export const fresh=():Collection=>({boxes:[0,0,0,0,0],seen:[],friends:[]});
 export const commands=[
- "돈 <금액>","벽돌 <종류|전체> <수량>","광물 <종류|전체> <수량>","상자 <+1~+5> <수량>","아이템 <id> [수량]",
+ "돈 <금액>","벽돌 <종류|전체> <수량>","광물 <종류|전체> <수량>","행운상자 <+1~+5> <수량>","아이템 <id> [수량]",
  "날개","운영자세트","레벨 <레벨>","이동 <x,z|상점|은행|부동산|광산|부지번호>","속도 <배수>","날기","공지 <메시지>",
  "건물완공","건물초기화","가상유저 <켜기|끄기>","상점재고 <종류> <수량>","경매초기화","도감해금","친구추가 <이름>","거래 <이름>","도움말"
 ];
@@ -20,7 +21,7 @@ type Bid={id:string;seller:string;item:string;price:number;buy:number;end:number
 type Trade={names:string[];offers:Items[];approvals:boolean[];version:string};
 type Board={stock:Items;list:Bid[];mail:Record<string,Items>;deals:Trade[];bots:Record<string,Items>;people:Record<string,Person>};
 const empty=():Board=>({stock:{},list:[],mail:{},deals:[],bots:{},people:{}});
-const label=(key:string)=>key==="cash"?"원화":goods[key as Kind]?.[0]??(key.startsWith("b:")?"+"+key.slice(2)+" 상자":samples[+key.slice(2)]?.name);
+const label=(key:string)=>key==="cash"?"원화":goods[key as Kind]?.[0]??(key.startsWith("b:")?"+"+key.slice(2)+" 행운상자":samples[+key.slice(2)]?.name);
 const describe=(items:Items)=>Object.entries(items).filter(([,n])=>n).map(([k,n])=>label(k)+" × "+n.toLocaleString()).join(" · ")||"없음";
 const add=(to:Items,from:Items,sign=1)=>{
   for(const [k,n] of Object.entries(from))to[k]=(to[k]??0)+sign*n;
@@ -32,16 +33,18 @@ export function draw(tier:number){
   return choice(choice(sets.filter(s=>tierFor(s.number)===tier)).ids);
 }
 type Hooks={
-  person:()=>Person;demos:()=>Person[];pack:ResourceStack[];collection:Collection;
+  thumbnails:(host:HTMLElement)=>void;
+  seatLabel:(id:string)=>string;board:(id:string)=>void;person:()=>Person;demos:()=>Person[];pack:ResourceStack[];collection:Collection;
   balance:()=>number;pay:(delta:number)=>void;shop:()=>boolean;save:()=>void;
   equip:(id:number)=>void;portrait:(p:Person,c:HTMLCanvasElement)=>void;
   announce:(s:string)=>void;toast:(s:string)=>void;command:(s:string)=>void;
 };
-const tabs=["상자","장비","도감","경매장","친구","거래"];
+const tabs=["행운상자","장비","도감","경매장","친구","거래"];
 const nonce=()=>crypto.randomUUID();
 export class Market{
   private dialog=document.createElement("dialog");
   private tab="";
+  private section=0;
   private peer="";
   private key:string;
   private me:string;
@@ -182,36 +185,31 @@ export class Market{
     if(!this.h.collection.friends.includes(id))this.h.collection.friends.push(id);
     this.h.save();this.notice("친구로 추가했어요");
   }
-  open(tab="상자",id=""){
+  open(tab="행운상자",id=""){
     if(tab==="명령어"&&!isAdmin())return;
+    if(tab==="도감")this.section=0;
     this.tab=tab;this.peer=id;this.feedback="";
     this.render(this.read());if(!this.dialog.open)this.dialog.showModal();
   }
   private render(b:Board){
-    const h=this.h,me=h.person(),all=this.inventory(),peer=this.people(b).find(p=>p.id===this.peer);
+    const h=this.h,me=h.person(),all=this.inventory(),peer=this.tab==="내 프로필"?me:this.people(b).find(p=>p.id===this.peer);
     const owned=Array.from(new Set(me.gear.owned)),c=h.collection;
     const itemOptions=(items:Items)=>Object.keys(items).filter(k=>k!=="cash"&&items[k]>0).map(k=>'<option value="'+k+'">'+label(k)+" × "+items[k]+"</option>").join("");
     const tab=this.tab;
     let body="";
-    if(tab==="상자")body=recipes.map((r,i)=>{
-      const cost=Object.entries(r).map(([k,n])=>(k==="insects"?"희귀 곤충":label(k))+" "+n).join(" · ");
-      return '<article><strong>+'+(i+1)+' 선물상자 · '+c.boxes[i]+'개</strong><p>'+cost+'</p>'+button("craft:"+i,"교환")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
+    if(tab==="행운상자")body=recipes.map((r,i)=>{
+      const recipe=cost(i);
+      return '<article class="reward">'+chest(i)+'<strong>+'+(i+1)+' 행운상자 · '+c.boxes[i]+'개</strong><p>'+recipe+'</p>'+button("craft:"+i,"교환")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
     }).join("");
     if(tab==="장비")body="<p>8부위 세트 · 이동 +8% / 채굴 +10% "+(completedSet(me.gear)?"적용 중":"")+"</p>"+owned.map(id=>{
       const item=samples[id],slot=item.slot,active=me.gear.equipped[slot]&&me.gear.selected[slot]===id;
       return button("wear:"+id,item.name+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),item.gender!=="unisex"&&item.gender!==me.gender);
     }).join("")||"";
-    if(tab==="도감")body='<p>기본 시간당 '+HITS_PER_HOUR+'타 · 타격당 확률</p>'+kinds.filter(k=>goods[k][3]).map(k=>goods[k][0]+" "+goods[k][3]/100+"%").join(" · ")+
-      '<p>야외 이동 중 희귀 곤충과 희귀 풀 각 시간당 '+FIELD_PER_HOUR+'개 기대 · 곤충 '+insects.length+'종 균등</p><p>+5 날개 '+WING_RATE*100+'% ('+wingIds.map(labelId).join(" / ")+' 균등) · 그 외 남녀 및 각 부위 균등</p>'+
-      sets.map(s=>{
-        const tier=tierFor(s.number);
-        return "<details><summary>"+s.number+". "+s.theme+" · "+(s.gender==="male"?"남":"여")+" · "+(tier?"+"+tier+" 상자 · 각 "+((tier===5?1-WING_RATE:1)*100/48).toFixed(5)+"%":"상점")+"</summary>"+
-        s.ids.map(id=>"<p>"+(c.seen.includes(id)||owned.includes(id)?"✓ ":"")+"#"+id+" "+labelId(id)+" · "+samples[id].option+"</p>").join("")+"</details>";
-      }).join("");
+    if(tab==="도감")body=catalog(this.section,all,me.gear,c.seen,me.gender);
     if(tab==="친구")body=this.people(b).map(p=>button("person:"+p.id,(c.friends.includes(p.id)?"♥ ":"")+p.name+" · Lv."+p.level)).join("")||"아직 만난 이웃이 없어요.";
-    if(tab==="프로필"&&peer)body='<article><canvas width="180" height="180"></canvas><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3><p>팸 "+esc(peer.family||"—")+"</p>"+
+    if((tab==="프로필"||tab==="내 프로필")&&peer)body='<article><canvas width="180" height="180"></canvas><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3><p>팸 "+esc(peer.family||"—")+"</p>"+
       (peer.gear.selected.map((id,i)=>peer.gear.equipped[i]&&id>=0?labelId(id):"").filter(Boolean).join(" · ")||"기본 장비")+
-      "<p>"+(completedSet(peer.gear)?"풀세트 효과 활성":"세트 효과 없음")+"</p>"+button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기")+"</article>";
+      "<p>"+(completedSet(peer.gear)?"풀세트 효과 활성":"세트 효과 없음")+"</p>"+(peer===me?button("tab:장비","내 장비"):button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기"))+(h.seatLabel(peer.id)?button("board",h.seatLabel(peer.id)):"")+"</article>";
     if(tab==="경매장")body='<article><select id="lot">'+owned.filter(id=>!operatorIds.includes(id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>'+
       b.list.map(a=>'<article>'+label(a.item)+" · "+esc(b.people[a.seller].name)+" · "+won(a.price)+" · "+Math.max(0,Math.ceil((a.end-Date.now())/60000))+"분 "+
         (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+1)+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("");
@@ -236,10 +234,15 @@ export class Market{
       }else body+="<p>친구 목록에서 거래할 이웃을 선택하세요.</p>"+button("tab:친구","친구 목록");
     }
     if(tab==="명령어"&&isAdmin())body="<p>꺾쇠는 필수 값, 대괄호는 생략 가능한 값이에요. 종류는 재료 이름, 아이템은 도감 번호를 입력하세요.</p>"+commands.map((cmd,i)=>'<article>/'+esc(cmd)+" "+button("insert:"+i,"입력")+button("run:"+i,"실행")+"</article>").join("");
+    const nav=tab==="도감"?sections.map((s,i)=>button("book:"+i,s,i===this.section)):
+      tabs.map(t=>button("tab:"+t,t,t===tab||tab==="프로필"&&t==="친구"));
+    if(tab==="내 프로필"||tab==="명령어")nav.splice(0,nav.length,button("current",tab,true),button("tab:장비","장비"),button("tab:친구","친구"));
     const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
-    d.innerHTML='<header><strong>'+esc(tab)+'</strong>'+button("close","닫기")+'</header><nav>'+tabs.map(t=>button("tab:"+t,t,t===tab)).join("")+'</nav><output></output><main>'+body+'</main>';
+    d.dataset.page=tab;
+    d.innerHTML='<header><strong>'+esc(tab)+'</strong>'+button("close","닫기")+'</header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
     d.querySelector("output")!.textContent=this.feedback||"보유 "+won(h.balance());
     d.querySelector("main")!.scrollTop=scroll;
+    if(tab==="도감"&&this.section>=4)h.thumbnails(d);
     if(tab==="거래"&&peer){
       const t=this.current(b);
       t?.offers.forEach((o,i)=>{
@@ -251,7 +254,7 @@ export class Market{
         if(key){field("item")!.value=key;field("qty")!.value=String(o[key])}
       });
     }
-    if(tab==="프로필"&&peer)h.portrait(peer,d.querySelector("canvas")!);
+    if((tab==="프로필"||tab==="내 프로필")&&peer)h.portrait(peer,d.querySelector("canvas")!);
   }
   private bot(b:Board){
     return b.bots[this.peer]??={cash:100000,brick:100,ochre:50,bug:10,"b:1":2};
@@ -261,9 +264,11 @@ export class Market{
     const h=this.h,d=this.dialog,read=(key:string)=>(d.querySelector<HTMLInputElement>("#"+key)?.value??"");
     this.feedback="";
     if(op==="close")return d.close();
+    if(op==="book"&&sections[id]){this.section=id;this.render(this.read());d.querySelector("main")!.scrollTop=0;return}
     if(op==="tab")return this.open(arg);
     if(op==="person")return this.open("프로필",arg);
     if(op==="trade"||op==="deal")return this.open("거래",arg||this.peer);
+    if(op==="board"){d.close();return h.board(this.peer)}
     if(op==="friend"){this.friend(this.peer);return this.render(this.read())}
     if(op==="wear"){h.equip(id);return this.render(this.read())}
     if(op==="insert"||op==="run"){
@@ -295,13 +300,13 @@ export class Market{
           check(!need,"희귀 곤충이 부족해요");
         }
         delta["b:"+(id+1)]=1;
-        this.feedback="+"+(id+1)+" 상자 교환 완료";
+        this.feedback="+"+(id+1)+" 행운상자 교환 완료";
       }else if(op==="open"){
         check(h.collection.boxes[id]>0);
         const item=draw(id+1);
         delta["b:"+(id+1)]=-1;delta["i:"+item]=1;
         this.feedback=labelId(item)+" 획득";
-        if(wingIds.includes(item))announcement=h.person().name+"님이 +5 상자에서 "+labelId(item)+"을 획득했습니다!";
+        if(wingIds.includes(item))announcement=h.person().name+"님이 +5 행운상자에서 "+labelId(item)+"을 획득했습니다!";
       }else if(op==="list"){
         const item=read("lot"),price=+read("start"),buy=+read("buyout");
         check(item.startsWith("i:")&&this.inventory()[item]>0&&positive(price)&&positive(buy)&&buy>price);

@@ -112,6 +112,18 @@ export class ChibiCharacter {
 
   private rides=new Map<number,Vehicle>();
   private vehicle?:Vehicle;
+  get motor(){return !!this.vehicle?.motor}
+  sitBehind(driver:ChibiCharacter){
+    const bike=driver.vehicle;
+    if(!bike?.motor)return;
+    this.root.position.set(0,0,-.63).applyAxisAngle(new THREE.Vector3(0,1,0),driver.root.rotation.y).add(driver.root.position);
+    this.root.rotation.y=driver.root.rotation.y;
+    this.visual.rotation.z=bike.root.rotation.z;
+    this.current?.rig.ride(0,0,true);
+    if(this.hoe.children.length)this.hoe.children[0].visible=false;
+  }
+  endRide(){this.visual.rotation.z=0;this.current?.rig.reset()}
+
   mount(style?:number){
     if(this.vehicle){
       this.vehicle.park();

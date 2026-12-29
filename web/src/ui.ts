@@ -88,7 +88,7 @@ export class GameUI {
       </section>
 
       <section class="panel hidden" id="panel" aria-live="polite">
-        <div class="panel-head"><div><small id="panel-kicker"></small><h2 id="panel-title">상점</h2></div><button id="panel-close" class="close-button" aria-label="닫기">×</button></div>
+        <div class="panel-head"><nav class="folders"></nav><div><small id="panel-kicker"></small><h2 id="panel-title">상점</h2></div><button id="panel-close" class="close-button" aria-label="닫기">×</button></div>
         <div id="panel-body"></div>
       </section>
 
@@ -337,13 +337,13 @@ export class GameUI {
       this.announcements=new BroadcastChannel("ajit.preview.announcements");
       this.announcements.onmessage=e=>this.receive(e.data);
       this.bus?.close();
-      this.bus=new BroadcastChannel("ajit.preview."+province+"."+city);
+      this.bus=new BroadcastChannel("ajit.preview."+province);
       this.bus.onmessage=e=>this.receive(e.data);
     }
     this.city=city;
     this.nickname=nickname;
     this.setText("#player-name",nickname);
-    this.setText("#current-channel",city);
+    this.setText("#current-channel",province.includes("/")?city:province);
   }
 
   proximity(nearEstate:boolean){
@@ -375,6 +375,8 @@ export class GameUI {
     const view = views[name] ?? views.shop;
     title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");
     body.innerHTML = (["shop","bank","bag"].includes(name)?`<div class="purse">보유 원화 <b>${won(this.snapshot.money)}</b></div>`:"")+view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
+    panel.querySelector("nav.folders")!.innerHTML=[...["shop","bag","bank","estate"],...(!["shop","bag","bank"].includes(name)?[name]:[])].map(id=>
+      '<button data-panel="'+id+'" aria-pressed="'+(id===name)+'">'+(id==="estate"?"부동산":views[id].title)+'</button>').join("");
     panel.classList.remove("hidden");
     if(name==="shop")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
