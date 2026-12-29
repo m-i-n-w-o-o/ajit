@@ -1,11 +1,13 @@
 :root{
-  --linen:#F7F3EA;--moss:#5E7255;--grove:#405638;--clay-brown:#564334;--leaf:var(--moss);--paper:var(--linen);
-  --soft-edge:inset 0 2px 3px rgba(255,255,255,.85),0 10px 24px rgba(55,62,48,.16);
-  --tile:inset 0 -3px 5px #8a74531a,0 3px 5px #69583918;
+  --linen: #F6F0E3; --linen-hi: #FCF9F2;
+  --moss-top: #748867; --moss: #5E7255; --moss-bot: #4F6147;
+  --grove:#405638;--clay-brown:#564334;--leaf:var(--moss);--paper:var(--linen);
+  --soft-edge: inset 0 3px 3px rgba(255,255,255,.96), inset 0 -6px 10px rgba(132,115,88,.20), 0 18px 36px rgba(58,52,40,.22), 0 5px 12px rgba(58,52,40,.12);
+  --tile: inset 0 3px 6px rgba(120,104,78,.15), inset 0 -2px 3px rgba(255,255,255,.92), 0 5px 10px rgba(72,62,45,.12);
 }
 body dialog:is(#exchange,#fam,#fitting,#town-map,#update-dialog,.channel-dialog,.region-sheet,.purchase),
 #overlay #panel,#arrival .auth-card,#arrival .creation-card{
-  color:var(--clay-brown);background:var(--linen);border:4px solid var(--linen);border-radius:24px;
+  color:var(--clay-brown);background:var(--linen);border:6px solid #FBF7ED;border-radius:26px;outline:1px solid rgba(138,116,83,.14);
   font-family:ui-rounded,"Apple SD Gothic Neo",system-ui,sans-serif;letter-spacing:-.02em;
   box-shadow:var(--soft-edge)
 }
@@ -34,39 +36,51 @@ body dialog#exchange{width:min(760px,92vw);height:min(640px,100dvh - 75px);paddi
 #exchange output{color:var(--grove);font-size:12px}
 #exchange main{padding:0 3px}
 #exchange nav.folders,#arrival .auth-card nav.folders,#overlay #panel nav.folders{
-  position:absolute;inset:auto 28px 100% 18px;display:flex;gap:8px;padding:0;margin:0 0 2px;
-  align-items:end;background:transparent;box-shadow:none;border:0;z-index:2
+  position:absolute;inset:auto 28px 100% 18px;display:flex;gap:8px;padding:0;margin:0 0 3px;
+  align-items:end;justify-content:flex-start;background:transparent;box-shadow:none;border:0;z-index:2
 }
 #exchange nav.folders button,#arrival .auth-card nav.folders button,#overlay #panel nav.folders button,
 #fam.indexed nav button{
   display:flex;align-items:center;justify-content:center;gap:5px;flex:1;
-  margin:0;min-width:0;height:38px;min-height:0;padding:4px 2px;border:0;
-  background:var(--moss);color:var(--linen);box-shadow:inset 0 2px 3px #ffffff42,inset 0 -3px 4px #25362124;
-  border-radius:14px 14px 0 0;font:750 clamp(11px,1.62vw,14px)/1.2 system-ui;
-  white-space:nowrap;opacity:1;touch-action:manipulation;clip-path:inset(0 0 2px)
+  margin:0;min-width:0;height:42px;min-height:0;padding:4px 2px;
+  background: linear-gradient(180deg, var(--moss-top) 0%, var(--moss) 58%, var(--moss-bot) 100%);
+  border:2px solid rgba(255,255,255,.22);border-bottom:0;border-radius:16px 16px 0 0;
+  box-shadow:inset 0 3px 3px rgba(255,255,255,.40), inset 0 -4px 6px rgba(34,42,29,.26), 0 -2px 6px rgba(58,52,40,.08);
+  color:var(--linen);font:750 clamp(11px,1.62vw,14px)/1.2 system-ui;
+  white-space:nowrap;opacity:1;touch-action:manipulation
 }
 nav.folders svg{width:clamp(14px,2.2vw,19px);height:auto;flex:none;pointer-events:none}
 #exchange nav.folders button:disabled,#arrival .auth-card nav.folders [aria-pressed=true],
-#overlay #panel nav.folders [aria-pressed=true],#fam.indexed nav [aria-pressed=true]{
-  background:var(--linen);color:var(--grove);border-radius:16px 16px 0 0;
-  clip-path:none;height:44px;box-shadow:inset 0 2px 3px #ffffffd9,0 4px var(--linen);z-index:1
+#overlay #panel nav.folders [aria-pressed=true]{
+  position:relative;background:linear-gradient(180deg, #FCF9F2 0%, var(--linen) 65%);
+  border:3px solid #FBF7ED;border-bottom:0;border-radius:18px 18px 0 0;height:46px;
+  box-shadow:inset 0 3px 3px rgba(255,255,255,.98), 0 8px 0 0 var(--linen);
+  color:var(--grove);z-index:1
 }
+/* The concave shoulders continue the raised lip into the card. */
+nav.folders button:is(:disabled,[aria-pressed=true])::before,
+nav.folders button:is(:disabled,[aria-pressed=true])::after{
+  content:"";width:12px;height:12px;position:absolute;bottom:0;pointer-events:none;
+  background:radial-gradient(circle at 0 0,transparent 8.5px,#FBF7ED 9px 11.5px,var(--linen) 12px)
+}
+nav.folders button:is(:disabled,[aria-pressed=true])::before{right:100%}
+nav.folders button:is(:disabled,[aria-pressed=true])::after{left:100%;transform:scaleX(-1)}
 #overlay #panel #panel-close,body dialog#fam header button[data-fam=close],body #exchange header button[data-do=close],body #fitting .dismiss{
   position:absolute;top:-14px;right:-15px;z-index:4;margin:0;display:grid;place-items:center;
   border:2px solid var(--linen);border-radius:50%;background:#fffcf2;color:var(--grove);
   width:36px;height:36px;min-height:0;padding:0;font:700 23px/1 system-ui;box-shadow:var(--tile),0 3px 9px #43352126
 }
 #overlay #panel :is(.rack button,.shop-item,.slot,.gear button,.resource-sells button),
-#exchange :is(article,details,fieldset,.catalog li),#fam article,#fam.indexed section button{
-  background:#f1ebde;border:1.5px solid rgba(255,255,255,.75);border-radius:15px;box-shadow:var(--tile)
+#exchange :is(article,details,fieldset,.catalog li),#fam article,#fam.indexed section button,#panel .ledger-row{
+  background:linear-gradient(180deg, #EFE8D9 0%, #F7F2E7 100%);border:3px solid #FCF9F2;border-radius:18px;box-shadow:var(--tile)
 }
 #overlay #panel :is(.slot.selected,.gear button[aria-pressed=true],.rack button[aria-pressed=true]){
-  outline:none;background:#e6ebdc;border-color:#9eaf8c;box-shadow:inset 0 2px 4px #58664326
+  outline:none;background:linear-gradient(180deg, #E2E9D8 0%, #EEF3E6 100%);border-color:#93A682;box-shadow:var(--tile)
 }
 #arrival[data-stage=login]{background:#dedfcd}
 #arrival[data-stage=login] .auth-card{
   position:relative;overflow:visible;gap:clamp(4px,1.4dvh,12px);padding:clamp(6px,2dvh,20px) 4%;
-  width:min(90%,460px);margin-top:44px;max-height:calc(100dvh - 62px);border-radius:24px
+  width:min(90%,460px);margin-top:44px;max-height:calc(100dvh - 62px);border-radius:26px
 }
 #arrival .auth-card h1{margin:2px 0!important}
 #arrival .auth-card small{font-size:11px;margin:0}
@@ -119,18 +133,24 @@ body dialog#fam.indexed[open]{
 }
 body dialog#fam.indexed header h2{display:none}
 #fam.indexed section h3{margin:0 0 8px;color:var(--moss);font-size:18px}
-#fam.indexed section button+button{border-color:#ffffffbf}
+
 #fam.indexed section button{display:block;text-align:left;padding:10px 14px;margin:8px 0}
 #fam.indexed section button small{display:block}
 #fam.indexed nav{
-  position:absolute;left:100%;top:22px;bottom:15px;width:90px;display:flex;flex-direction:column;
-  gap:8px;background:transparent;overflow:auto;scrollbar-width:none
+  position:absolute;left:100%;top:24px;bottom:12px;width:98px;display:flex;flex-direction:column;
+  gap:6px;background:transparent;overflow:visible
 }
 body dialog#fam.indexed nav button{
-  clip-path:none;border-radius:0 15px 15px 0;width:82px;min-height:30px;background:#e6e0cf;color:#5d624e;
-  box-shadow:inset -2px 2px 3px #fff9,inset 0 -3px 4px #8a745328
+  width:92px;min-height:0;justify-content:start;padding:3px 8px;
+  background:linear-gradient(90deg, #EAE3D3 0%, #E0D8C6 100%);color:var(--clay-brown);
+  border:2px solid #FBF7ED;border-left:0;border-radius:0 16px 16px 0;
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.65), inset 0 -3px 4px rgba(120,104,78,.18), 4px 4px 8px rgba(72,62,45,.12)
 }
-body dialog#fam.indexed nav button[aria-pressed=true]{width:90px;background:var(--linen);color:var(--grove)}
+body dialog#fam.indexed nav button[aria-pressed=true]{
+  width:98px;background:var(--linen);border-color:#FBF7ED;
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.95), -8px 0 0 0 var(--linen), 4px 4px 8px rgba(72,62,45,.12)
+}
+body #fam.indexed nav button svg:last-child{color:#927956;width:18px;height:18px}
 body #fitting .dismiss{top:6px;right:6px}
 #fitting .model{background:radial-gradient(ellipse at 50% 42%,#fffef6,#dfe6d6)}
 #fitting .folder-title,#town-map header{position:static}
@@ -146,3 +166,65 @@ body #fitting .dismiss{top:6px;right:6px}
   background:var(--linen);border-radius:12px;font:12px system-ui
 }
 body:has(#arrival,#panel:not(.hidden),#exit-room:not(.hidden),#overlay.building) #web-view-tools{display:none}
+
+/* Reference proportions: four shop tiles, five inventory slots. */
+#overlay #panel:is([data-view=shop],[data-view=bag],[data-view=bank]){
+  width:min(92vw,136dvh,680px);padding:8px
+}
+#overlay #panel nav button[data-folder]{max-width:clamp(74px,21dvh,108px);--cut:#6d795e}
+#overlay #panel nav button[data-folder][aria-pressed=true]{color:#ac9071;--cut:#f9f3e6}
+#overlay #panel nav .relief{width:40px;height:35px;filter:drop-shadow(0 2px 1px #493c2e77)}
+#overlay #panel .rack,#overlay #panel .slots{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(9px,3dvh,16px);
+  margin:0 0 14px
+}
+#overlay #panel .rack button{
+  grid-template-rows:minmax(0,1fr) auto;gap:0;padding:4px 3px 6px;min-width:0;
+  height:min(33dvh,21vw,152px)
+}
+#overlay #panel .rack img{background:none;width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 3px 2px #58422524)}
+.price{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:50px;background:#e6dbc6;
+  box-shadow:inset 0 1px 3px #99856b40,0 1px white;color:#685239;font:700 11px/1.2 system-ui
+}
+.price:before{content:"";width:12px;height:12px;border-radius:50%;background:linear-gradient(#ffe095,#dda74d);border:1px solid #c39751;box-shadow:inset 0 0 0 2px #fbe09b}
+#overlay #panel .slots{grid-template-columns:repeat(5,minmax(0,1fr))}
+#overlay #panel .slot{display:grid;place-items:center;aspect-ratio:1.1;padding:0}
+#overlay #panel .slot svg{height:61%;width:74%;filter:drop-shadow(0 3px 2px #634c3538);margin-bottom:10%}
+#overlay #panel .slot b{background:none;color:#574531;bottom:3px;right:4px;padding:1px;font:700 12px system-ui}
+.quality{position:absolute;bottom:10px;left:16%;width:5px;height:5px;border-radius:50%;background:var(--ore);box-shadow:7px 0 var(--ore),14px 0 #d0c1a7}
+#overlay #panel[data-view=bag] #panel-body{height:calc(100% - 38px)}
+#pack-meter:not(:empty),.ledger-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#pack-meter:not(:empty){border-top:2px solid #fffcf6;box-shadow:0 -4px 6px #8e745016;padding:3px 12px}
+#pack-meter button{display:flex;align-items:center;gap:6px;color:#604f3b;background:none;font:700 13px system-ui}
+#pack-meter svg{width:22px;height:22px;--cut:var(--linen);color:#977e5a}
+#pack-meter progress{appearance:none;max-width:28%;height:12px;border:0;border-radius:12px;background:#dfd1bb;overflow:hidden}
+#pack-meter progress::-webkit-progress-bar{background:#dfd1bb;box-shadow:inset 0 2px 3px #99774b36}
+#pack-meter progress::-webkit-progress-value{background:linear-gradient(#b29a77,#957853);border-radius:12px}
+#pack-meter progress::-moz-progress-bar{background:#a18a64}
+#pack-gear{padding-bottom:10px}
+#panel .ledger-row{
+  display:flex;align-items:center;gap:12px;padding:6px 10px;margin:10px 0;font-size:13px
+}
+.ledger-head{font-weight:700;font-size:15px}
+.ledger-row strong{flex:1}
+.ledger-row small{display:block;font-size:12px}
+.ledger-row .ore{display:grid;place-items:center;width:40px;height:40px;background:#e4d7c2;color:var(--ore);border-radius:12px}
+#panel .ledger-row button,#exchange button[data-do^="bid:"]{padding:8px 18px;background:linear-gradient(var(--moss-top),var(--moss-bot));border:none;color:white;border-radius:10px;box-shadow:0 3px 4px #4f3f2538}
+body #fam.indexed section:has([data-fam=me]){
+  display:grid;grid-template-columns:1fr 1fr;gap:12px;grid-template-rows:1fr 1.15fr 1fr
+}
+body #fam.indexed section button[data-fam]{margin:0;border-color:var(--linen-hi)}
+body #fam.indexed section :is([data-fam=me],[data-fam=wallet]){grid-column:1/-1}
+body #fam.indexed section button svg:is(:first-child){float:left;margin-right:10px;color:#937452;width:24px;height:24px}
+body #fam.indexed section button[data-fam=me] svg:first-child{width:42px;height:42px;background:#f1dfc6;border-radius:50%;box-shadow:var(--tile)}
+#exchange[data-page="경매장"]{width:min(92vw,620px)}
+#exchange[data-page="경매장"] output:empty{display:none}
+#exchange[data-page="경매장"] nav button{max-width:85px;--cut:#6d795e}
+#exchange[data-page="경매장"] nav button:disabled{color:#a68a6b;--cut:#fff8e9}
+#exchange nav svg.relief{width:38px;height:34px;filter:drop-shadow(0 2px 1px #493c2e77)}
+#exchange article.auction-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 0}
+#exchange .auction-row img{width:46px;height:46px}
+#exchange .auction-row strong{flex:1;min-width:105px}
+#exchange .auction-row small{display:block;color:#967e61}
+#exchange .auction-row input{width:68px}

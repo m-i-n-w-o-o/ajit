@@ -1,3 +1,4 @@
+import {relief} from "./folderIcons";
 import {icon} from "./inventory";
 import {sections,catalog,chest,cost} from "./catalog";
 import {bricks,goods,kinds,recipes,insects,WING_RATE,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
@@ -48,6 +49,7 @@ export class Market{
   private dialog=document.createElement("dialog");
   private tab="";
   private section=0;
+  private auctions=0;
   private peer="";
   private key:string;
   private me:string;
@@ -191,6 +193,7 @@ export class Market{
   open(tab="행운상자",id=""){
     if(tab==="명령어"&&!isAdmin())return;
     if(tab==="도감")this.section=0;
+    if(tab==="경매장")this.auctions=0;
     this.tab=tab;this.peer=id;this.feedback="";
     this.render(this.read());if(!this.dialog.open)this.dialog.showModal();
   }
@@ -213,9 +216,14 @@ export class Market{
     if((tab==="프로필"||tab==="내 프로필")&&peer)body='<article><canvas width="180" height="180"></canvas><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3><p>팸 "+esc(peer.family||"—")+"</p>"+
       (peer.gear.selected.map((id,i)=>peer.gear.equipped[i]&&id>=0?labelId(id):"").filter(Boolean).join(" · ")||"기본 장비")+
       "<p>"+(completedSet(peer.gear)?"풀세트 효과 활성":"세트 효과 없음")+"</p>"+(peer===me?button("tab:장비","내 장비"):button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기"))+(h.seatLabel(peer.id)?button("board",h.seatLabel(peer.id)):"")+"</article>";
-    if(tab==="경매장")body='<article><select id="lot">'+owned.filter(id=>!operatorIds.includes(id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>'+
-      b.list.map(a=>'<article>'+label(a.item)+" · "+esc(b.people[a.seller].name)+" · "+won(a.price)+" · "+Math.max(0,Math.ceil((a.end-Date.now())/60000))+"분 "+
-        (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+1)+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("");
+    if(tab==="경매장"){
+      const listings=b.list.filter(a=>this.auctions===0||(this.auctions===1?a.seller:a.bidder)===this.me);
+      const form='<article><select id="lot">'+owned.filter(id=>!operatorIds.includes(id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>';
+      body='<div class="ledger-head"><strong>'+["경매장","내 판매","내 입찰"][this.auctions]+'</strong><span class="price">'+won(h.balance())+'</span></div>'+
+        listings.map(a=>'<article class="auction-row"><img alt="" data-thumb="'+Number(a.item.slice(2))+'"><strong>'+label(a.item)+'<small>'+esc(b.people[a.seller].name)+" · "+Math.max(0,Math.ceil((a.end-Date.now())/60000))+'분</small></strong><span class="price">'+won(a.price)+'</span>'+
+          (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+1)+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("")+
+        (listings.length?"":"<p>표시할 경매 물품이 없어요.</p>")+'<details '+(!listings.length?"open":"")+'><summary>물품 등록</summary>'+form+'</details>';
+    }
     if(tab==="거래"){
       body=b.deals.filter(t=>t.names.includes(this.me)).map(t=>{
         const id=t.names.find(n=>n!==this.me)!;
@@ -239,13 +247,15 @@ export class Market{
     if(tab==="명령어"&&isAdmin())body="<p>꺾쇠는 필수 값, 대괄호는 생략 가능한 값이에요. 종류는 재료 이름, 아이템은 도감 번호를 입력하세요.</p>"+commands.map((cmd,i)=>'<article>/'+esc(cmd)+" "+button("insert:"+i,"입력")+button("run:"+i,"실행")+"</article>").join("");
     const nav=tab==="도감"?sections.map((s,i)=>tabButton("book:"+i,s,i===this.section)):
       tabs.map(t=>tabButton("tab:"+t,t,t===tab||tab==="프로필"&&t==="친구"));
+    if(tab==="경매장")nav.splice(0,nav.length,...["scale","vault","hammer"].map((key,i)=>
+      '<button data-do="auction:'+i+'" aria-label="'+["경매장","내 판매","내 입찰"][i]+'" '+(i===this.auctions?"disabled":"")+'>'+relief(key)+'</button>'));
     if(tab==="내 프로필"||tab==="명령어")nav.splice(0,nav.length,tabButton("current",tab,true),tabButton("tab:장비","장비"),tabButton("tab:친구","친구"));
     const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
     d.dataset.page=tab;
     d.innerHTML='<header><strong>'+esc(tab)+'</strong><button data-do="close" aria-label="닫기">×</button></header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
-    d.querySelector("output")!.textContent=this.feedback||"보유 "+won(h.balance());
+    d.querySelector("output")!.textContent=this.feedback||(tab==="경매장"?"":"보유 "+won(h.balance()));
     d.querySelector("main")!.scrollTop=scroll;
-    if(tab==="도감"&&this.section>=4)h.thumbnails(d);
+    if(tab==="경매장"||tab==="도감"&&this.section>=4)h.thumbnails(d);
     if(tab==="거래"&&peer){
       const t=this.current(b);
       t?.offers.forEach((o,i)=>{
@@ -267,6 +277,7 @@ export class Market{
     const h=this.h,d=this.dialog,read=(key:string)=>(d.querySelector<HTMLInputElement>("#"+key)?.value??"");
     this.feedback="";
     if(op==="close")return d.close();
+    if(op==="auction"){this.auctions=id;this.render(this.read());d.querySelector("main")!.scrollTop=0;return}
     if(op==="book"&&sections[id]){this.section=id;this.render(this.read());d.querySelector("main")!.scrollTop=0;return}
     if(op==="tab")return this.open(arg);
     if(op==="person")return this.open("프로필",arg);

@@ -149,7 +149,7 @@ export class Family {
   menu(tab="프로필"){
     const row=(id:string,label:string,note="")=>btn(id,label+(note?"<small>"+note+"</small>":""));
     const panes:Record<string,string>={
-      프로필:row("me",escapeText(this.nickname),"내 프로필 · 장착 정보")+row("friends","친구 · 거래")+row("auction","경매장")+row("wallet","내 쿠폰"),
+      프로필:row("me",icon("smile")+escapeText(this.nickname),"내 프로필 · 장착 정보")+row("friends",icon("group")+"친구 · 거래")+row("auction",icon("hammer")+"경매장")+row("wallet",icon("ticket")+"내 쿠폰"),
       팸:row("manage","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")+row("estate","부동산","부지 구매 · 선점 · 매매"),
       도감:row("catalog","통합 아이템 도감","6개 분류 · 수집률")+row("exchange","행운상자 · 장비","교환 · 개봉 · 장착"),
       설정:row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
@@ -158,10 +158,11 @@ export class Family {
     };
     if(isAdmin())panes.운영자=row("commands","운영자 명령어","채팅 단축어");
     if(!Object.hasOwn(panes,tab))return;
-    this.page("행동",'<h3>'+tab+'</h3>'+panes[tab]);
+    this.page("행동",tab==="프로필"?panes[tab]:'<h3>'+tab+'</h3>'+panes[tab]);
     this.dialog.classList.add("indexed");
     const nav=document.createElement("nav");
-    nav.innerHTML=Object.keys(panes).map(name=>btn("idx-"+name,name,name===tab)).join("");
+    const icons=["smile","group","book","settings","audio","network","key"];
+    nav.innerHTML=Object.keys(panes).map((name,i)=>btn("idx-"+name,icon(icons[i])+name,name===tab)).join("");
     this.dialog.append(nav);
     if(tab==="음량")this.dialog.querySelector("section")!.append(sound.controls());
   }

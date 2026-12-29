@@ -75,14 +75,21 @@ export function wardrobe(saved?:Wardrobe):Wardrobe{
   return {owned,selected,equipped:slots.map((_,i)=>saved?.equipped?.[i]??(i===2))};
 }
 
-export function displayRack({owned,selected,equipped}:Wardrobe){
+export function displayRack({owned,selected,equipped}:Wardrobe,category:number){
   const card=(id:number)=>{
-    const {slot,name,price,option,number}=samples[id];
+    const {slot,name,price,option}=samples[id];
     const active=selected[slot]===id&&equipped[slot];
-    return `<button data-sample="${id}" aria-pressed="${active}"><img data-thumb="${id}" alt="">${number?number+"번 · ":""}${name}<small>${option}</small><small>${price.toLocaleString("ko-KR")}원 · ${active?"해제":owned.includes(id)?"장착":"구매"}</small></button>`;
+    const label=active?"해제":owned.includes(id)?"장착":price.toLocaleString("ko-KR")+"원";
+    return `<button data-sample="${id}" aria-pressed="${active}" title="${name} · ${option}" aria-label="${name} · ${option} · ${label}"><img data-thumb="${id}" alt=""><span class="price">${label}</span></button>`;
   };
-  const admin=canUse(operatorIds[0])?`<h3>운영자 아이템 세트</h3><button id="royal-set">풀세트 착용 · 0원</button><div class="rack">${operatorIds.map(card).join("")}</div>`:"";
-  return admin+[6,...setSlots].map(slot=>
-    '<strong>'+slots[slot]+'</strong><div class="rack">'+samples.map((item,i)=>
-      slot===item.slot&&direct(i)&&!operatorIds.includes(i)?card(i):"").join("")+"</div>").join("");
+  const groups=[[3,4,9],[2],[1,0,7,8],[6]];
+  // Show a mix of silhouettes before repeating the other gender's variants.
+  const order=groups[category];
+  const cards=samples.map((_,id)=>id)
+    .filter(id=>order.includes(samples[id].slot)&&direct(id)&&!operatorIds.includes(id))
+    .sort((a,b)=>samples[a].gender.localeCompare(samples[b].gender)||
+      (samples[a].number??0)-(samples[b].number??0)||
+      order.indexOf(samples[a].slot)-order.indexOf(samples[b].slot)).map(card);
+  const admin=category===0&&canUse(operatorIds[0])?`<h3>운영자 아이템 세트</h3><button id="royal-set">풀세트 착용 · 0원</button><div class="rack">${operatorIds.map(card).join("")}</div>`:"";
+  return '<div class="rack">'+cards.join("")+'</div>'+admin;
 }

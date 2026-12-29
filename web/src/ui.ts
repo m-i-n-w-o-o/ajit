@@ -1,3 +1,4 @@
+import {folders,folderTabs,relief} from "./folderIcons";
 import {clay} from "./clay";
 import type {Service} from "./plaza";
 import {displayRack} from "./wardrobe";
@@ -11,6 +12,7 @@ export interface UIHandlers {
   onEmote: (name: EmoteName) => void;
   onSell: (kind: ResourceKind) => void;
   onShop:(host:HTMLElement)=>void;
+  onExchange:(page:string)=>void;
   canVisit:(name:Service,notify?:boolean)=>boolean;
   onEstate:()=>void;
   onSample:(id:number)=>void;
@@ -19,6 +21,7 @@ export interface UIHandlers {
   onExpand:()=>void;
   onDeposit: () => void;
   onCreateFam: () => void;
+  onManage:()=>void;
   onChat: (message: string) => void;
   onSitToggle: () => void;
 }
@@ -34,6 +37,7 @@ export class GameUI {
   private readonly handlers: UIHandlers;
   private snapshot!:GameSnapshot;
   private current="";
+  private category=0;
   private selected=-1;
   private toastTimer = 0;
   private speechTimer = 0;
@@ -89,7 +93,7 @@ export class GameUI {
 
       <section class="panel hidden" id="panel" aria-live="polite">
         <div class="panel-head"><nav class="folders"></nav><div><small id="panel-kicker"></small><h2 id="panel-title">상점</h2></div><button id="panel-close" class="close-button" aria-label="닫기">×</button></div>
-        <div id="panel-body"></div>
+        <div id="panel-body"></div><footer id="pack-meter"></footer>
       </section>
 
       <button class="interaction-hint hidden" data-panel="estate" id="interaction-hint">부동산 이용</button>
@@ -165,10 +169,23 @@ export class GameUI {
         return;
       }
       const d=button.dataset;
+      if(d.action==="manage"){this.closePanel();this.handlers.onManage();return}
+      if(d.folder!==undefined){
+        const i=Number(d.folder);
+        if(this.current==="bag"&&i===4)return this.handlers.onExchange("행운상자");
+        if(this.current==="bank"&&i===2)return this.handlers.onExchange("경매장");
+        this.category=i;this.selected=-1;
+        this.openPanel(this.current);
+        this.root.querySelector("#panel-body")!.scrollTop=0;return;
+      }
+      if(d.packJump){
+        const host=this.root.querySelector("#panel-body")!;
+        host.scrollTop=d.packJump==="gear"?host.scrollHeight:0;return;
+      }
       if(d.sample!==undefined){this.handlers.onSample(+d.sample);return}
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
-      if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");return}
+      if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");this.root.querySelector("#panel-body")!.scrollTop=0;return}
       if(d.action==="expand"){this.handlers.onExpand();return}
       if (button.dataset.panel) { this.openPanel(button.dataset.panel); return; }
       if (button.id === "panel-close") { this.closePanel(); return; }
@@ -361,22 +378,27 @@ export class GameUI {
     const kicker = this.root.querySelector<HTMLElement>("#panel-kicker")!;
     const body = this.root.querySelector<HTMLElement>("#panel-body")!;
     this.root.querySelector("#emote-palette")?.classList.add("hidden");
-    if(this.current!==name)body.scrollTop=0;
+    if(this.current!==name){body.scrollTop=0;this.category=0;this.selected=-1}
     this.current=name;panel.dataset.view=name;
     const sheet=name==="bag"||name==="bank";
     panel.classList.toggle("sheet",sheet); panel.classList.toggle("dual",name==="bank");
     const views: Record<string, { title: string; kicker: string; content: string }> = {
-      bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected):""},
-      bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
-      shop:{kicker:this.city+" 광장",title:"상점",content:`<div class="shop-grid"><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권<b>50,000원</b>"}</button></div>${name==="shop"?displayRack(this.snapshot.wardrobe):""}<h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
+      bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected,this.category):""},
+      bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1,this.category):""},
+      shop:{kicker:this.city+" 광장",title:"상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category)+(this.category===1?`<section id="supplies"><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권 · 50,000원"}</button>
+        <h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div></section>`:""):""},
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
       ranking: { kicker: this.city+" · 1채널", title: this.city+" 채널 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
     };
     const view = views[name] ?? views.shop;
     title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");
-    body.innerHTML = (["shop","bank","bag"].includes(name)?`<div class="purse">보유 원화 <b>${won(this.snapshot.money)}</b></div>`:"")+view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
-    panel.querySelector("nav.folders")!.innerHTML=[...["shop","bag","bank","estate"],...(!["shop","bag","bank"].includes(name)?[name]:[])].map(id=>
-      '<button data-panel="'+id+'" aria-pressed="'+(id===name)+'">'+icon(id==="ranking"?"star":id)+(id==="estate"?"부동산":id==="report"?"신고":id==="ranking"?"랭킹":views[id].title)+'</button>').join("");
+    body.innerHTML=view.content+(name==="shop"||name==="bank"?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
+    panel.querySelector("nav.folders")!.innerHTML=folders[name]?folderTabs(name,this.category):
+      '<button aria-pressed="true">'+icon(name==="ranking"?"star":"report")+view.title+'</button>';
+    const s=this.snapshot;
+    panel.querySelector("#pack-meter")!.innerHTML=name==="bag"?
+      `<button data-pack-jump="top">${relief("bag")}가방　${s.backpack.length} / ${s.packSize}</button>
+      <progress value="${s.backpack.length}" max="${s.packSize}"></progress><button data-pack-jump="gear">${icon("shirt")}장비</button>`:"";
     panel.classList.remove("hidden");
     if(name==="shop")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
