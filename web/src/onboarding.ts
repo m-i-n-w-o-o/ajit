@@ -1,3 +1,4 @@
+import {icon} from "./inventory";
 import type {Gender} from "./character";
 import {chooseRegion, type Region} from "./regions";
 import {previewAuth,providers,readState,saveState,nicknameError,savedRegion,type Progress,type Profile,type AuthAdapter} from "./session";
@@ -39,7 +40,7 @@ export class Onboarding{
         <div role="progressbar" aria-label="로딩" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
       </section>
       <section class="auth-card">
-        <nav class="folders"><button data-auth="login" aria-pressed="true">로그인</button><button data-auth="join" aria-pressed="false">회원가입</button></nav>
+        <nav class="folders"><button data-auth="login" aria-pressed="true">${icon("smile")}로그인</button><button data-auth="join" aria-pressed="false">${icon("group")}회원가입</button></nav>
         <h1>간편하게 시작하기</h1>
         ${providers.map((id,i)=>`<button data-provider="${id}">${logos[i]}${loginLabels[i]}</button>`).join("")}
         <small>만 14세 이상 · 이용약관 · 개인정보처리방침</small>

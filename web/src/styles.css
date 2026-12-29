@@ -182,7 +182,6 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
 .track i{display:block;height:100%;width:0;background:#a4b96c;border-radius:5px;transition:width .35s}
 .sheet{position:absolute;width:min(410px,calc(100vw - 16px));left:50%;right:auto;transform:translateX(-50%);bottom:8px;top:auto;max-height:calc(100% - 16px);touch-action:pan-y}
 .panel{touch-action:pan-y;overscroll-behavior:contain}
-.sheet:before{content:"";display:block;width:44px;height:4px;border-radius:9px;margin:auto;background:#ded7c6}
 .sheet .panel-head{align-items:center;margin:12px 0 16px}
 .sheet h2{font:bold 22px "Malgun Gothic",sans-serif;margin:0}
 .sheet .panel-head small{display:none}

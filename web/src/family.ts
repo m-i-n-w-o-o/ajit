@@ -142,7 +142,7 @@ export class Family {
     clearInterval(this.timer);
     this.dialog.classList.toggle("actions-drawer",title==="행동");
     this.dialog.classList.remove("indexed");
-    this.dialog.innerHTML=`<header><h2>${title}</h2>${btn("close","닫기")}</header><section>${body}</section>`;
+    this.dialog.innerHTML=`<header><h2>${title}</h2><button data-fam="close" aria-label="닫기">×</button></header><section>${body}</section>`;
     if(!this.dialog.open)this.dialog.showModal();
     this.dialog.scrollTop=0;
   }

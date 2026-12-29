@@ -361,7 +361,7 @@ export class GameUI {
     const kicker = this.root.querySelector<HTMLElement>("#panel-kicker")!;
     const body = this.root.querySelector<HTMLElement>("#panel-body")!;
     this.root.querySelector("#emote-palette")?.classList.add("hidden");
-    if(this.current!==name)panel.scrollTop=0;
+    if(this.current!==name)body.scrollTop=0;
     this.current=name;panel.dataset.view=name;
     const sheet=name==="bag"||name==="bank";
     panel.classList.toggle("sheet",sheet); panel.classList.toggle("dual",name==="bank");
@@ -376,7 +376,7 @@ export class GameUI {
     title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");
     body.innerHTML = (["shop","bank","bag"].includes(name)?`<div class="purse">보유 원화 <b>${won(this.snapshot.money)}</b></div>`:"")+view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
     panel.querySelector("nav.folders")!.innerHTML=[...["shop","bag","bank","estate"],...(!["shop","bag","bank"].includes(name)?[name]:[])].map(id=>
-      '<button data-panel="'+id+'" aria-pressed="'+(id===name)+'">'+(id==="estate"?"부동산":views[id].title)+'</button>').join("");
+      '<button data-panel="'+id+'" aria-pressed="'+(id===name)+'">'+icon(id==="ranking"?"star":id)+(id==="estate"?"부동산":id==="report"?"신고":id==="ranking"?"랭킹":views[id].title)+'</button>').join("");
     panel.classList.remove("hidden");
     if(name==="shop")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
@@ -395,7 +395,7 @@ export class GameUI {
     this.snapshot=snapshot;
 
     if(["shop","bag","bank"].includes(this.current)){
-      const panel=this.root.querySelector("#panel")!,top=panel.scrollTop;
+      const panel=this.root.querySelector("#panel-body")!,top=panel.scrollTop;
       this.openPanel(this.current);panel.scrollTop=top;
     }
 

@@ -1,3 +1,4 @@
+import {icon} from "./inventory";
 import {sections,catalog,chest,cost} from "./catalog";
 import {bricks,goods,kinds,recipes,insects,WING_RATE,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
 import {samples,sets,tierFor,wingIds,operatorIds,completedSet,isAdmin,type Wardrobe} from "./wardrobe";
@@ -13,7 +14,7 @@ export const commands=[
  "건물완공","건물초기화","가상유저 <켜기|끄기>","상점재고 <종류> <수량>","경매초기화","도감해금","친구추가 <이름>","거래 <이름>","도움말"
 ];
 const esc=(s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-const button=(key:string,title:string,off=false)=>'<button data-do="'+esc(key)+'" '+(off?'disabled':'')+'>'+esc(title)+'</button>';
+const button=(key:string,title:string,off=false,glyph="")=>'<button data-do="'+esc(key)+'" '+(off?'disabled':'')+'>'+(glyph?icon(glyph):'')+esc(title)+'</button>';
 const input=(id:string,name:string,value=1,min=1)=>'<label>'+name+' <input type="number" inputmode="numeric" id="'+id+'" min="'+min+'" value="'+value+'"></label>';
 export const positive=(n:number)=>Number.isSafeInteger(n)&&n>0&&n<=1e9;
 type Items=Record<string,number>;
@@ -39,6 +40,8 @@ type Hooks={
   equip:(id:number)=>void;portrait:(p:Person,c:HTMLCanvasElement)=>void;
   announce:(s:string)=>void;toast:(s:string)=>void;command:(s:string)=>void;
 };
+const tabIcons:Record<string,string>={"벽돌·광물":"tool","풀·곤충":"star","행운상자":"bag","인물·표정":"smile","장비·세트":"shirt","탈것·날개":"bike","장비":"shirt","도감":"ticket","경매장":"bank","친구":"group","거래":"shop","내 프로필":"smile","명령어":"star"};
+const tabButton=(key:string,name:string,active=false)=>button(key,name,active,tabIcons[name]);
 const tabs=["행운상자","장비","도감","경매장","친구","거래"];
 const nonce=()=>crypto.randomUUID();
 export class Market{
@@ -234,12 +237,12 @@ export class Market{
       }else body+="<p>친구 목록에서 거래할 이웃을 선택하세요.</p>"+button("tab:친구","친구 목록");
     }
     if(tab==="명령어"&&isAdmin())body="<p>꺾쇠는 필수 값, 대괄호는 생략 가능한 값이에요. 종류는 재료 이름, 아이템은 도감 번호를 입력하세요.</p>"+commands.map((cmd,i)=>'<article>/'+esc(cmd)+" "+button("insert:"+i,"입력")+button("run:"+i,"실행")+"</article>").join("");
-    const nav=tab==="도감"?sections.map((s,i)=>button("book:"+i,s,i===this.section)):
-      tabs.map(t=>button("tab:"+t,t,t===tab||tab==="프로필"&&t==="친구"));
-    if(tab==="내 프로필"||tab==="명령어")nav.splice(0,nav.length,button("current",tab,true),button("tab:장비","장비"),button("tab:친구","친구"));
+    const nav=tab==="도감"?sections.map((s,i)=>tabButton("book:"+i,s,i===this.section)):
+      tabs.map(t=>tabButton("tab:"+t,t,t===tab||tab==="프로필"&&t==="친구"));
+    if(tab==="내 프로필"||tab==="명령어")nav.splice(0,nav.length,tabButton("current",tab,true),tabButton("tab:장비","장비"),tabButton("tab:친구","친구"));
     const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
     d.dataset.page=tab;
-    d.innerHTML='<header><strong>'+esc(tab)+'</strong>'+button("close","닫기")+'</header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
+    d.innerHTML='<header><strong>'+esc(tab)+'</strong><button data-do="close" aria-label="닫기">×</button></header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
     d.querySelector("output")!.textContent=this.feedback||"보유 "+won(h.balance());
     d.querySelector("main")!.scrollTop=scroll;
     if(tab==="도감"&&this.section>=4)h.thumbnails(d);
