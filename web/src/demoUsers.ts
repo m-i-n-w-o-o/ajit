@@ -1,5 +1,7 @@
 import * as T from "three";
 import {ChibiCharacter} from "./character";
+import type {Person} from "./market";
+import {sets,samples,wardrobe} from "./wardrobe";
 import type {AjitWorld} from "./world";
 
 export const TEMP_DEMO_USERS=import.meta.env.VITE_AJIT_MODE!=="server";
@@ -7,12 +9,21 @@ export const TEMP_DEMO_USERS=import.meta.env.VITE_AJIT_MODE!=="server";
 // Local scenery only. No inventory, plot claims or persistent player records.
 export class DemoUsers {
   private last=-Infinity;
+  enabled=true;
+  get people(){return this.enabled?this.actors.map(a=>a.person):[]}
+  get roots(){return this.enabled?this.actors.filter(a=>a.doll.root.visible).map(a=>a.doll.root):[]}
   private actors=Array.from({length:10},(_,i)=>{
     const role=i<4?"miner":i<7?"shopper":"builder";
     const doll=new ChibiCharacter(i%2?"female":"male",false);
     doll.root.name="demo-"+role;
-    void doll.ready.then(()=>{doll.hoe.visible=role==="miner"});
-    return {doll,role,beat:-1,anchor:new T.Vector3(),site:"",yaw:0};
+    const gear=wardrobe();
+    gear.owned=sets[i].ids.filter(id=>role==="miner"||samples[id].slot!==2);
+    gear.equipped.fill(false);
+    for(const id of gear.owned){const slot=samples[id].slot;gear.selected[slot]=id;gear.equipped[slot]=true}
+    const person:Person={id:"bot:"+i,name:["도담","보리","나래","누리","구름","하늘","단비","솔잎","봄비","모래"][i],level:4+i*2,gender:i%2?"female":"male",family:role==="builder"?"새싹 공방":"",gear};
+    doll.root.userData.peer=person.id;
+    void doll.ready.then(()=>doll.wear(gear));
+    return {doll,role,person,beat:-1,anchor:new T.Vector3(),site:"",yaw:0};
   });
   private walls=Array.from({length:3},()=>new T.InstancedMesh(
     new T.BoxGeometry(.38,.17,.19),new T.MeshStandardMaterial({color:"#bc6445"}),18
@@ -27,6 +38,7 @@ export class DemoUsers {
     }
   }
   update(now:number){
+    if(!this.enabled){for(const a of this.actors)a.doll.root.visible=false;for(const w of this.walls)w.visible=false;return}
     if(now-this.last<65)return;
     const dt=Math.min(.1,(now-this.last)/1000);
     this.last=now;

@@ -1,3 +1,4 @@
+import {isAdmin} from "./wardrobe";
 import {sound} from "./sound";
 import {legacyCells,LAYER,center} from "./grid";
 import {icon} from "./inventory";
@@ -29,7 +30,7 @@ export interface FamilyState {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -144,6 +145,12 @@ export class Family {
       ${row("estate","estate","부동산","부지 구매 · 선점 · 매매")}
       ${row("region","estate","서버 변경","지역별 진행도 이어하기")}
       ${row("ranking","star","랭킹","채널 순위")}</div>
+      <h3>교환과 수집</h3><div>
+      ${row("exchange","bag","상자 · 장비","재료 교환 및 세트 착용")}
+      ${row("catalog","star","아이템 도감","획득처와 확률")}
+      ${row("auction","ticket","경매장","등록 · 입찰 · 즉시구매")}
+      ${row("friends","group","친구 · 거래","프로필과 1:1 거래")}
+      ${isAdmin()?row("commands","star","운영자 명령어","채팅 단축어"):""}</div>
       <h3>내 활동</h3><div>${row("wallet","ticket","내 쿠폰","발급 내역과 남은 시간")}</div>`);
     this.dialog.querySelector("section")!.append(sound.controls());
   }
@@ -228,6 +235,8 @@ export class Family {
     const s=this.state;
     this.remember();
     if(id==="close")return this.dialog.close();
+    const tabs:Record<string,string>={exchange:"상자",catalog:"도감",auction:"경매장",friends:"친구",commands:"명령어"};
+    if(tabs[id]){this.dialog.close();return this.hooks.exchange(tabs[id])}
     if(id==="region"){this.dialog.close();return this.hooks.region()}
     if(id==="ranking"){this.dialog.close();return this.hooks.rank()}
     if(id==="estate")return this.estate();

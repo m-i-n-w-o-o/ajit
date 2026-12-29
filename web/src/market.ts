@@ -1,0 +1,363 @@
+import {bricks,goods,kinds,recipes,insects,WING_RATE,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
+import {samples,sets,tierFor,wingIds,operatorIds,completedSet,isAdmin,type Wardrobe} from "./wardrobe";
+import type {ResourceStack} from "./types";
+import "./market.css";
+
+export type Person={id:string;name:string;gender:"male"|"female";level:number;family:string;gear:Wardrobe};
+export type Collection={boxes:number[];seen:number[];friends:string[]};
+export const fresh=():Collection=>({boxes:[0,0,0,0,0],seen:[],friends:[]});
+export const commands=[
+ "돈 <금액>","벽돌 <종류|전체> <수량>","광물 <종류|전체> <수량>","상자 <+1~+5> <수량>","아이템 <id> [수량]",
+ "날개","운영자세트","레벨 <레벨>","이동 <x,z|상점|은행|부동산|광산|부지번호>","속도 <배수>","날기","공지 <메시지>",
+ "건물완공","건물초기화","가상유저 <켜기|끄기>","상점재고 <종류> <수량>","경매초기화","도감해금","친구추가 <이름>","거래 <이름>","도움말"
+];
+const esc=(s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const button=(key:string,title:string,off=false)=>'<button data-do="'+esc(key)+'" '+(off?'disabled':'')+'>'+esc(title)+'</button>';
+const input=(id:string,name:string,value=1,min=1)=>'<label>'+name+' <input type="number" inputmode="numeric" id="'+id+'" min="'+min+'" value="'+value+'"></label>';
+export const positive=(n:number)=>Number.isSafeInteger(n)&&n>0&&n<=1e9;
+type Items=Record<string,number>;
+type Bid={id:string;seller:string;item:string;price:number;buy:number;end:number;bidder?:string};
+type Trade={names:string[];offers:Items[];approvals:boolean[];version:string};
+type Board={stock:Items;list:Bid[];mail:Record<string,Items>;deals:Trade[];bots:Record<string,Items>;people:Record<string,Person>};
+const empty=():Board=>({stock:{},list:[],mail:{},deals:[],bots:{},people:{}});
+const label=(key:string)=>key==="cash"?"원화":goods[key as Kind]?.[0]??(key.startsWith("b:")?"+"+key.slice(2)+" 상자":samples[+key.slice(2)]?.name);
+const describe=(items:Items)=>Object.entries(items).filter(([,n])=>n).map(([k,n])=>label(k)+" × "+n.toLocaleString()).join(" · ")||"없음";
+const add=(to:Items,from:Items,sign=1)=>{
+  for(const [k,n] of Object.entries(from))to[k]=(to[k]??0)+sign*n;
+};
+const check=(ok:unknown,msg="수량 또는 금액을 확인하세요")=>{if(!ok)throw Error(msg)};
+const choice=<T>(a:T[])=>a[Math.floor(Math.random()*a.length)];
+export function draw(tier:number){
+  if(tier===5&&Math.random()<WING_RATE)return choice(wingIds);
+  return choice(choice(sets.filter(s=>tierFor(s.number)===tier)).ids);
+}
+type Hooks={
+  person:()=>Person;demos:()=>Person[];pack:ResourceStack[];collection:Collection;
+  balance:()=>number;pay:(delta:number)=>void;shop:()=>boolean;save:()=>void;
+  equip:(id:number)=>void;portrait:(p:Person,c:HTMLCanvasElement)=>void;
+  announce:(s:string)=>void;toast:(s:string)=>void;command:(s:string)=>void;
+};
+const tabs=["상자","장비","도감","경매장","친구","거래"];
+const nonce=()=>crypto.randomUUID();
+export class Market{
+  private dialog=document.createElement("dialog");
+  private tab="";
+  private peer="";
+  private key:string;
+  private me:string;
+  private revision="";
+  private feedback="";
+  private last=0;
+  constructor(region:string,private h:Hooks){
+    this.key="ajit.exchange."+region;
+    this.me=h.person().id;
+    this.dialog.id="exchange";document.body.append(this.dialog);
+    this.dialog.onclick=e=>{
+      const el=(e.target as HTMLElement).closest<HTMLButtonElement>("button[data-do]");
+      if(!el)return;
+      void this.click(el.dataset.do!);
+    };
+    this.dialog.oninput=()=>{
+      if(this.tab!=="거래")return;
+      for(const btn of this.dialog.querySelectorAll<HTMLButtonElement>('[data-do^="approve"]'))btn.disabled=true;
+      const form=this.dialog.querySelector("fieldset");
+      if(form&&!form.dataset.dirty){
+        form.dataset.dirty="1";
+        void this.run(b=>{
+          const t=this.current(b);if(t?.approvals.some(Boolean)){
+            this.verify(t);this.reset(t);this.revision=t.version;
+            this.dialog.querySelector("output")!.textContent="조건 변경 · 양쪽 승인 해제";
+          }
+        },false);
+      }
+    };
+    window.addEventListener("storage",e=>{
+      if(e.key!==this.key)return;
+      const b=this.read();
+      if(b.mail[this.me])void this.run(()=>{},false);
+      if(this.dialog.open&&["거래","친구","경매장"].includes(this.tab)&&!this.dialog.querySelector("fieldset[data-dirty]"))this.render(b);
+    });
+    void this.run(()=>{},false);
+  }
+  private read():Board{return JSON.parse(localStorage.getItem(this.key)??"null")??empty()}
+  private people(b:Board){return Array.from(new Map([...Object.values(b.people),...this.h.demos()].map(p=>[p.id,p])).values()).filter(p=>p.id!==this.me)}
+  private current(b:Board){return b.deals.find(t=>t.names.includes(this.me)&&t.names.includes(this.peer))}
+  private reset(t:Trade){t.approvals=[false,false];t.version=nonce()}
+  private verify(t:Trade){check(t.version===this.revision,"조건이 변경됐어요. 다시 확인하세요.")}
+  private inventory(){
+    const all:Items={cash:this.h.balance()},gear=this.h.person().gear;
+    for(const s of this.h.pack)add(all,{[s.kind]:s.amount});
+    this.h.collection.boxes.forEach((n,i)=>all["b:"+(i+1)]=n);
+    for(const id of gear.owned)if(!operatorIds.includes(id))add(all,{["i:"+id]:1});
+    return all;
+  }
+  // Reserve listing items, offered assets and bids before publishing. The
+  // recipient claims offline settlement from the shared region's mailbox.
+  private apply(items:Items){
+    const h=this.h,g=h.person().gear;
+    for(const [k,n] of Object.entries(items)){
+      if(!n)continue;
+      if(k==="cash")h.pay(n);
+      else if(k.startsWith("b:"))h.collection.boxes[+k.slice(2)-1]+=n;
+      else if(k.startsWith("i:")){
+        const id=+k.slice(2),slot=samples[id].slot;
+        if(n>0){
+          for(let i=0;i<n;i++)g.owned.push(id);
+          if(!h.collection.seen.includes(id))h.collection.seen.push(id);
+        }else{
+          for(let i=n;i<0;i++)g.owned.splice(g.owned.indexOf(id),1);
+          if(!g.owned.includes(id)&&g.selected[slot]===id){g.selected[slot]=-1;g.equipped[slot]=false}
+        }
+      }else if(n>0){
+        const stack=h.pack.find(s=>s.kind===k);
+        if(stack)stack.amount+=n;else h.pack.push({kind:k as Kind,amount:n});
+      }else{
+        let left=-n;
+        for(const s of h.pack)if(s.kind===k){const use=Math.min(left,s.amount);s.amount-=use;left-=use}
+        for(let i=h.pack.length-1;i>=0;i--)if(!h.pack[i].amount)h.pack.splice(i,1);
+      }
+    }
+  }
+  private credit(b:Board,user:string,items:Items){
+    add(user.startsWith("bot:")?b.bots[user]:(b.mail[user]??={}),items);
+  }
+  private finish(b:Board,a:Bid,cancel=false){
+    const item={[a.item]:1};
+    if(!a.bidder||cancel){
+      this.credit(b,a.seller,item);
+      if(a.bidder)this.credit(b,a.bidder,{cash:a.price});
+    }else{
+      this.credit(b,a.bidder,item);this.credit(b,a.seller,{cash:a.price});
+    }
+    b.list.splice(b.list.indexOf(a),1);
+  }
+  tick(now:number){
+    if(now-this.last<5000)return;
+    this.last=now;
+    if(this.read().list.some(a=>a.end<=Date.now()))void this.run(()=>{});
+  }
+  private async run(fn:(b:Board,delta:Items)=>void,refresh=true){
+    const commit=()=>{
+      const b=this.read(),delta:Items={};
+      for(const a of [...b.list])if(a.end<=Date.now())this.finish(b,a);
+      fn(b,delta);
+      add(delta,b.mail[this.me]??{});delete b.mail[this.me];
+      const next=this.inventory();add(next,delta);
+      check(Object.values(next).every(n=>Number.isSafeInteger(n)&&n>=0),"보유 수량 또는 잔액이 부족해요");
+      b.people[this.me]=this.h.person();
+      localStorage.setItem(this.key,JSON.stringify(b));
+      this.apply(delta);this.h.save();
+      if(refresh&&this.dialog.open)this.render(b);
+    };
+    try{if(navigator.locks)await navigator.locks.request(this.key,commit);else commit();return true}
+    catch(e){this.notice(e instanceof Error?e.message:"거래를 저장하지 못했어요");return false}
+  }
+  private notice(s:string){
+    this.feedback=s;
+    if(this.dialog.open)this.dialog.querySelector("output")!.textContent=s;
+    else this.h.toast(s);
+  }
+  shop(host:HTMLElement){
+    const b=this.read(),div=document.createElement("section");div.className="stock";
+    div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(goods[k][1]),!b.stock[k])).join("");
+    div.onclick=e=>{const k=(e.target as HTMLElement).dataset.do;if(k)void this.stock(k as Kind,-1)};
+    host.prepend(div);
+  }
+  stock(k:Kind,n:1|-1){
+    return this.run((b,d)=>{
+      check(this.h.shop()&&kinds.includes(k),"상점에 가까이 가세요");
+      if(bricks.includes(k)){
+        b.stock[k]=(b.stock[k]??0)+n;check(b.stock[k]>=0,"재고가 없어요");
+      }else check(n===1);
+      d[k]=-n;d.cash=n*goods[k][1];
+    });
+  }
+  adminStock(keys:Kind[],n:number){
+    if(isAdmin()&&Number.isSafeInteger(n)&&n>=0)return this.run(b=>{for(const k of keys)if(bricks.includes(k))b.stock[k]=n});
+  }
+  clearAuctions(){if(isAdmin())return this.run(b=>{for(const a of [...b.list])this.finish(b,a,true)})}
+  find(name:string){return this.people(this.read()).find(p=>p.name===name)}
+  friend(id:string){
+    check(this.people(this.read()).some(p=>p.id===id),"대상을 찾을 수 없어요");
+    if(!this.h.collection.friends.includes(id))this.h.collection.friends.push(id);
+    this.h.save();this.notice("친구로 추가했어요");
+  }
+  open(tab="상자",id=""){
+    if(tab==="명령어"&&!isAdmin())return;
+    this.tab=tab;this.peer=id;this.feedback="";
+    this.render(this.read());if(!this.dialog.open)this.dialog.showModal();
+  }
+  private render(b:Board){
+    const h=this.h,me=h.person(),all=this.inventory(),peer=this.people(b).find(p=>p.id===this.peer);
+    const owned=Array.from(new Set(me.gear.owned)),c=h.collection;
+    const itemOptions=(items:Items)=>Object.keys(items).filter(k=>k!=="cash"&&items[k]>0).map(k=>'<option value="'+k+'">'+label(k)+" × "+items[k]+"</option>").join("");
+    const tab=this.tab;
+    let body="";
+    if(tab==="상자")body=recipes.map((r,i)=>{
+      const cost=Object.entries(r).map(([k,n])=>(k==="insects"?"희귀 곤충":label(k))+" "+n).join(" · ");
+      return '<article><strong>+'+(i+1)+' 선물상자 · '+c.boxes[i]+'개</strong><p>'+cost+'</p>'+button("craft:"+i,"교환")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
+    }).join("");
+    if(tab==="장비")body="<p>8부위 세트 · 이동 +8% / 채굴 +10% "+(completedSet(me.gear)?"적용 중":"")+"</p>"+owned.map(id=>{
+      const item=samples[id],slot=item.slot,active=me.gear.equipped[slot]&&me.gear.selected[slot]===id;
+      return button("wear:"+id,item.name+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),item.gender!=="unisex"&&item.gender!==me.gender);
+    }).join("")||"";
+    if(tab==="도감")body='<p>기본 시간당 '+HITS_PER_HOUR+'타 · 타격당 확률</p>'+kinds.filter(k=>goods[k][3]).map(k=>goods[k][0]+" "+goods[k][3]/100+"%").join(" · ")+
+      '<p>야외 이동 중 희귀 곤충과 희귀 풀 각 시간당 '+FIELD_PER_HOUR+'개 기대 · 곤충 '+insects.length+'종 균등</p><p>+5 날개 '+WING_RATE*100+'% ('+wingIds.map(labelId).join(" / ")+' 균등) · 그 외 남녀 및 각 부위 균등</p>'+
+      sets.map(s=>{
+        const tier=tierFor(s.number);
+        return "<details><summary>"+s.number+". "+s.theme+" · "+(s.gender==="male"?"남":"여")+" · "+(tier?"+"+tier+" 상자 · 각 "+((tier===5?1-WING_RATE:1)*100/48).toFixed(5)+"%":"상점")+"</summary>"+
+        s.ids.map(id=>"<p>"+(c.seen.includes(id)||owned.includes(id)?"✓ ":"")+"#"+id+" "+labelId(id)+" · "+samples[id].option+"</p>").join("")+"</details>";
+      }).join("");
+    if(tab==="친구")body=this.people(b).map(p=>button("person:"+p.id,(c.friends.includes(p.id)?"♥ ":"")+p.name+" · Lv."+p.level)).join("")||"아직 만난 이웃이 없어요.";
+    if(tab==="프로필"&&peer)body='<article><canvas width="180" height="180"></canvas><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3><p>팸 "+esc(peer.family||"—")+"</p>"+
+      (peer.gear.selected.map((id,i)=>peer.gear.equipped[i]&&id>=0?labelId(id):"").filter(Boolean).join(" · ")||"기본 장비")+
+      "<p>"+(completedSet(peer.gear)?"풀세트 효과 활성":"세트 효과 없음")+"</p>"+button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기")+"</article>";
+    if(tab==="경매장")body='<article><select id="lot">'+owned.filter(id=>!operatorIds.includes(id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>'+
+      b.list.map(a=>'<article>'+label(a.item)+" · "+esc(b.people[a.seller].name)+" · "+won(a.price)+" · "+Math.max(0,Math.ceil((a.end-Date.now())/60000))+"분 "+
+        (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+1)+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("");
+    if(tab==="거래"){
+      body=b.deals.filter(t=>t.names.includes(this.me)).map(t=>{
+        const id=t.names.find(n=>n!==this.me)!;
+        return button("deal:"+id,"진행 중 · "+(this.people(b).find(p=>p.id===id)?.name??id));
+      }).join("");
+      if(peer){
+        const t=this.current(b),i=t?.names.indexOf(this.me)??0;
+        this.revision=t?.version??"";
+        const mine={...all};if(t)add(mine,t.offers[i]);
+        const form=(id:string,items:Items)=>'<select id="item'+id+'"><option value="">물품 없음</option>'+itemOptions(items)+'</select>'+input("qty"+id,"수량")+input("cash"+id,"원화",0,0)+button("offer"+id,"조건 반영");
+        body+='<h3>'+esc(peer.name)+'님과 거래</h3><fieldset>나 '+form("",mine);
+        if(peer.id.startsWith("bot:")){
+          const bot={...this.bot(b)};if(t)add(bot,t.offers[1-i]);
+          body+='<hr>가상 상대 '+form("Bot",bot);
+        }
+        body+='</fieldset>';
+        if(t)body+=t.offers.map((offer,j)=>'<p>'+(j===i?"내 제안":"상대 제안")+" · "+describe(offer)+(t.approvals[j]?" ✓ 승인":"")+"</p>").join("")+
+          button("approve","승인",t.approvals[i])+(peer.id.startsWith("bot:")?button("approveBot","가상 상대 승인",t.approvals[1-i]):"")+button("cancel","거래 취소");
+      }else body+="<p>친구 목록에서 거래할 이웃을 선택하세요.</p>"+button("tab:친구","친구 목록");
+    }
+    if(tab==="명령어"&&isAdmin())body="<p>꺾쇠는 필수 값, 대괄호는 생략 가능한 값이에요. 종류는 재료 이름, 아이템은 도감 번호를 입력하세요.</p>"+commands.map((cmd,i)=>'<article>/'+esc(cmd)+" "+button("insert:"+i,"입력")+button("run:"+i,"실행")+"</article>").join("");
+    const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
+    d.innerHTML='<header><strong>'+esc(tab)+'</strong>'+button("close","닫기")+'</header><nav>'+tabs.map(t=>button("tab:"+t,t,t===tab)).join("")+'</nav><output></output><main>'+body+'</main>';
+    d.querySelector("output")!.textContent=this.feedback||"보유 "+won(h.balance());
+    d.querySelector("main")!.scrollTop=scroll;
+    if(tab==="거래"&&peer){
+      const t=this.current(b);
+      t?.offers.forEach((o,i)=>{
+        const suffix=t.names[i]===this.me?"":"Bot";
+        const key=Object.keys(o).find(k=>k!=="cash"&&o[k]>0);
+        const field=(name:string)=>d.querySelector<HTMLInputElement>("#"+name+suffix);
+        if(!field("item"))return;
+        field("cash")!.value=String(o.cash??0);
+        if(key){field("item")!.value=key;field("qty")!.value=String(o[key])}
+      });
+    }
+    if(tab==="프로필"&&peer)h.portrait(peer,d.querySelector("canvas")!);
+  }
+  private bot(b:Board){
+    return b.bots[this.peer]??={cash:100000,brick:100,ochre:50,bug:10,"b:1":2};
+  }
+  private async click(action:string){
+    const [op,...parts]=action.split(":"),arg=parts.join(":"),id=Number(arg);
+    const h=this.h,d=this.dialog,read=(key:string)=>(d.querySelector<HTMLInputElement>("#"+key)?.value??"");
+    this.feedback="";
+    if(op==="close")return d.close();
+    if(op==="tab")return this.open(arg);
+    if(op==="person")return this.open("프로필",arg);
+    if(op==="trade"||op==="deal")return this.open("거래",arg||this.peer);
+    if(op==="friend"){this.friend(this.peer);return this.render(this.read())}
+    if(op==="wear"){h.equip(id);return this.render(this.read())}
+    if(op==="insert"||op==="run"){
+      if(!isAdmin()||!commands[id])return;
+      const [cmd,...hint]=commands[id].split(" ");
+      if(op==="run"){
+        const value=hint.length?prompt(hint.join(" ")):"";
+        if(value===null)return;
+        d.close();h.command("/"+cmd+" "+value);
+      }else{
+        d.close();
+        const input=document.querySelector<HTMLInputElement>("#chat-dock-input")!;
+        input.value="/"+cmd+" ";input.focus();
+      }
+      return;
+    }
+    const expected=this.revision,peerId=this.peer;
+    let announcement="";
+    const success=await this.run((b,delta)=>{
+      if(op==="craft"){
+        const inv=this.inventory();
+        for(const [k,n] of Object.entries(recipes[id])){
+          if(k!=="insects"){delta[k]=-n;continue}
+          let need=n;
+          for(const bug of insects){
+            const used=Math.min(need,inv[bug]??0);
+            delta[bug]=-used;need-=used;
+          }
+          check(!need,"희귀 곤충이 부족해요");
+        }
+        delta["b:"+(id+1)]=1;
+        this.feedback="+"+(id+1)+" 상자 교환 완료";
+      }else if(op==="open"){
+        check(h.collection.boxes[id]>0);
+        const item=draw(id+1);
+        delta["b:"+(id+1)]=-1;delta["i:"+item]=1;
+        this.feedback=labelId(item)+" 획득";
+        if(wingIds.includes(item))announcement=h.person().name+"님이 +5 상자에서 "+labelId(item)+"을 획득했습니다!";
+      }else if(op==="list"){
+        const item=read("lot"),price=+read("start"),buy=+read("buyout");
+        check(item.startsWith("i:")&&this.inventory()[item]>0&&positive(price)&&positive(buy)&&buy>price);
+        delta[item]=-1;
+        b.list.push({item,id:nonce(),price,buy,seller:this.me,end:Date.now()+86400000});
+      }else if(["bid","buy","cancelBid"].includes(op)){
+        const a=b.list.find(a=>a.id===arg);
+        if(!a)throw Error("경매가 종료됐어요");
+        if(op==="cancelBid"){
+          check(a.seller===this.me&&!a.bidder);this.finish(b,a);return;
+        }
+        check(a.seller!==this.me);
+        const amount=op==="buy"?a.buy:+read("bid"+arg);
+        check(positive(amount)&&(op==="buy"||amount<a.buy&&amount>=a.price+Number(!!a.bidder)));
+        if(a.bidder)this.credit(b,a.bidder,{cash:a.price});
+        delta.cash=-amount;a.bidder=this.me;a.price=amount;
+        if(op==="buy")this.finish(b,a);
+      }else{
+        check(peerId===this.peer&&expected===this.revision,"조건이 변경됐어요. 다시 확인하세요.");
+        const bot=op.endsWith("Bot");
+        check(this.people(b).some(p=>p.id===this.peer)&&(!bot||this.peer.startsWith("bot:")));
+        let t=this.current(b);
+        if(!t){
+          check(!this.revision&&op.startsWith("offer"),"거래가 종료됐어요");
+          t={names:[this.me,this.peer],approvals:[false,false],offers:[{},{}],version:""};b.deals.push(t);
+        }
+        this.verify(t);
+        const i=t.names.indexOf(bot?this.peer:this.me);
+        if(op==="cancel"){
+          t.names.forEach((user,j)=>this.credit(b,user,t!.offers[j]));
+          b.deals.splice(b.deals.indexOf(t),1);this.feedback="거래를 취소했어요";return;
+        }
+        if(op.startsWith("offer")){
+          const suffix=bot?"Bot":"",item=read("item"+suffix),n=+read("qty"+suffix),cash=+read("cash"+suffix);
+          const pool=bot?this.bot(b):delta;
+          add(pool,t.offers[i]);
+          check(cash===0||positive(cash));
+          const next:Items={cash};
+          if(item){
+            check(positive(n)&&item!=="cash"&&(bot?pool[item]>0:!!this.inventory()[item]||!!t.offers[i][item]));
+            next[item]=n;
+          }
+          add(pool,next,-1);
+          if(bot)check(Object.values(pool).every(x=>x>=0));
+          t.offers[i]=next;this.reset(t);this.feedback="조건 반영 · 양쪽 승인 해제";
+        }else if(op==="approve"||op==="approveBot"){
+          check(t.offers.some(o=>Object.values(o).some(n=>n>0)),"거래 조건을 먼저 입력하세요");
+          t.approvals[i]=true;
+          if(t.approvals.every(Boolean)){
+            t.names.forEach((user,j)=>this.credit(b,user,t!.offers[1-j]));
+            b.deals.splice(b.deals.indexOf(t),1);this.feedback="양쪽 승인 · 거래 완료";
+          }
+        }
+      }
+    });
+    if(success&&announcement)h.announce(announcement);
+  }
+}
+const labelId=(id:number)=>samples[id].name;

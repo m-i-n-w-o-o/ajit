@@ -3,7 +3,7 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 import * as T from "three";
 import type {EmoteName,Gender} from "./character";
 import type {Rig} from "./rig";
-import {samples,type Wardrobe} from "./wardrobe";
+import {completedSet,samples,type Wardrobe} from "./wardrobe";
 
 // Draw once per expression in a 0.8 m square centred at eye level.
 const faces=new Map<string,T.CanvasTexture>();
@@ -70,6 +70,8 @@ export class Appearance {
   private back=new T.Group();
   private cap=new T.Group();
   private variants:{slot:number;style:number;group:T.Group}[]=[];
+  private trim=[0,1,2].map(()=>new T.MeshStandardMaterial());
+  private aura=new T.Mesh(new T.TorusGeometry(.54,.024,8,40),new T.MeshBasicMaterial({color:"#f8de98",transparent:true,opacity:.48,depthWrite:false}));
   private coat=new T.MeshStandardMaterial();
   private pack=new T.MeshStandardMaterial();
   private trainers:T.Group[]=[];
@@ -123,7 +125,7 @@ export class Appearance {
     brim.scale.set(.43,.032,.32);brim.position.set(0,y,.4);
     const band=new T.Mesh(new T.CylinderGeometry(.513,.518,.065,48),this.fabric);
     band.position.y=y-.018;
-    const variant=(slot:number,style:number,parent:T.Group)=>{
+    const variant=(slot:number,style:number,parent:T.Object3D)=>{
       const group=new T.Group();
       group.visible=false;parent.add(group);this.variants.push({slot,style,group});
       return group;
@@ -152,6 +154,16 @@ export class Appearance {
     const mid=(female?.84:.77)-chest.point.y;
     this.back.position.y=mid;
     trunk.add(this.back);
+    for(const side of ["Left","Right"]){
+      const hand=rig.joint(side+"Hand").bone;
+      const glove=variant(7,0,hand);
+      glove.scale.setScalar(1/hand.getWorldScale(new T.Vector3()).x);
+      round(glove,this.trim[0],0,.04,0,.155,.18,.16);
+    }
+    round(variant(8,0,trunk),this.trim[1],0,mid-.13,0,.61,.085,.48);
+    round(variant(9,0,trunk),this.trim[2],0,mid+.09,.26,.12,.14,.045);
+    this.aura.rotation.x=Math.PI/2;this.aura.position.y=mid-.38;
+    this.aura.visible=false;trunk.add(this.aura);
     const court=variant(1,3,trunk);
     round(court,this.coat,0,mid,0,.58,.48,.45);
     royal.cape(court,mid);
@@ -225,7 +237,9 @@ export class Appearance {
   wear(state:Wardrobe){
     const tint=(i:number)=>state.equipped[i]?samples[state.selected[i]]?.color:undefined;
     for(const {slot,style,group} of this.variants)
-      group.visible=state.equipped[slot]&&samples[state.selected[slot]]?.style===style;
+      group.visible=!!tint(slot)&&(slot>=7||samples[state.selected[slot]]?.style===style);
+    this.trim.forEach((m,i)=>m.color.set(tint(i+7)??"white"));
+    this.aura.visible=!!completedSet(state);
     this.coat.color.set(tint(1)??"white");this.pack.color.set(tint(4)??"white");
     this.shirt.value.set(tint(1)??"white");
     this.shoes.value.set(tint(0)??"white");

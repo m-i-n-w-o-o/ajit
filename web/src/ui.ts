@@ -14,7 +14,6 @@ export interface UIHandlers {
   canVisit:(name:Service,notify?:boolean)=>boolean;
   onEstate:()=>void;
   onSample:(id:number)=>void;
-  onBuyTool: () => void;
   onTransfer:(bank:boolean,index:number)=>void;
   onGear:(index:number)=>void;
   onExpand:()=>void;
@@ -180,7 +179,6 @@ export class GameUI {
         return;
       }
       if (button.dataset.action === "sell") this.handlers.onSell(button.dataset.kind as ResourceKind);
-      if (button.dataset.action === "tool") this.handlers.onBuyTool();
       if (button.dataset.action === "deposit") this.handlers.onDeposit();
       if (button.dataset.action === "fam") this.handlers.onCreateFam();
     });
@@ -192,8 +190,8 @@ export class GameUI {
       const input = form.querySelector<HTMLInputElement>("#chat-dock-input");
       const message = input?.value.trim();
       if (!message) return;
-      if(this.room==="귓속말"&&!this.recipient)return this.toast("받는 닉네임을 입력하세요");
-      if(this.room==="팸채팅"&&!this.family)return this.toast("팸 가입 후 이용할 수 있어요");
+      if(!message.startsWith("/")&&this.room==="귓속말"&&!this.recipient)return this.toast("받는 닉네임을 입력하세요");
+      if(!message.startsWith("/")&&this.room==="팸채팅"&&!this.family)return this.toast("팸 가입 후 이용할 수 있어요");
       input!.value = "";
       this.handlers.onChat(message);
     });
@@ -254,6 +252,7 @@ export class GameUI {
   private room:Room="전체";
   private family="";
   private bus?:BroadcastChannel;
+  private announcements?:BroadcastChannel;
   get isPublic(){return this.room==="전체"}
   private get recipient(){return this.root.querySelector<HTMLInputElement>("#recipient")!.value.trim()}
   setFamily(id:string,name:string,store:string){
@@ -266,6 +265,10 @@ export class GameUI {
     if(this.room==="팸채팅")message.family=this.family;
     if(own)this.bus?.postMessage({...message,own:false});
     this.receive(message);
+  }
+  announce(text:string){
+    const message:ChatEntry={room:"시스템",name:"[시스템]",text};
+    this.receive(message);this.announcements?.postMessage(message);
   }
   mineral(name:string,item:string){
     const m:ChatEntry={room:"시스템",name:"[시스템]",text:name+"님이 희귀 광물 "+item+"을(를) 획득했습니다!"};
@@ -330,6 +333,9 @@ export class GameUI {
   setProfile(nickname:string,city:string,province:string){
 
     if(typeof BroadcastChannel!=="undefined"){
+      this.announcements?.close();
+      this.announcements=new BroadcastChannel("ajit.preview.announcements");
+      this.announcements.onmessage=e=>this.receive(e.data);
       this.bus?.close();
       this.bus=new BroadcastChannel("ajit.preview."+province+"."+city);
       this.bus.onmessage=e=>this.receive(e.data);
@@ -362,7 +368,7 @@ export class GameUI {
     const views: Record<string, { title: string; kicker: string; content: string }> = {
       bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected):""},
       bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
-      shop:{kicker:this.city+" 광장",title:"상점",content:`<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권<b>50,000원</b>"}</button></div>${name==="shop"?displayRack(this.snapshot.wardrobe):""}<h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
+      shop:{kicker:this.city+" 광장",title:"상점",content:`<div class="shop-grid"><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권<b>50,000원</b>"}</button></div>${name==="shop"?displayRack(this.snapshot.wardrobe):""}<h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
       ranking: { kicker: this.city+" · 1채널", title: this.city+" 채널 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
     };

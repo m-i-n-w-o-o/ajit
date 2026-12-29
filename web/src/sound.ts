@@ -87,19 +87,19 @@ class Sound {
     this.play();
     try{localStorage.setItem(key,JSON.stringify(this.settings))}catch{/* keep this session's settings */}
   }
-  effect(kind:Kind|"emote"){
+  effect(kind:Kind|"emote"|"mine"){
     const ctx=this.context;
     if(!ctx||this.settings.muted||!this.settings.sfx||document.hidden)return;
-    const soft=kind==="emote",glass=kind==="glass"||kind==="crystal";
+    const mine=kind==="mine",soft=kind==="emote",glass=kind==="glass"||kind==="crystal";
     const pitch=.96+Math.random()*.08,t=ctx.currentTime;
-    const tones=soft?[660,990]:glass?[1240,2070,3100]:[100,212,377];
+    const tones=mine?[168,1820,2837,405]:soft?[660,990]:glass?[1240,2070,3100]:[100,212,377];
     tones.forEach((hz,i)=>{
       const osc=ctx.createOscillator(),amp=ctx.createGain();
-      const start=t+(soft?i*.065:0),end=start+(soft?.115:glass?.33:.105);
-      osc.type=soft||glass?"sine":"triangle";
+      const start=t+(soft?i*.065:0),end=start+(mine?(i===0?.085:.145):soft?.115:glass?.33:.105);
+      osc.type=mine&&i===0?"triangle":mine||soft||glass?"sine":"triangle";
       osc.frequency.setValueAtTime(hz*pitch,start);
-      osc.frequency.exponentialRampToValueAtTime(hz*pitch*(soft?1.21:glass?.998:.57),end);
-      amp.gain.setValueAtTime(this.settings.sfx/100*(soft?.08:glass?.12:.36)/(i+1),start);
+      osc.frequency.exponentialRampToValueAtTime(hz*pitch*(mine?(i===0?.42:.97):soft?1.21:glass?.998:.57),end);
+      amp.gain.setValueAtTime(this.settings.sfx/100*(mine?.09:soft?.08:glass?.12:.36)/(i+1),start);
       amp.gain.exponentialRampToValueAtTime(.0001,end);
       osc.connect(amp).connect(ctx.destination);osc.start(start);osc.stop(end);
     });

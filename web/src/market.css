@@ -1,0 +1,24 @@
+#exchange{
+ width:min(680px,88vw);height:90dvh;max-height:90dvh;padding:14px;
+ background:#fff7e4;color:#483520;border:3px solid #fffdf4;border-radius:24px;
+ box-shadow:0 8px 26px #3923134d;font:600 13px/1.55 system-ui;overflow:hidden
+}
+#exchange[open]{display:flex;flex-direction:column}
+#exchange::backdrop{background:#251d135e;backdrop-filter:blur(3px)}
+#exchange header,#exchange nav{display:flex;align-items:center;gap:5px;justify-content:space-between}
+#exchange header strong{font-size:18px}
+#exchange :is(button,select,input),.stock button{
+ background:#fff;border:1px solid #dac9ac;border-radius:12px;color:#493521;
+ padding:7px 9px;min-height:34px;margin:2px;font:inherit;touch-action:manipulation;max-width:100%
+}
+#exchange nav button{flex:1;margin:5px 0}
+#exchange button:disabled,.stock button:disabled{background:#ebdfc6;color:#78674e}
+#exchange button:is([data-do^=approve],[data-do^=open],[data-do^=buy]):enabled{background:#536d40;color:white}
+#exchange main{display:block;position:static;flex:1;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#exchange output{padding:3px 6px;color:#99401e}
+#exchange article{all:unset;display:block;box-sizing:border-box}
+#exchange :is(article,details,fieldset){padding:10px 12px;background:#f5e9d0;border:0;border-radius:14px;margin:5px 0;overflow:auto}
+#exchange input{width:105px}
+#exchange canvas{float:left;position:static;width:120px;height:120px;border-radius:18px;margin-right:14px}
+#exchange :is(h3,p){margin:4px 0}
+#exchange summary{cursor:pointer}

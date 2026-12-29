@@ -15,9 +15,9 @@ export class Portrait {
     this.scene.background=new T.Color("#c2cf9c");
     this.scene.add(this.doll.root,sun,new T.HemisphereLight(0xfff8e9,0xffdeb9,2));
   }
-  async refresh(outfit:Wardrobe){
+  async refresh(outfit:Wardrobe,canvas=document.querySelector<HTMLCanvasElement>("#portrait")!){
     const key=JSON.stringify([outfit.selected,outfit.equipped]);
-    if(key===this.last)return;
+    if(key===this.last&&canvas.id==="portrait")return;
     this.last=key;
     await this.doll.ready;
     if(this.last!==key)return;
@@ -29,7 +29,6 @@ export class Portrait {
     const c=this.camera;
     Object.assign(c,{left:-radius,right:radius,top:radius,bottom:-radius});
     c.position.set(0,y,5);c.lookAt(0,y,0);c.updateProjectionMatrix();
-    const canvas=document.querySelector<HTMLCanvasElement>("#portrait")!;
     const n=canvas.width,ctx=canvas.getContext("2d")!;
     const target=new T.WebGLRenderTarget(n,n,{colorSpace:T.SRGBColorSpace});
     const prev=this.renderer.getRenderTarget();

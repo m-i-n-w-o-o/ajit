@@ -1,3 +1,7 @@
+import {Market,fresh,positive,type Person} from "./market";
+import {Neighbours} from "./peers";
+import {starterTool,configureRole,direct,completedSet,isAdmin} from "./wardrobe";
+import {FIELD_PER_HOUR,insects,kinds} from "./economy";
 import {DemoUsers,TEMP_DEMO_USERS} from "./demoUsers";
 import {Portrait} from "./portrait";
 import {sound} from "./sound";
@@ -11,7 +15,7 @@ import {Construction} from "./construction";
 import {TownMap} from "./map";
 import {wardrobe,samples,hasWings,operatorIds,canUse} from "./wardrobe";
 import {miningRoute} from "./navigation";
-import {bricks,drop,goods,won,expansionPrices} from "./economy";
+import {HITS_PER_HOUR,bricks,drop,goods,won,expansionPrices} from "./economy";
 import * as THREE from "three";
 import { ChibiCharacter, type EmoteName, type Gender } from "./character";
 import { InputController } from "./input";
@@ -36,9 +40,8 @@ const handlers: UIHandlers = {
   onSell: (kind) => game?.sellResource(kind),
   canVisit:(name,notify)=>game?.canVisit(name,notify)??false,
   onEstate:()=>game?.family.estate(),
-  onShop:host=>game?.fitting.thumbnails(host),
+  onShop:host=>{game?.market?.shop(host);void game?.fitting.thumbnails(host)},
   onSample:id=>game?.tryOn(id),
-  onBuyTool: () => game?.confirmTool(),
   onTransfer: (bank,index)=>game?.transfer(bank,index),
   onExpand: ()=>game?.expand(),
   onGear: index=>game?.gear(index),
@@ -114,15 +117,8 @@ class AjitGame {
   }
 
   tryOn(id:number){
-    if(this.canVisit("shop"))void this.fitting.show(id,this.outfit,this.money,()=>{
+    if(direct(id)&&canUse(id)&&this.canVisit("shop"))void this.fitting.show(id,this.outfit,this.money,()=>{
       if(this.canVisit("shop"))this.sample(id);
-    });
-  }
-
-  confirmTool(){
-    if(!this.canVisit("shop"))return;
-    confirmPurchase("초급 곡괭이 · 채굴 속도 증가",10000,this.money,()=>{
-      if(this.canVisit("shop"))this.buyTool();
     });
   }
 
@@ -131,9 +127,13 @@ class AjitGame {
     if(!item||!canUse(id))return;
     const {owned,selected,equipped}=this.outfit;
     if(!owned.includes(id)){
+      if(!direct(id))return;
       if(this.money<item.price)return ui.toast("잔액이 부족해요.");
       this.money-=item.price;
       owned.push(id);
+    }
+    if(item.gender!=="unisex"&&item.gender!==this.gender){
+      this.updateUI();return ui.toast("장비 보관 완료 · 다른 성별 장비는 거래할 수 있어요");
     }
     equipped[item.slot]=selected[item.slot]!==id||!equipped[item.slot];
     selected[item.slot]=id;
@@ -277,7 +277,10 @@ class AjitGame {
     document.querySelector("#more")!.addEventListener("click",()=>{ui.closePanel();this.family.menu()});
     document.querySelector("#exit-room")!.addEventListener("click",()=>this.leaveRoom());
     this.player.root.position.copy(this.playerPosition);
-    this.guide.visible=false;this.guide.frustumCulled=false;this.scene.add(this.guide);
+    this.guide.visible=false;this.guide.frustumCulled=false;this.centers.frustumCulled=false;
+    this.guide.renderOrder=30;this.centers.renderOrder=31;
+    this.centers.instanceMatrix=this.guide.instanceMatrix;
+    this.scene.add(this.guide,this.centers);
     this.scene.add(this.player.root);
     this.bindTaps(this.renderer.domElement);
     document.getElementById("enter-build")!.onclick=()=>this.enterBuild();
@@ -308,7 +311,7 @@ class AjitGame {
     const {x,y,z}=this.playerPosition;
     const safe=!this.isBuilding&&!this.indoors&&this.grounded&&!this.seated&&!this.world.blocked(x,z,y);
     try{
-      arrival.saveProgress({starterBricks:this.starterBricks,xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
+      arrival.saveProgress({collection:this.collection,starterBricks:this.starterBricks,xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
         tool:this.activeTool,wardrobe:this.outfit,family:this.family.state,
         ...(safe?{location:{x,y,z,yaw:this.input.yaw,facing:this.player.root.rotation.y}}:{})});
     }catch{ui.toast("진행도를 저장할 수 없어요. 기기 저장 공간을 확인해 주세요.")}
@@ -316,6 +319,8 @@ class AjitGame {
 
   start(profile:Profile):void{
     const {nickname,gender,city,xp,location}=profile;
+    configureRole(localStorage.getItem("ajit.phase1.session")??"");
+    this.collection=profile.collection??fresh();
     this.money=profile.money??this.money;
     this.pack.push(...profile.pack??[]);this.bank.push(...profile.bank??[]);
     this.expansions=profile.expansions??0;
@@ -331,6 +336,7 @@ class AjitGame {
     }
     if(TEMP_DEMO_USERS)this.demo=new DemoUsers(this.world);
     this.family=new Family(profile,this.world.plots,{
+      exchange:tab=>this.market.open(tab),
       credit:amount=>this.money+=amount,nearEstate:()=>this.canVisit("estate"),
       pay:()=>{if(this.money<50000)return false;this.money-=50000;return true},
       move:build=>this.visit(build),inside:()=>this.indoors,
@@ -339,19 +345,15 @@ class AjitGame {
     this.editor=new Construction(this.world,this.family,this.buildScene,{
       notify:text=>ui.toast(text),
       count:k=>this.pack.reduce((n,s)=>n+(s.kind===k?s.amount:0),0),
-      exchange:(take,give)=>{
-        if(!this.isBuilding||!this.family.ownsPlot())return false;
-        if(take&&!this.removeResource(take,1))return false;
-        if(give&&!this.addResource(give,1)){
-          if(take)this.addResource(take,1);
-          return false;
-        }
-        return true;
-      }
+      consume:kind=>this.isBuilding&&this.family.ownsPlot()&&this.removeResource(kind,1)
     });
     this.syncFamily();
     this.outfit=wardrobe(profile.wardrobe);
-    this.activeTool=profile.tool??samples[this.outfit.selected[2]]?.name??"호미";
+    if(profile.tool==="초급 곡괭이"&&this.outfit.selected[2]<0){
+      if(!this.outfit.owned.includes(starterTool))this.outfit.owned.push(starterTool);
+      this.outfit.selected[2]=starterTool;
+    }
+    this.activeTool=samples[this.outfit.selected[2]]?.name??"호미";
     this.player.wear(this.outfit,this.activeTool==="초급 곡괭이");
     if(location&&[location.x,location.y,location.z,location.yaw].every(Number.isFinite)){
       this.playerPosition.copy(this.world.safePosition(location.x,location.z,location.y));
@@ -369,6 +371,7 @@ class AjitGame {
     this.updateUI();
     this.nickname = nickname;
     this.started = true;
+    this.startMarket(profile.province+"/"+city);
     watchUpdates();
     this.savePosition();
     this.animate();
@@ -391,7 +394,98 @@ class AjitGame {
     this.player.trigger("jump");
   }
 
+  market!:Market;
+  private neighbours?:Neighbours;
+  private collection=fresh();
+  private speedMultiplier=1;
+  private photos=new Map<string,Portrait>();
+  private get fullSet(){return completedSet(this.outfit)}
+  private person=():Person=>({id:this.family.key,name:this.nickname,level:this.level,gender:this.gender,
+    family:this.family.plot?this.family.name:"",gear:this.outfit});
+  private startMarket(region:string){
+    this.neighbours=new Neighbours(region,this.scene,this.family.key);
+    this.market=new Market(region,{
+      person:this.person,demos:()=>[...this.demo?.people??[],...this.neighbours?.people??[]],
+      pack:this.pack,collection:this.collection,balance:()=>this.money,pay:n=>this.money+=n,
+      shop:()=>this.canVisit("shop",false),save:()=>{
+        this.activeTool=samples[this.outfit.selected[2]]?.name??"호미";
+        this.applyGear();
+      },
+      equip:id=>{if(this.outfit.owned.includes(id))this.sample(id)},
+      portrait:(person,canvas)=>{
+        let photo=this.photos.get(person.gender);
+        if(!photo){photo=new Portrait(this.renderer,person.gender);this.photos.set(person.gender,photo)}
+        void photo.refresh(person.gear,canvas);
+      },
+      announce:s=>ui.announce(s),toast:s=>ui.toast(s),command:s=>this.sendChat(s)
+    });
+  }
+  private command(line:string){
+    if(!isAdmin())return ui.toast("권한이 없어요");
+    const [cmd,a="",b=""]=line.slice(1).trim().split(/\s+/);
+    const n=Number(a),amount=Number(b),bad=()=>ui.toast("입력값을 확인하세요 · /도움말");
+    const give=(id:number)=>{
+      if(!this.outfit.owned.includes(id))this.outfit.owned.push(id);
+      const slot=samples[id].slot;this.outfit.selected[slot]=id;this.equipped[slot]=true;
+      if(slot===2)this.activeTool=samples[id].name;
+    };
+    if(cmd==="돈"&&positive(n))this.money+=n;
+    else if(cmd==="레벨"&&positive(n)){this.level=n;this.xp=(n-1)*20}
+    else if(cmd==="속도"&&n>0&&n<=10)this.speedMultiplier=n;
+    else if(cmd==="상자"&&/^\+?[1-5]$/.test(a)&&positive(amount))this.collection.boxes[n-1]+=amount;
+    else if(["벽돌","광물","상점재고"].includes(cmd)){
+      const aliases:Record<string,ResourceKind>={점토:"brick",빨간:"brick",황금:"gold",풀:"ginseng",곤충:"bug",희귀곤충:"beetle",희귀풀:"ginseng",돌:"stone"};
+      const pool=cmd==="광물"?kinds.filter(k=>!bricks.includes(k)):bricks;
+      const keys=pool.filter(k=>a==="전체"||k===a||aliases[a]===k||goods[k][0].replaceAll(" ","").startsWith(a));
+      if(!keys.length||!a||!b||!(positive(amount)||cmd==="상점재고"&&amount===0))return bad();
+      if(cmd==="상점재고"){void this.market.adminStock(keys,amount);return}
+      for(const kind of keys){
+        const s=this.pack.find(s=>s.kind===kind);
+        if(s)s.amount+=amount;else this.pack.push({kind,amount});
+      }
+    }else if(cmd==="아이템"&&a&&samples[n]&&positive(b?amount:1)&&amount<=1000){
+      for(let i=0;i<(b?amount:1);i++)this.outfit.owned.push(n);
+    }else if(cmd==="날개")give(operatorIds.find(i=>samples[i].slot===5)!);
+    else if(cmd==="운영자세트")operatorIds.forEach(give);
+    else if(cmd==="날기"){
+      if(this.indoors||this.isBuilding)return bad();
+      if(!hasWings(this.outfit))give(operatorIds.find(i=>samples[i].slot===5)!);
+      this.toggleFlight();
+    }else if(cmd==="이동"){
+      if(this.indoors||this.isBuilding||this.transitioning)return bad();
+      const service=({상점:"shop",은행:"bank",부동산:"estate"} as Record<string,string>)[a];
+      const clerk=this.world.staff.find(s=>s.service===service)?.npc.position;
+      const mine=this.world.miningNodes[0].position;
+      const lot=this.world.plots.find(p=>p.number===Number(a.replace(/^부지/,"")));
+      const coords=a.split(",").map(Number);
+      const point=clerk?[clerk.x,clerk.z+2]:a==="광산"?[mine.x+2,mine.z]:lot?[lot.x,lot.z+6.6]:coords;
+      if(point.length!==2||!point.every(Number.isFinite))return bad();
+      const p=this.world.safePosition(point[0],point[1],1);this.stopMining();this.debugTeleport(p.x,p.z);
+    }else if(cmd==="공지"&&a)ui.announce(line.slice(3).trim());
+    else if(cmd==="건물완공"||cmd==="건물초기화"){
+      if(!this.family.ownsPlot()||this.indoors)return bad();
+      return this.family.testBuilding(cmd==="건물완공"?"fill":"clear");
+    }else if(cmd==="가상유저"&&this.demo&&["켜기","끄기"].includes(a))this.demo.enabled=a==="켜기";
+    else if(cmd==="경매초기화"){void this.market.clearAuctions();return}
+    else if(cmd==="도감해금")this.collection.seen=samples.map((_,i)=>i);
+    else if(cmd==="친구추가"||cmd==="거래"){
+      const person=this.market.find(a);if(!person)return bad();
+      if(cmd==="거래")return this.market.open("거래",person.id);
+      return this.market.friend(person.id);
+    }else if(cmd==="도움말")return this.market.open("명령어");
+    else return bad();
+    this.applyGear();ui.toast(cmd+" 적용 완료");
+  }
+  private gather(dt:number){
+    if(this.indoors||this.isBuilding||!this.grounded||!this.distanceMoved||document.hidden)return;
+    for(const item of ["bug","herb"]){
+      if(Math.random()>=FIELD_PER_HOUR*dt/3600)continue;
+      const kind=item==="bug"?insects[Math.floor(Math.random()*insects.length)]:"ginseng";
+      if(this.addResource(kind,1)){ui.setMessage(goods[kind][0]+" 채집");this.updateUI()}
+    }
+  }
   sendChat(message: string): void {
+    if(message.trim().startsWith("/"))return this.command(message.trim());
     ui.addChat(this.nickname, message, true);
     if(ui.isPublic)ui.showSpeech(message);
   }
@@ -449,23 +543,27 @@ class AjitGame {
   }
 
   private distanceMoved=0;
-  private guide=new THREE.InstancedMesh(new THREE.CircleGeometry(.115,10).rotateX(-Math.PI/2),
-    new THREE.MeshBasicMaterial({color:0xfff2a8,depthWrite:false}),1024);
+  private guide=new THREE.InstancedMesh(new THREE.CircleGeometry(.31,24).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthTest:false,depthWrite:false}),1024);
+  private centers=new THREE.InstancedMesh(new THREE.CircleGeometry(.235,24).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:0x963c20,transparent:true,depthTest:false,depthWrite:false}),1024);
   private drawGuide(){
     const dots=this.guide;
-    dots.count=0;dots.visible=false;
-    if(!this.route||this.route.target)return;
+    dots.count=0;
+    let start=this.playerPosition,along=.55;
     const m=new THREE.Matrix4();
-    let start=this.playerPosition;
-    for(const end of this.route.points){
+    for(const end of this.route?.points??[]){
       const dx=end.x-start.x,dz=end.z-start.z,len=Math.hypot(dx,dz);
-      for(let t=.28;t<=len&&dots.count<1024;t+=.56){
-        const x=start.x+dx*t/len,z=start.z+dz*t/len;
-        dots.setMatrixAt(dots.count++,m.makeTranslation(x,this.world.supportHeight(x,z,5)+.065,z));
+      for(;along<=len&&dots.count<1024;along+=1.04){
+        const x=start.x+dx*along/len,z=start.z+dz*along/len;
+        dots.setMatrixAt(dots.count++,m.makeTranslation(x,this.world.supportHeight(x,z,5)+.15,z));
       }
-      start=end;
+      along-=len;start=end;
+      if(dots.count===1024)break;
     }
-    dots.visible=dots.count>0;dots.instanceMatrix.needsUpdate=true;
+    this.centers.count=dots.count;
+    dots.visible=this.centers.visible=dots.count>0;
+    dots.instanceMatrix.needsUpdate=true;
   }
   private route?: {target?:THREE.Group;points:THREE.Vector3[]};
   private travel(x:number,z:number){
@@ -511,7 +609,7 @@ class AjitGame {
       if(house.shell.visible){
         if(house.sign.visible&&ray.intersectObject(house.sign,true).length){void this.family.issue();return}
       }
-      const roots=[...staff.map(s=>s.npc),...miningNodes,...this.world.facilities.values()];
+      const roots=[...this.demo?.roots??[],...this.neighbours?.roots??[],...staff.map(s=>s.npc),...miningNodes,...this.world.facilities.values()];
       const hit=ray.intersectObjects(roots,true).find(h=>{
         for(let o:THREE.Object3D|null=h.object;o;o=o.parent)if(!o.visible)return false;
         return true;
@@ -521,6 +619,7 @@ class AjitGame {
       while(object.parent&&object.parent!==this.scene)object=object.parent;
       const clerk=staff.find(s=>s.npc===object);
       this.stopMining();
+      if(object.userData.peer){this.market.open("프로필",object.userData.peer);return}
       const service=clerk?.service??[...this.world.facilities].find(([,building])=>building===object)?.[0];
       if(service){
         if(clerk&&Math.hypot(this.playerPosition.x-object.position.x,this.playerPosition.z-object.position.z)>7){
@@ -539,8 +638,7 @@ class AjitGame {
     });
   }
 
-  private hits=0;
-  private required=5+Math.floor(Math.random()*6);
+  private impactAt=Infinity;
   private pending:ResourceStack|null=null;
 
   private miningNode:THREE.Group|null=null;
@@ -548,7 +646,7 @@ class AjitGame {
   private stopMining(){
     this.route=undefined;this.drawGuide();
     if(!this.miningNode)return;
-    this.miningNode=null;
+    this.miningNode=null;this.impactAt=Infinity;
 
     if(this.player.getAction()==="mine")this.player.trigger("idle");
     ui.setMessage("자동 채굴 중단",1100);
@@ -581,21 +679,24 @@ class AjitGame {
     if(movement>0 || !this.grounded || node.position.distanceTo(this.playerPosition)>4.7){
       this.stopMining();return;
     }
-    const delay=this.equipped[2]?(this.bonus(2)?1200/(1+this.bonus(2)/100):this.activeTool==="호미"?1200:800):1600;
-    if(now-this.lastMineAt<delay)return;
+    const delay=3600000/HITS_PER_HOUR/(1+(this.bonus(2)+(this.fullSet?10:0))/100);
     if(!this.pending){
-      this.lastMineAt=now;
-      this.player.root.rotation.y=Math.atan2(node.position.x-this.playerPosition.x,node.position.z-this.playerPosition.z);
-      this.player.trigger("mine",now);
-      this.world.scatter(this.playerPosition.clone().lerp(node.position,.4),now+480);
-      if(++this.hits<this.required)return;
+      if(now>=this.lastMineAt+delay&&this.impactAt===Infinity){
+        this.lastMineAt=now;this.impactAt=now+480;
+        this.player.root.rotation.y=Math.atan2(node.position.x-this.playerPosition.x,node.position.z-this.playerPosition.z);
+        this.player.trigger("mine",now);
+      }
+      if(now<this.impactAt)return;
+      this.impactAt=Infinity;
+      this.world.scatter(this.playerPosition.clone().lerp(node.position,.4),now);
+      sound.effect("mine");
       const kind=drop();
       this.pending={kind,amount:Math.random()<(this.bonus(1)+this.bonus(3))/100?2:1};
     }
     const {kind,amount}=this.pending;
     if(this.room(kind)<amount){this.stopMining();ui.toast("가방을 비운 뒤 암벽을 탭해 받아 주세요.");return}
     this.addResource(kind,amount);this.pending=null;
-    this.hits=0;this.required=5+Math.floor(Math.random()*6);
+
     this.xp++;this.level=1+Math.floor(this.xp/20);
     ui.setMessage(goods[kind][0]+" × "+amount+" · XP +1");
     if(kind==="gold"||kind==="crystal")ui.mineral(this.nickname,goods[kind][0]);
@@ -626,19 +727,7 @@ class AjitGame {
 
   sellResource(kind: ResourceKind): void {
     if(!this.canVisit("shop"))return;
-    if (!this.removeResource(kind, 1)) { ui.toast(`팔 ${this.resourceName(kind)}가 없어요.`); return; }
-    this.money+=goods[kind][1];
-    ui.toast(goods[kind][0]+" 판매 · +"+won(goods[kind][1]));
-    this.updateUI();
-  }
-
-  buyTool(): void {
-    if (this.activeTool === "초급 곡괭이") { ui.toast("이미 초급 곡괭이를 갖고 있어요."); return; }
-    if (this.money < 10000) { ui.toast("초급 곡괭이는 10,000원이 필요해요."); return; }
-    this.money -= 10000;
-    this.activeTool = "초급 곡괭이"; this.equipped[2]=true; this.outfit.selected[2]=-1; this.player.wear(this.outfit,true);
-    ui.toast("초급 곡괭이를 샀어요. (로컬 시제품)");
-    this.updateUI();
+    void this.market.stock(kind,1);
   }
 
   deposit(): void {
@@ -838,7 +927,7 @@ class AjitGame {
       const moveZ=-sin*input.moveX-cos*forward;
       const running=input.running||intentLength>.91;
       const boost=this.equipped[0]&&samples[this.outfit.selected[0]]?.style===3?2.5:1+this.bonus(0)/100;
-      const speed=(this.flying?7.2:running?4.8:3.4)*(this.mounted?(this.vehicle?.style?2.5:1.65):boost);
+      const speed=this.speedMultiplier*(this.fullSet?1.08:1)*(this.flying?7.2:running?4.8:3.4)*(this.mounted?(this.vehicle?.style?2.5:1.65):boost);
       if(this.flying&&input.moveZ&&Math.abs(input.pitch)>.001)this.altitude=this.playerPosition.y+Math.sin(input.pitch)*input.moveZ*speed*dt;
       const {x,z}=this.playerPosition;
       let dx=moveX*speed*dt,dz=moveZ*speed*dt;
@@ -1029,6 +1118,7 @@ class AjitGame {
   private resourceName(kind:ResourceKind){return goods[kind][0]}
 
   private updateUI(): void {
+    for(const id of this.outfit.owned)if(!this.collection.seen.includes(id))this.collection.seen.push(id);
     this.savePosition();
     void this.photo?.refresh(this.outfit);
     const snapshot: GameSnapshot = { plot:this.family?.plot?.id??"",progress:this.family?.progress??"",packSize:this.packSize, level: this.level, xp: this.xp, money: this.money, backpack: this.pack, bank: this.bank, capacity:this.capacity,wardrobe:this.outfit,equipped:this.equipped,activeTool: this.activeTool };
@@ -1051,6 +1141,9 @@ class AjitGame {
     if(!this.isBuilding&&!this.indoors)this.map.update(this.playerPosition.x,this.playerPosition.z,this.player.root.rotation.y,this.indoors);
     ui.proximity(this.canVisit("estate",false));
     this.updateMining(performance.now(),moveAmount);
+    this.gather(dt);
+    this.market?.tick(performance.now());
+    this.neighbours?.update(performance.now(),dt,this.person,this.publicPose,this.indoors);
     const bench = this.seated ?? (this.started && !this.indoors && this.grounded ? this.world.nearestBench(this.playerPosition, 2.35) : null);
     this.nearBench = bench;
     const sitMode: "none" | "near" | "seated" = this.seated ? "seated" : bench ? "near" : "none";

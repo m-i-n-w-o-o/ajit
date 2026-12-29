@@ -88,13 +88,14 @@ export class Rig {
         const times:number[]=[],values:number[]=[];
         for(let i=0;i<=48;i++){
           const t=i/48,beat=s*Math.cos(tau*t);
-          const wind=smooth(t/.3)*(1-smooth((t-.3)/.2));
-          const hit=smooth((t-.3)/.22)*(1-smooth((t-.55)/.27));
+          const wind=smooth(t/.32)*(1-smooth((t-.32)/.16));
+          const hit=smooth((t-.32)/.16)*(1-smooth((t-.56)/.26));
+          const recoil=Math.sin(Math.PI*clamp((t-.56)/.17,0,1));
           let arm=beat*(run?.57:.53),elbow=(run?-.65:-.32)+beat*.16,wrist=beat*.15;
           if(name==="mine"){
-            arm=s<0?-1.32*wind-.68*hit:-.58*hit;
-            elbow=-.08-.66*wind;
-            wrist=-.22*wind+.74*hit;
+            arm=s<0?-2.64*wind-.49*hit-.42*recoil:-.43*wind-.86*hit;
+            elbow=-.08-.74*wind-.28*recoil;
+            wrist=-.29*wind+.72*hit-.33*recoil;
           }
           this.turn(key,limb==="Arm"?arm:limb==="ForeArm"?elbow:wrist,0,limb==="Arm"?-s*.2:0);
           times.push(t);values.push(...bone.quaternion.toArray());
@@ -265,7 +266,7 @@ export class Rig {
       angry = gesture("angry");
     const groove = Math.sin(age * 10),
       bounce = dance * (0.5 + 0.5 * Math.sin(age * 20));
-    const hipPitch = moving ? 0.045 * Math.sin(cycle * 2) : (onFloor?sit*.13:0) + mine * 0.19 + land * 0.14;
+    const hipPitch = moving ? 0.045 * Math.sin(cycle * 2) : (onFloor?sit*.13:0) + mine * 0.035 + land * 0.14;
     const twist = moving ? beat * 0.1 : dance * groove * 0.28;
     const lean = moving
       ? run
@@ -275,8 +276,8 @@ export class Rig {
         bow * 0.76 +
         cry * 0.25 +
         angry * 0.18 +
-        mine * 0.68 -
-        windup * 0.14 +
+        mine * 0.115 -
+        windup * 0.035 +
         land * 0.21 +
         (flying?.28:jump ? 0.16 * air : 0) +
         (action === "deposit" ? 0.38 * Math.sin(age * 3.7) : 0);

@@ -8,7 +8,7 @@ import type {AjitWorld} from "./world";
 
 type Inventory={
   count:(kind:Kind)=>number;
-  exchange:(take:Kind|undefined,give:Kind|undefined)=>boolean;
+  consume:(take:Kind)=>boolean;
   notify:(text:string)=>void;
 };
 
@@ -76,7 +76,7 @@ export class Construction {
       <button data-op="clear">[임시] 가상 건물 삭제</button>
       ${finishes.map(([name,color],i)=>`<button data-finish="${i}" aria-label="${name}" title="${name}" style="background:${color}"></button>`).join("")}
       <button data-op="fill">[임시] 1층 완공 테스트</button></aside>`:"";
-    this.bar.innerHTML=tools+'<header><output></output><button data-op="place">쌓기</button><button data-op="replace">교체</button><button data-op="remove">회수</button></header><div>'+
+    this.bar.innerHTML=tools+'<header><output></output><button data-op="place">쌓기</button><button data-op="replace">교체</button></header><div>'+
       bricks.map((k,i)=>`<button data-kind="${i}">${brickIcon(goods[k][2],i<3)}<span></span></button>`).join("")+'</div>';
     document.querySelector("#overlay")!.append(this.marker,this.bar);
     this.bar.onclick=e=>{
@@ -88,7 +88,6 @@ export class Construction {
         if(op==="clear"||op==="fill")return this.family.testBuilding(op);
         if(finish!==undefined)return this.family.testBuilding("paint",this.family.state.finish===+finish?undefined:+finish);
       }
-      if(op==="remove")return this.commit(op);
       if(op==="replace"||op==="place"){
         this.mode=op;this.refresh();return;
       }
@@ -171,7 +170,6 @@ export class Construction {
       b.setAttribute("aria-pressed",String(this.armed&&this.kind===k));
     });
     for(const op of ["place","replace"])this.bar.querySelector("[data-op="+op+"]")!.setAttribute("aria-pressed",String(op===this.mode));
-    this.bar.querySelector<HTMLButtonElement>("[data-op=remove]")!.disabled=this.hit<0||this.index.has(this.hit+LAYER);
     if(TEMP_DEV_CONTROLS){
       this.bar.querySelector<HTMLButtonElement>("[data-op=fill]")!.disabled=this.family.complete;
       this.bar.querySelectorAll<HTMLButtonElement>("[data-finish]").forEach(b=>
@@ -182,7 +180,7 @@ export class Construction {
   private prompt(){
     if(this.mode==="replace"){
       if(this.hit<0)return "교체할 벽돌을 조준하세요";
-      return this.armed?"교체 가능 · 탭하여 교체":"교체할 재료를 선택하세요";
+      return this.armed?"기존 벽돌 소멸 · 탭하여 교체":"교체할 재료를 선택하세요";
     }
     if(this.status)return this.status;
     if(this.target<0)return "바닥이나 벽돌을 조준하세요";
@@ -192,28 +190,27 @@ export class Construction {
   tap(){
     if(this.armed&&this.bar.classList.contains("open"))this.commit(this.mode);
   }
-  private commit(op:"remove"|"place"|"replace"){
-    const s=this.family.state,remove=op==="remove";
+  private commit(op:"place"|"replace"){
+    const s=this.family.state;
     const id=op==="place"?this.target:this.hit,i=this.index.get(id);
     if(!this.family.ownsPlot()||s.plot!==this.plot||!this.bar.classList.contains("open"))return;
     if(op==="place"){
       if(!this.ghost.visible||!this.supported(id)||i!==undefined||this.status)
         return this.inventory.notify(this.status||"쌓을 수 없는 칸이에요");
-    }else if(i===undefined||remove&&this.index.has(id+LAYER))return this.inventory.notify(this.prompt());
+    }else if(i===undefined)return this.inventory.notify(this.prompt());
     const old=i===undefined?undefined:bricks[Number(s.wall[i])];
-    if(!remove&&old===this.kind)return this.inventory.notify("다른 재료를 선택하세요");
-    if(!this.inventory.exchange(remove?undefined:this.kind,old))
-      return this.inventory.notify("가방의 재료와 빈칸을 확인하세요");
+    if(old===this.kind)return this.inventory.notify("다른 재료를 선택하세요");
+    if(!this.inventory.consume(this.kind))
+      return this.inventory.notify("가방의 재료를 확인하세요");
     s.legacyCount??=s.wall.length;
     s.cells??=legacyCells(s.wall.length);
     const next=String(bricks.indexOf(this.kind));
     if(i===undefined){s.cells.push(id);s.wall+=next}
     else{
-      s.wall=s.wall.slice(0,i)+(remove?"":next)+s.wall.slice(i+1);
-      if(remove){s.cells.splice(i,1);s.legacyCount=0}
+      s.wall=s.wall.slice(0,i)+next+s.wall.slice(i+1);
     }
     this.family.save();
-    if(!remove)sound.effect(this.kind);
-    if(old)this.inventory.notify(remove?"회수했어요":"교체했어요");
+    sound.effect(this.kind);
+    if(old)this.inventory.notify("교체했어요 · 기존 벽돌 소멸");
   }
 }
