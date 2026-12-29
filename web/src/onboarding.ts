@@ -147,6 +147,12 @@ export class Onboarding{
     if(!this.id){this.root.dataset.stage="login";return}
     const {profile,pending}=readState(this.id);
     if(profile){this.enter(profile);return}
+    // Only the local adapter can skip registration. Keep explicit channel resets.
+    if(this.auth===previewAuth&&!pending){
+      const guest:Profile={province:"경기도",city:"수원시",nickname:"새싹"+(providers.indexOf(this.id as typeof providers[number])+1),gender:"male",xp:0};
+      saveState(this.id,{profile:guest});
+      this.enter(guest);return;
+    }
     if(!this.preview)this.preview=await createPreview(this.get("#turntable"));
     this.select("male");
     this.get<HTMLInputElement>("#nickname-input").value="새싹이";

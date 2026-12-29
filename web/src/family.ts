@@ -1,3 +1,4 @@
+import {icon} from "./inventory";
 import qr from "qrcode-generator";
 
 import type {Plot} from "./types";
@@ -19,7 +20,7 @@ interface State {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;coupons:Record<string,Coupon>;
 }
-type Hooks={pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;enter:()=>void;inside:()=>boolean;rank:()=>void};
+type Hooks={credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;enter:()=>void;inside:()=>boolean;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -54,6 +55,20 @@ export class Family {
       }
     };
     this.occupancy();
+    window.addEventListener("storage",e=>{
+      if(!e.key?.startsWith(this.region))return;
+      if(e.key===this.key)this.state=this.read();
+      this.occupancy();this.hooks.sync();
+    });
+  }
+  ownerName(plot:Plot){
+    if(!plot.ownerId)return "";
+    if(plot.ownerId===this.key)return this.name;
+    if(!plot.ownerId.startsWith(this.region))return "선점 부지";
+    const other:State=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
+    if(!other)return "선점 부지";
+    const shop=stores.find(s=>s.storeId===other.storeId&&s.consentStatus==="approved");
+    return other.trade&&other.wall.length===BRICKS_PER_FLOOR&&other.consentStatus==="approved"&&shop?shop.name:other.base;
   }
   private occupancy(){
     for(const p of this.plots)p.ownerId=localStorage.getItem(this.region+p.id);
@@ -70,14 +85,43 @@ export class Family {
   }
   private page(title:string,body:string){
     clearInterval(this.timer);
+    this.dialog.classList.toggle("actions-drawer",title==="행동");
     this.dialog.innerHTML=`<header><h2>${title}</h2>${btn("close","닫기")}</header><section>${body}</section>`;
     if(!this.dialog.open)this.dialog.showModal();
     this.dialog.scrollTop=0;
   }
   menu(){
-    this.page("아지트",btn("manage","팸 관리　›")+btn("wallet","내 쿠폰　›")+btn("ranking","랭킹　›"));
+    const row=(id:string,glyph:string,label:string,note:string)=>
+      `<button data-fam="${id}">${icon(glyph)}<span>${label}<small>${note}</small></span>${icon("next")}</button>`;
+    this.page("행동",`<h3>우리 동네</h3><div>
+      ${row("manage","group","팸 관리",this.plot?this.plot.id+" · "+this.progress:"팸 만들기와 부지 선택")}
+      ${row("estate","estate","부동산","부지 구매 · 선점 · 매매")}
+      ${row("ranking","star","랭킹","채널 순위")}</div>
+      <h3>내 활동</h3><div>${row("wallet","ticket","내 쿠폰","발급 내역과 남은 시간")}</div>`);
   }
-  buy(){
+  estate(){
+    if(!this.hooks.nearEstate()){this.dialog.close();return}
+    this.occupancy();
+    const free=this.plots.filter(p=>!p.ownerId).length;
+    this.page("부동산",`<article><small>수원 광장 · 로컬 테스트</small><h2>빈 부지 ${free} / ${this.plots.length}</h2>
+      ${this.plot?this.plot.id+" · "+escapeText(this.name):"부지 한 곳을 선택해 팸을 시작하세요."}</article>`+
+      (this.plot?btn("manage","내 부지 관리")+btn("sale","부지 매도 · 50,000원"):
+        this.state.ticket?btn("manage","빈 부지 선택 · 선점"):btn("buy","팸 만들기 구매권 · 50,000원")));
+  }
+  private async sell(){
+    const plot=this.plot;
+    if(!plot||!this.hooks.nearEstate())return;
+    await this.exclusive(this.region,()=>{
+      if(localStorage.getItem(this.region+plot.id)!==this.key||this.read().plot!==plot.id)return;
+      localStorage.removeItem(this.region+plot.id);
+      Object.assign(this.state,{plot:"",wall:"",storeId:"",trade:false,consentStatus:"off",requests:[],members:[]});
+      this.hooks.credit(50000);
+      this.occupancy();this.save();
+    });
+    this.estate();
+  }
+  buy(confirmed=false){
+    if(!this.plot&&!this.state.ticket&&!confirmed&&!window.confirm("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
     if(!this.plot&&!this.state.ticket&&this.hooks.pay()){
       this.state.ticket=true;this.save();
     }
@@ -127,6 +171,12 @@ export class Family {
     this.remember();
     if(id==="close")return this.dialog.close();
     if(id==="ranking"){this.dialog.close();return this.hooks.rank()}
+    if(id==="estate")return this.estate();
+    if(id==="sale"&&this.plot){
+      this.page("부지 매도",`<h3>${this.plot.id}을 매도하시겠습니까?</h3><p>매도 대금은 50,000원입니다. 기존 팸과 건물, 벽돌 및 업체 연결이 사라지며 되돌릴 수 없어요.</p>`+btn("estate","취소")+btn("sell","매도 확정"));
+      return;
+    }
+    if(id==="sell")return this.sell();
     if(id==="buy")return this.buy();
     if(id==="plot"){
       const current=source;
@@ -144,7 +194,7 @@ export class Family {
         s.plot=p;s.ticket=false;this.occupancy();this.save();
       });
       this.state=this.read();
-      return this.manage();
+      this.occupancy();this.hooks.sync();return this.manage();
     }
     if(id==="visit"||id==="build"||id==="enter"){
       this.dialog.close();this.hooks.move(id==="build");

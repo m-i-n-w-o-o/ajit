@@ -24,9 +24,9 @@ export function wardrobe(saved?:Wardrobe):Wardrobe{
 
 export function displayRack({owned,selected,equipped}:Wardrobe){
   return '<h3>시즌 상점 · 구매 즉시 장착</h3>'+[1,0,3,4,2].map(slot=>
-    '<strong>'+slots[slot]+'</strong><div class="rack">'+samples.map(({slot:k,name,color,price,option,style},id)=>{
+    '<strong>'+slots[slot]+'</strong><div class="rack">'+samples.map(({slot:k,name,price,option,style},id)=>{
       if(slot!==k)return "";
       const active=selected[k]===id&&equipped[k];
-      return `<button data-sample="${id}" aria-pressed="${active}"><i style="background:${color}"></i>${name}<small>${["기본","고급","특급"][style]} · ${option}</small><small>${price.toLocaleString("ko-KR")}원 · ${active?"해제":owned.includes(id)?"장착":"구매"}</small></button>`;
+      return `<button data-sample="${id}" aria-pressed="${active}"><img data-thumb="${id}" alt="">${name}<small>${["기본","고급","특급"][style]} · ${option}</small><small>${price.toLocaleString("ko-KR")}원 · ${active?"해제":owned.includes(id)?"장착":"구매"}</small></button>`;
     }).join("")+"</div>").join("");
 }

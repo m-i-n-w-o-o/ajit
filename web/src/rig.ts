@@ -11,6 +11,7 @@ interface Joint {
   rest: T.Quaternion;
   axes: T.Quaternion;
   point: T.Vector3;
+  local:T.Vector3;
 }
 
 /** Model-space rotations are conjugated into the joint's bind frame.
@@ -42,6 +43,7 @@ export class Rig {
         bone,
         rest: bone.quaternion.clone(),
         axes: bone.parent!.getWorldQuaternion(new T.Quaternion()),
+        local:bone.position.clone(),
         point: bone.getWorldPosition(new T.Vector3()),
       });
     }
@@ -107,7 +109,7 @@ export class Rig {
   reset() {
     this.playing?.stop();
     this.playing=undefined;
-    for (const j of this.joints.values()) j.bone.quaternion.copy(j.rest);
+    for (const j of this.joints.values()){j.bone.quaternion.copy(j.rest);j.bone.position.copy(j.local)}
     this.joint("Hips").bone.position.copy(this.origin);
     this.phase = 0;
   }
@@ -224,13 +226,13 @@ export class Rig {
       angry = gesture("angry");
     const groove = Math.sin(age * 10),
       bounce = dance * (0.5 + 0.5 * Math.sin(age * 20));
-    const hipPitch = moving ? 0.045 * Math.sin(cycle * 2) : sit * 0.13 + mine * 0.19 + land * 0.14;
+    const hipPitch = moving ? 0.045 * Math.sin(cycle * 2) : (onFloor?sit*.13:0) + mine * 0.19 + land * 0.14;
     const twist = moving ? beat * 0.1 : dance * groove * 0.28;
     const lean = moving
       ? run
         ? 0.095
         : 0.065
-      : (onFloor ? 0 : sit * .49) + 0.013 * breath +
+      : (1-sit) * 0.013 * breath +
         bow * 0.76 +
         cry * 0.25 +
         angry * 0.18 +
@@ -242,7 +244,7 @@ export class Rig {
     this.turn("Hips", hipPitch, dance * groove * 0.15, dance * groove * 0.08);
     this.turn("Spine", lean - hipPitch, twist, dance * 0.16 * groove);
     this.turn("Spine1", lean * 0.22, angry * 0.08 * Math.sin(age * 24), cry * 0.035 * Math.sin(age * 15));
-    this.turn("Head", cry * 0.25 + bow * 0.17 - lean * (sit ? .84 : .18), breath * 0.035, dance * groove * 0.12);
+    this.turn("Head", cry * 0.25 + bow * 0.17 - lean * (sit ? .84 : .18), (1-sit) * breath * 0.035, dance * groove * 0.12);
 
     // Short chibi legs require a lower pelvis at the extremes of a stride.
     const span = this.joint("LeftUpLeg").point.y - this.joint("LeftFoot").point.y;
@@ -268,6 +270,12 @@ export class Rig {
         this.turn(side + "Foot", jump ? 0.25 : -thigh - knee + sit * (onFloor ? -0.9 : 0.1));
       }
 
+      // Reach over the thigh with the short chibi arms, without bending the torso.
+      const bench=onFloor?0:sit;
+      for(const part of ["ForeArm","Hand"]){
+        const j=this.joint(side+part);
+        j.bone.position.copy(j.local).multiplyScalar(1+bench*(this.hipHeight<.56?.21:.09));
+      }
       if(clip)continue;
       // Positive X swings a downward-facing arm backwards (+Z is forward).
       let arm = 0.04 * breath;
@@ -302,10 +310,8 @@ export class Rig {
       this.turn(side + "ForeArm", elbow);
       this.turn(side + "Hand", wrist, 0, s * handRoll);
       if(sit&&!onFloor){
-        // Reach toward the upper knee in the forward-leaning chest frame.
-        const unlean=new T.Euler(-lean*1.22,0,0);
-        this.directArm(side,new T.Vector3(-s*.02,-.18,-.015).applyEuler(unlean),
-          new T.Vector3(-s*.076,-.158,.077).applyEuler(unlean),sit);
+        this.directArm(side,new T.Vector3(-s*.012,-.18,.029),
+          new T.Vector3(-s*.079,-.146,.147),sit);
         this.turn(side+"Hand",-.48*sit,0,s*.25*sit);
       }
       if (wave || heart) {

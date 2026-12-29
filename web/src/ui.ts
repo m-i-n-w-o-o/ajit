@@ -1,3 +1,4 @@
+import type {Service} from "./plaza";
 import {displayRack} from "./wardrobe";
 import {icon,inventory} from "./inventory";
 import {goods,bricks,won} from "./economy";
@@ -6,12 +7,14 @@ import type { GameSnapshot, ResourceKind } from "./types";
 
 export interface UIHandlers {
   onJump: () => void;
-  onMine: () => void;
   onEmote: (name: EmoteName) => void;
   onBuild: (kind: ResourceKind) => void;
   onRemoveBrick: () => void;
   onReplaceBrick: (kind: ResourceKind) => void;
   onSell: (kind: ResourceKind) => void;
+  onShop:(host:HTMLElement)=>void;
+  canVisit:(name:Service,notify?:boolean)=>boolean;
+  onEstate:()=>void;
   onSample:(id:number)=>void;
   onBuyTool: () => void;
   onTransfer:(bank:boolean,index:number)=>void;
@@ -72,6 +75,7 @@ export class GameUI {
       <section class="side-menu" aria-label="게임 메뉴">
         <button data-panel="shop"><span>${icon("shop")}</span><small>상점</small></button>
         <button data-panel="bank"><span>${icon("bank")}</span><small>은행</small></button>
+        <button data-panel="estate"><span>${icon("estate")}</span><small>부동산</small></button>
         <button data-panel="chat"><span>${icon("chat")}</span><small>채팅</small></button>
         <button data-panel="report"><span>${icon("report")}</span><small>신고</small></button>
       </section>
@@ -81,7 +85,7 @@ export class GameUI {
         <button id="fam-open">팸 관리 · 부지 이동</button><div id="panel-body"></div>
       </section>
 
-      <div class="interaction-hint hidden" id="interaction-hint">E · 상호작용</div>
+      <button class="interaction-hint hidden" data-panel="estate" id="interaction-hint">부동산 이용</button>
       <div class="quick-hud">
         <button class="resource-card" data-panel="bag">${icon("bag")}<div><strong id="pack-count"></strong><small>봇짐</small></div></button>
         <button class="resource-card" data-panel="bank">${icon("bank")}<div><strong id="bank-count"></strong><small>은행 보관</small></div></button>
@@ -91,7 +95,6 @@ export class GameUI {
       <div id="joystick" class="stick-base" aria-label="이동 조이스틱"><div class="stick-ring"><div id="joystick-knob" class="stick-knob"></div></div><small>이동</small></div>
       <div class="action-cluster">
         <button id="jump-button" class="action-button jump-action" aria-label="점프"><span>${icon("jump")}</span><small>점프</small></button>
-        <button id="mine-button" class="action-button mine-action" aria-label="호미질"><span>${icon("tool")}</span><small>채굴</small></button>
         <button id="emote-button" class="action-button emote-action" aria-label="이모트"><span>${icon("smile")}</span><small>이모트</small></button>
       </div>
       <div id="emote-palette" class="emote-palette hidden">${emotes}</div>
@@ -119,7 +122,6 @@ export class GameUI {
     // Secondary touches don't reliably synthesize clicks in mobile Safari.
     const actions: Record<string,()=>void>={
       "jump-button":this.handlers.onJump,
-      "mine-button":this.handlers.onMine,
       "emote-button":()=>this.root.querySelector("#emote-palette")?.classList.toggle("hidden"),
       "sit-button":this.handlers.onSitToggle
     };
@@ -279,13 +281,22 @@ export class GameUI {
     this.setText("#current-channel",city+" · 1채널 ▾");
   }
 
+  proximity(nearEstate:boolean){
+    const name=this.current;
+    if((name==="bank"||name==="shop")&&!this.handlers.canVisit(name,false))this.closePanel();
+    this.root.querySelector("#interaction-hint")!.classList.toggle("hidden",!nearEstate||!!this.current);
+  }
+
   openPanel(name: string): void {
+    if((name==="shop"||name==="bank"||name==="estate")&&!this.handlers.canVisit(name))return;
+    if(name==="estate"){this.closePanel();this.handlers.onEstate();return}
     const panel = this.root.querySelector<HTMLElement>("#panel")!;
     const title = this.root.querySelector<HTMLElement>("#panel-title")!;
     const kicker = this.root.querySelector<HTMLElement>("#panel-kicker")!;
     const body = this.root.querySelector<HTMLElement>("#panel-body")!;
     this.root.querySelector("#emote-palette")?.classList.add("hidden");
-    this.current=name;
+    if(this.current!==name)panel.scrollTop=0;
+    this.current=name;panel.dataset.view=name;
     this.root.querySelector("#fam-open")!.classList.toggle("hidden",name!=="build");
     const sheet=name==="bag"||name==="bank";
     panel.classList.toggle("sheet",sheet); panel.classList.toggle("dual",name==="bank");
@@ -303,6 +314,7 @@ export class GameUI {
     body.innerHTML = view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
     if (name === "chat") this.renderChat();
     panel.classList.remove("hidden");
+    if(name==="shop")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
     reportButton?.addEventListener("click", () => {
       const target = body.querySelector<HTMLInputElement>("#report-target")?.value.trim() ?? "";
@@ -344,13 +356,6 @@ export class GameUI {
     this.setText("#world-message",message);
     tag.classList.remove("dismissed");
     if(duration)this.messageTimer=window.setTimeout(()=>tag.classList.add("dismissed"),duration);
-  }
-
-  mining(active:boolean){
-    const button=this.root.querySelector<HTMLButtonElement>("#mine-button")!;
-    button.setAttribute("aria-pressed",String(active));
-    button.setAttribute("aria-label",active?"자동 채굴 중단":"자동 채굴 시작");
-    button.querySelector("small")!.textContent=active?"중단":"채굴";
   }
 
   showEmote(icon: string): void {

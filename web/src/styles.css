@@ -71,7 +71,6 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
 .action-button span { font-size: 20px; line-height: 20px; }
 .action-button small { margin-top: 2px; color: #62756a; font-size: 8px; font-weight: 800; }
 .jump-action { grid-column: 2; grid-row: 1; width: 64px; height: 64px; background: #e8f0e0; }
-.mine-action { grid-column: 1; grid-row: 2; }
 .emote-action { grid-column: 2; grid-row: 2; }
 .emote-palette { position: absolute; right: 14px; bottom: 160px; display: grid; grid-template-columns: repeat(4, 58px); gap: 6px; padding: 8px; border: 1px solid rgba(255,255,255,.65); border-radius: 16px; background: rgba(250,250,241,.96); box-shadow: var(--shadow); pointer-events: auto; }
 .emote-choice { display: grid; justify-items: center; gap: 2px; width: 58px; min-height: 55px; border: 0; border-radius: 11px; background: #eef1e7; }
@@ -259,7 +258,6 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
 
 .action-button { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
 .action-button > * { pointer-events:none }
-.mine-action[aria-pressed=true] { background:#ffd382; color:#513722; box-shadow:0 0 0 4px #ffdb8b66 }
 .world-tag { transition:opacity .25s }
 .world-tag.dismissed { opacity:0 }
 @media (orientation:landscape) {
@@ -338,3 +336,54 @@ button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transpare
 #overlay:has(#exit-room:not(.hidden)) .demo-ribbon{display:none}
 #overlay:has(#exit-room:not(.hidden)) .world-tag{left:10px;transform:none;max-width:calc(100vw - 140px);overflow:hidden;text-overflow:ellipsis}
 #exit-room{font-size:13px}
+/* Landscape controls and service sheets */
+.action-cluster{grid-template-columns:auto}
+.action-cluster button{grid-column:1}
+@media(orientation:landscape){
+  .side-menu{top:70px;left:max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(3,44px);gap:6px;transform:none}
+  .side-menu button{width:44px;height:42px;min-height:0;padding:2px}
+  .side-menu button small{font-size:9px}
+  .interaction-hint{top:42%}
+  /* Keep the lower camera target clear while chat is collapsed. */
+  .chat-dock[data-size="0"]{left:auto;right:max(94px,calc(env(safe-area-inset-right) + 80px));transform:none;width:min(270px,calc(50vw - 156px - env(safe-area-inset-right)))}
+}
+#panel:is([data-view=shop],[data-view=bank]){padding-top:0;touch-action:pan-y;overscroll-behavior:contain;background:#fff;scroll-padding-top:72px}
+#panel:is([data-view=shop],[data-view=bank]) .panel-head{
+  position:sticky;top:0;z-index:4;align-items:center;
+  margin:0 -18px 14px;padding:12px 18px;background:#fff;border-bottom:1px solid #e6ebe9
+}
+#panel[data-view=bank]::before{display:none}
+#panel .panel-head h2{margin:0;font:750 19px/1.4 system-ui,sans-serif}
+#panel-close{display:grid;place-items:center;width:36px;height:36px;background:#f0f3f2;line-height:1}
+#panel[data-view=shop] .rack button{border:0;background:#f4f6f7;line-height:1.45;word-break:keep-all}
+#panel .rack img{width:70px;height:70px;object-fit:contain}
+#fam.actions-drawer{background:#f4f6f7;color:#1a2429;letter-spacing:-.02em}
+#fam.actions-drawer header{background:#f4f6f7;padding-bottom:12px}
+#fam.actions-drawer header button{background:white;font-size:13px;padding:9px 14px}
+#fam.actions-drawer h3{font:650 13px system-ui;color:#5d696f;margin:16px 4px 8px}
+#fam.actions-drawer section div{display:block;overflow:hidden;border-radius:18px;background:white;padding:0 16px}
+#fam.actions-drawer section button{background:#fff;display:grid;align-items:center;grid-template-columns:25px 1fr 20px;gap:14px;text-align:left;margin:0;padding:15px 0;font-size:15px;border-radius:0;color:#1e2b2d}
+#fam.actions-drawer section button+button{border-top:1px solid #edf0f2}
+#fam.actions-drawer section button:active{background:#f5f9f7}
+#fam.actions-drawer section small{font-size:12px;color:#687779;margin-top:4px;font-weight:400}
+#fam.actions-drawer svg:last-child{color:#9ba8ac;width:17px}
+
+#fitting,.purchase{padding:0;border:0;border-radius:22px;max-height:92dvh;color:#182c27;width:min(92vw,600px);font:15px/1.45 system-ui;touch-action:pan-y}
+#fitting[open]{display:grid;grid-template-columns:46% 54%}
+#fitting::backdrop,.purchase::backdrop{background:#12201e77}
+#fitting .model{background:radial-gradient(#fff,#dfebe6);min-height:min(80dvh,355px);position:relative}
+#fitting canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#fitting section,.purchase{padding:24px}
+#fitting section{align-self:center}
+#fitting h2,.purchase h2{font:750 21px/1.35 system-ui;margin:16px 0 0}
+#fitting h3{font-size:16px;margin-top:20px}
+#fitting p,.purchase p{font-size:14px;color:#5c6e68;margin:6px 0 12px}
+#fitting .dismiss{position:absolute;top:10px;right:10px;background:#eef2f0;border:0;border-radius:50%;font-size:21px;width:32px;height:32px}
+#fitting footer,.purchase footer{display:flex;gap:8px;margin-top:18px}
+:is(#fitting,.purchase) footer button{flex:1;border:0;border-radius:12px;font:650 15px system-ui;padding:13px 6px;background:#edf1ef}
+:is(#fitting,.purchase) footer .accept{background:#15654f;color:white}
+.purchase{max-width:350px}
+@media(orientation:portrait){
+  #fitting[open]{grid-template-columns:100%}
+  #fitting .model{min-height:36dvh}
+}

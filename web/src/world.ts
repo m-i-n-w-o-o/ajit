@@ -1,3 +1,4 @@
+import {gate,estate,lettering,type Service} from "./plaza";
 import {House,brickMatrix} from "./house";
 import {attendant,type ChibiCharacter} from "./character";
 import {loadModel} from "./assets";
@@ -25,7 +26,9 @@ export class AjitWorld {
   readonly fadeables: THREE.Mesh[] = [];
   readonly walls: THREE.Object3D[] = [];
   readonly benches: Bench[] = [];
-  readonly staff: Array<{ shop: boolean; npc: THREE.Group; character:ChibiCharacter }> = [];
+  readonly landmark=gate();
+  readonly facilities=new Map<Service,THREE.Group>();
+  readonly staff: Array<{ service:Service; npc: THREE.Group; character:ChibiCharacter }> = [];
   private readonly surfaces: Surface[] = [];
   readonly plotMeshes = new Map<string, THREE.Mesh>();
   readonly house:House;
@@ -311,6 +314,7 @@ export class AjitWorld {
     group.name = name;
     group.position.set(centerX, 0, centerZ);
     const isShop = centerX < 0;
+    this.facilities.set(isShop?"shop":"bank",group);
 
     this.block(centerX,centerZ-5.7,15,.35);
     this.block(centerX,centerZ-2.1,7.35,1.55);
@@ -392,7 +396,7 @@ export class AjitWorld {
       // Offset the clerk from the door centre so the entrance remains passable.
       npc.position.copy(this.safePosition(centerX+(isShop?-1.65:1.65),centerZ+7.95,0));
       this.scene.add(npc);
-      this.staff.push({shop:isShop,npc,character});
+      this.staff.push({service:isShop?"shop":"bank",npc,character});
       this.round(npc.position.x,npc.position.z,.42,npc);
       if(!model)return;
       const shellMeshes = new Set<THREE.Mesh>();
@@ -453,7 +457,31 @@ export class AjitWorld {
     return sprite;
   }
 
+  distance(service:Service,p:THREE.Vector3){
+    const {x,z}=this.facilities.get(service)!.position;
+    const agent=service==="estate";
+    const wall=Math.hypot(Math.max(0,Math.abs(x-p.x)-(agent?5.5:7.5)),Math.max(0,Math.abs(z-p.z)-(agent?4:6)));
+    const clerk=this.staff.find(s=>s.service===service)?.npc.position;
+    return clerk?Math.min(wall,Math.hypot(clerk.x-p.x,clerk.z-p.z)):wall;
+  }
+
   private buildFacilities(): void {
+    const office=estate();
+    this.facilities.set("estate",office);
+    this.scene.add(this.landmark,office);
+    for(const obj of [this.landmark,office])obj.traverse(m=>{
+      if(m instanceof THREE.Mesh)this.fadeables.push(m);
+    });
+    for(const side of [-1,1])this.block(side*7.15,-24,9.7,6.1);
+    this.block(-21,-13,11,8.6);
+    void attendant(false).then(character=>{
+      const npc=character.root;
+      npc.name="estate-agent";
+      npc.position.copy(this.safePosition(-19.5,-7.5,0));
+      const badge=this.makeLabel("부동산");badge.position.y=2.52;npc.add(badge);
+      this.staff.push({service:"estate",npc,character});this.scene.add(npc);
+      this.round(npc.position.x,npc.position.z,.42,npc);
+    });
     this.addFacility("resource-shop-open", -22, 12, "#ad8968", "상점");
     this.addFacility("plaza-bank-open", 22, 12, "#779186", "은행");
     // Empty marked pads reserve future public facilities without imposing a closed town layout.
@@ -461,6 +489,7 @@ export class AjitWorld {
       const angle = (i / 7) * Math.PI * 2;
       const x = Math.cos(angle) * 31;
       const z = Math.sin(angle) * 31 - 2;
+      if(i===5||i===6)continue;
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4.5), this.mat("#cdd8c7"));
       pad.name = `future-public-shop-reserve-${i + 1}`;
       pad.rotation.x = -Math.PI / 2;
@@ -495,6 +524,11 @@ export class AjitWorld {
       pad.receiveShadow = true;
       this.scene.add(pad);
       this.plotMeshes.set(id, pad);
+      const board=lettering(id,2.5,.68,"#245748");
+      board.name="sign-"+id;
+      board.position.set(plot.x-4.8,1.26,plot.z+7.26);
+      this.scene.add(board);
+      this.addBox("plot-post",board.position.x,.55,board.position.z,.14,1.1,.14,"#845e44");
       this.addRectSurface(plot.x,plot.z,PLOT_SIZE/2,PLOT_SIZE/2,.13);
       for(const sign of [-1,1]){
         this.addRectSurface(plot.x+sign*7,plot.z,.11,7.1,.28);
@@ -729,11 +763,31 @@ export class AjitWorld {
     }
     this.dust.instanceMatrix.needsUpdate=true;
   }
+  paintPlot(plot:Plot,name:string){
+    const pad=this.plotMeshes.get(plot.id)!;
+    if(pad.userData.owner===name)return;
+    pad.userData.owner=name;
+    (pad.material as THREE.MeshStandardMaterial).color.set(name?"#74b69c":"#c59e6c");
+    const old=pad.getObjectByName("family-name") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>|undefined;
+    if(old){
+      old.removeFromParent();old.geometry.dispose();old.material.map?.dispose();old.material.dispose();
+    }
+    if(name){
+      const tag=lettering(name,8.4,1.14,"#276650");
+      tag.name="family-name";tag.rotation.x=-Math.PI/2;tag.position.set(.5,.084,6.24);
+      pad.add(tag);
+    }
+  }
+
+  clearHouse(){
+    if(!this.chosen)return;
+    this.syncHouse(this.chosen,"","");
+    this.chosen=undefined;
+  }
+
   syncHouse(plot:Plot,wall:string,label:string){
     if(!this.chosen){
       this.chosen=plot;
-      const pad=this.plotMeshes.get(plot.id)!;
-      (pad.material as THREE.MeshStandardMaterial).color.set("#edbb73");
       for(const mesh of this.brickMeshes.values())mesh.position.set(plot.x,0,plot.z);
     }
     this.house.update(plot,wall.length,label);
