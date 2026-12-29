@@ -24,8 +24,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-// Keep the bridge's root WKWebView entirely inside the native safe area,
-// including landscape rotations. Scrolling inside HTML controls stays local.
+// Extend artwork edge to edge. CSS protects interactive controls.
 private final class AjitViewController: UIViewController {
     private let bridge = CAPBridgeViewController()
 
@@ -44,12 +43,11 @@ private final class AjitViewController: UIViewController {
 
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
-        let safeArea = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: safeArea.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor)
+            webView.topAnchor.constraint(equalTo: view.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         bridge.didMove(toParent: self)
     }

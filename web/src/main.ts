@@ -1,7 +1,7 @@
 import {FittingRoom,confirmPurchase} from "./fitting";
 import type {Service} from "./plaza";
 import {Family} from "./family";
-import {bricks} from "./economy";
+import {Construction} from "./construction";
 import {wardrobe,samples} from "./wardrobe";
 import {miningRoute} from "./navigation";
 import {drop,goods,won,expansionPrices} from "./economy";
@@ -23,9 +23,6 @@ let game: AjitGame | null = null;
 const handlers: UIHandlers = {
   onJump: () => game?.jump(),
   onEmote: (name) => game?.emote(name),
-  onBuild: (kind) => game?.buildBrick(kind),
-  onRemoveBrick: () => game?.removeBrick(),
-  onReplaceBrick: (kind) => game?.replaceBrick(kind),
   onSell: (kind) => game?.sellResource(kind),
   canVisit:(name,notify)=>game?.canVisit(name,notify)??false,
   onEstate:()=>game?.family.estate(),
@@ -54,6 +51,7 @@ class AjitGame {
   private readonly camera = new THREE.PerspectiveCamera(52, 1, 0.12, 430);
   private readonly renderer: THREE.WebGLRenderer;
   private readonly world: AjitWorld;
+  private editor?:Construction;
   private readonly player = new ChibiCharacter("male");
   private readonly input: InputController;
   private readonly raycaster = new THREE.Raycaster();
@@ -191,7 +189,6 @@ class AjitGame {
     this.world = new AjitWorld(this.scene);
     document.querySelector("#more")!.addEventListener("click",()=>{ui.closePanel();this.family.menu()});
     document.querySelector("#exit-room")!.addEventListener("click",()=>this.leaveRoom());
-    document.querySelector("#fam-open")!.addEventListener("click",()=>{ui.closePanel();this.family.manage()});
     this.player.root.position.copy(this.playerPosition);
     this.scene.add(this.player.root);
     this.bindTaps(this.renderer.domElement);
@@ -338,6 +335,10 @@ class AjitGame {
       ),this.camera);
       if(this.indoors)return;
       const {staff,miningNodes,house}=this.world;
+      if(this.family.state.ticket&&!this.family.plot){
+        const sign=ray.intersectObjects(this.world.plotSigns,false)[0];
+        if(sign){this.stopMining();this.family.offerPlot(sign.object.userData.plot);return}
+      }
       if(house.shell.visible){
         if(house.sign.visible&&ray.intersectObject(house.sign,true).length){void this.family.issue();return}
         if(ray.intersectObject(house.door,true).length){this.enterRoom();return}
@@ -423,7 +424,7 @@ class AjitGame {
       this.pending={kind,amount:Math.random()<(this.bonus(1)+this.bonus(3))/100?2:1};
     }
     const {kind,amount}=this.pending;
-    if(this.room(kind)<amount){this.stopMining();ui.toast("봇짐을 비운 뒤 채굴을 눌러 받아 주세요.");return}
+    if(this.room(kind)<amount){this.stopMining();ui.toast("봇짐을 비운 뒤 암벽을 탭해 받아 주세요.");return}
     this.addResource(kind,amount);this.pending=null;
     this.hits=0;this.required=5+Math.floor(Math.random()*6);
     this.xp++;arrival.saveXP(this.xp);this.level=1+Math.floor(this.xp/20);
@@ -448,46 +449,6 @@ class AjitGame {
     }
     if (this.seated) this.standUp();
     this.player.playEmote(name);
-  }
-
-  buildBrick(kind: ResourceKind): void {
-    if(this.family.complete||!bricks.includes(kind))return ui.toast("1층 완공 또는 건축 불가 재료예요.");
-    if (!this.started) return;
-    if (!this.onOwnPlot()) { ui.toast("팸 관리에서 부지로 먼저 이동하세요."); return; }
-    if (!this.removeResource(kind, 1)) { ui.toast(`${this.resourceName(kind)}가 봇짐에 없어요.`); return; }
-    this.family.state.wall+=bricks.indexOf(kind);
-    this.family.save();
-    ui.setMessage(`${this.resourceName(kind)} 한 장을 놓았어요.`);
-    this.updateUI();
-  }
-
-  removeBrick(): void {
-    if (!this.started || !this.onOwnPlot()) { ui.toast("내 부지 안에서만 건축을 바꿀 수 있어요."); return; }
-    const last=bricks[Number(this.family.state.wall.at(-1))];
-    if(last&&!this.room(last)){ui.toast("봇짐에 빈칸이 필요해요.");return}
-    const removed=last;
-    if (!removed) { ui.toast("아직 놓인 벽돌이 없어요."); return; }
-    this.family.state.wall=this.family.state.wall.slice(0,-1);this.family.save();
-    this.addResource(removed, 1);
-    ui.toast("벽돌 한 장을 뺐어요.");
-    this.updateUI();
-  }
-
-  replaceBrick(kind: ResourceKind): void {
-    if (!this.started || !this.onOwnPlot()) { ui.toast("내 부지 안에서만 건축을 바꿀 수 있어요."); return; }
-    if (!this.removeResource(kind, 1)) { ui.toast(`${this.resourceName(kind)}가 봇짐에 없어요.`); return; }
-    const last=bricks[Number(this.family.state.wall.at(-1))];
-    if(last&&!this.room(last)){this.addResource(kind,1);ui.toast("봇짐에 빈칸이 필요해요.");return}
-    const old=last;
-    if (!old) {
-      this.addResource(kind, 1);
-      ui.toast("바꿀 벽돌이 없거나 부지 수용량에 도달했어요.");
-      return;
-    }
-    this.family.state.wall=this.family.state.wall.slice(0,-1)+bricks.indexOf(kind);this.family.save();
-    this.addResource(old, 1);
-    ui.toast(`${this.resourceName(old)}를 ${this.resourceName(kind)}로 바꿨어요.`);
-    this.updateUI();
   }
 
   sellResource(kind: ResourceKind): void {
@@ -531,8 +492,9 @@ class AjitGame {
 
   private syncFamily(){
     const f=this.family;
-    if(f.plot)this.world.syncHouse(f.plot,f.state.wall,f.linked?.name??"");
+    if(f.plot)this.world.syncHouse(f.plot,f.state.wall,f.linked?.name??"",f.state.cells,f.state.legacyCount);
     else this.world.clearHouse();
+    this.editor?.reload();
     for(const plot of this.world.plots)this.world.paintPlot(plot,f.ownerName(plot));
     this.updateUI();
   }
@@ -543,7 +505,22 @@ class AjitGame {
     this.stopMining();this.standUp();this.player.setSeated(false);
     this.debugTeleport(plot.x,plot.z+6.55,Math.PI,.32,8);
     this.player.root.rotation.y=Math.PI;
-    if(build)ui.openPanel("build");
+    if(build){
+      ui.closePanel();
+      this.editor??=new Construction(this.world,()=>this.family,{
+        count:k=>this.pack.reduce((n,s)=>n+(s.kind===k?s.amount:0),0),
+        exchange:(take,give)=>{
+          if(!this.onOwnPlot()||!this.family.ownsPlot())return false;
+          if(take&&!this.removeResource(take,1))return false;
+          if(give&&!this.addResource(give,1)){
+            if(take)this.addResource(take,1);
+            return false;
+          }
+          return true;
+        }
+      });
+      this.editor.open();
+    }
   }
   private enterRoom(){
     if(this.indoors||!this.family.complete)return;
@@ -730,13 +707,12 @@ class AjitGame {
   private resize(): void {
     const width = Math.max(1, worldRoot.clientWidth);
     const height = Math.max(1, worldRoot.clientHeight);
-    const portrait = height > width;
     this.camera.aspect = width / height;
-    this.camera.fov = portrait ? 56 : 48;
+    this.camera.fov = 48;
     this.camera.near = 0.12;
     this.camera.far = 430;
     // Shift the horizon without changing the collision ray or picking geometry.
-    this.camera.setViewOffset(width,height,0,portrait?0:-height/6,width,height);
+    this.camera.setViewOffset(width,height,0,-height/6,width,height);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
   }
@@ -787,6 +763,7 @@ class AjitGame {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
     const input = this.input.frame();
+    if(this.editor?.active){this.editor.render(this.renderer);return}
     const moveAmount = this.updateMovement(input, dt);
     ui.proximity(this.canVisit("estate",false));
     this.updateMining(performance.now(),moveAmount);

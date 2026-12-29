@@ -1,5 +1,6 @@
 import {gate,estate,lettering,type Service} from "./plaza";
-import {House,brickMatrix} from "./house";
+import {snapped,legacyMatrix} from "./grid";
+import {House} from "./house";
 import {attendant,type ChibiCharacter} from "./character";
 import {loadModel} from "./assets";
 import {goods,bricks} from "./economy";
@@ -33,8 +34,10 @@ export class AjitWorld {
   readonly plotMeshes = new Map<string, THREE.Mesh>();
   readonly house:House;
   private chosen?:Plot;
+  readonly plotSigns:THREE.Mesh[]=[];
   private wall="";
-  private readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
+  private cells:number[]=[];
+  readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
   private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
@@ -525,7 +528,7 @@ export class AjitWorld {
       this.scene.add(pad);
       this.plotMeshes.set(id, pad);
       const board=lettering(id,2.5,.68,"#245748");
-      board.name="sign-"+id;
+      board.name="sign-"+id;board.userData.plot=id;this.plotSigns.push(board);
       board.position.set(plot.x-4.8,1.26,plot.z+7.26);
       this.scene.add(board);
       this.addBox("plot-post",board.position.x,.55,board.position.z,.14,1.1,.14,"#845e44");
@@ -785,14 +788,15 @@ export class AjitWorld {
     this.chosen=undefined;
   }
 
-  syncHouse(plot:Plot,wall:string,label:string){
+  syncHouse(plot:Plot,wall:string,label:string,cells:number[]=[],legacyCount=wall.length){
     if(!this.chosen){
       this.chosen=plot;
       for(const mesh of this.brickMeshes.values())mesh.position.set(plot.x,0,plot.z);
     }
     this.house.update(plot,wall.length,label);
-    if(this.wall===wall)return;
-    if(this.wall.length<224&&wall.length>=224){
+    const samePrefix=this.cells.every((id,i)=>id===cells[i]);
+    if(this.wall===wall&&samePrefix&&this.cells.length===cells.length)return;
+    if(this.wall.length<224&&wall.length>=224&&legacyCount>=224){
       this.block(plot.x,plot.z-5.605,11.4,.11);
       for(const side of [-1,1]){
         this.block(plot.x+side*5.605,plot.z,.11,11.4);
@@ -807,15 +811,15 @@ export class AjitWorld {
     }
     // Rebuild only on undo/replace. Ordinary placement appends one instance.
     let first=this.wall.length;
-    if(!wall.startsWith(this.wall)){
+    if(!samePrefix||!wall.startsWith(this.wall)){
       first=0;
       for(const mesh of this.brickMeshes.values())mesh.count=0;
     }
     for(let i=first;i<wall.length;i++){
       const mesh=this.brickMeshes.get(bricks[Number(wall[i])])!;
-      mesh.setMatrixAt(mesh.count++,brickMatrix(i));
+      mesh.setMatrixAt(mesh.count++,i<legacyCount?legacyMatrix(i):snapped(cells[i]));
       mesh.boundingSphere=null;mesh.instanceMatrix.needsUpdate=true;
     }
-    this.wall=wall;
+    this.cells=cells.slice();this.wall=wall;
   }
 }

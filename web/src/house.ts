@@ -2,19 +2,6 @@ import * as T from "three";
 import type {Plot} from "./types";
 import {BRICKS_PER_FLOOR} from "./family";
 
-// 60 × 60 perimeter, corners counted once. Leave a 10 × 34 doorway.
-const ring=Array.from({length:236},(_,i)=>{
-  const side=Math.floor(i/59),p=(i%59-29.5)*.19,r=29.5*.19;
-  return {x:[p,r,-p,-r][side],z:[-r,p,r,-p][side],side};
-});
-const lower=ring.filter(p=>p.side!==2||Math.abs(p.x)>.95);
-export function brickMatrix(i:number){
-  const top=i>=lower.length*34,course=top?ring:lower;
-  const n=top?i-lower.length*34:i;
-  const {x,z,side}=course[n%course.length];
-  const y=.174+(.088*(Math.floor(n/course.length)+(top?34:0)));
-  return new T.Matrix4().makeRotationY(side*Math.PI/2).scale(new T.Vector3(.248,.252,.25)).setPosition(x,y,z);
-}
 function box(parent:T.Object3D,color:string,w:number,h:number,d:number,x:number,y:number,z:number){
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color}));
   m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;

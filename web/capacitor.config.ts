@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: "dist",
   ios: {
     scrollEnabled: false,
-    contentInset: "never", // The native container already constrains the view to the safe area.
+    contentInset: "never", // CSS applies safe-area insets to controls.
   },
 };
 

@@ -1,3 +1,4 @@
+import {legacyCells,LAYER,center} from "./grid";
 import {icon} from "./inventory";
 import qr from "qrcode-generator";
 
@@ -18,7 +19,7 @@ export const stores:Store[]=[
 type Coupon={id:string;issued:number;used:boolean};
 interface State {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
-  approval:boolean;requests:string[];members:string[];wall:string;coupons:Record<string,Coupon>;
+  approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
 type Hooks={credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;enter:()=>void;inside:()=>boolean;rank:()=>void};
 const day=86400000;
@@ -40,8 +41,15 @@ export class Family {
     };
     this.dialog.id="fam";
     document.body.append(this.dialog);
-    this.dialog.onclose=()=>clearInterval(this.timer);
+    this.dialog.onclose=()=>{pressed=false;clearInterval(this.timer)};
+    // A touch on a world sign opens this dialog during pointerup. Its synthetic
+    // click must not dismiss the new dialog or activate a button underneath.
+    let pressed=false;
+    this.dialog.onpointerdown=()=>pressed=true;
+    this.dialog.onpointercancel=()=>pressed=false;
     this.dialog.onclick=e=>{
+      if(e.detail&&!pressed)return;
+      pressed=false;
       const button=(e.target as HTMLElement).closest("button");
       if(e.target===this.dialog&&!button&&(e as MouseEvent).clientX<this.dialog.getBoundingClientRect().left)this.dialog.close();
       if(button?.dataset.fam)void this.click(button.dataset.fam,button);
@@ -114,7 +122,7 @@ export class Family {
     await this.exclusive(this.region,()=>{
       if(localStorage.getItem(this.region+plot.id)!==this.key||this.read().plot!==plot.id)return;
       localStorage.removeItem(this.region+plot.id);
-      Object.assign(this.state,{plot:"",wall:"",storeId:"",trade:false,consentStatus:"off",requests:[],members:[]});
+      Object.assign(this.state,{plot:"",wall:"",cells:[],legacyCount:0,storeId:"",trade:false,consentStatus:"off",requests:[],members:[]});
       this.hooks.credit(50000);
       this.occupancy();this.save();
     });
@@ -126,6 +134,16 @@ export class Family {
       this.state.ticket=true;this.save();
     }
     this.manage();
+  }
+  ownsPlot(){
+    return !!this.plot&&localStorage.getItem(this.region+this.state.plot)===this.key;
+  }
+  offerPlot(id:string){
+    this.occupancy();
+    if(this.plot||!this.state.ticket||!this.plots.some(p=>p.id===id&&!p.ownerId))return;
+    this.page("이 위치에 개설하기",`<article><h2>${id}</h2>팸 개설권 1장을 사용해 ${escapeText(this.state.base)}을 개설할까요?</article>
+      <input type="hidden" id="claim-location" value="${id}">
+      <output></output>${btn("close","취소")}${btn("claim","이 위치에 개설하기")}`);
   }
   private naming(){
     const s=this.state;
@@ -186,12 +204,12 @@ export class Family {
       return;
     }
     if(id==="claim"){
-      const p=this.dialog.querySelector<HTMLButtonElement>('.plots [aria-pressed=true]')?.dataset.id;
-      if(!p||!s.ticket){this.dialog.querySelector("output")!.textContent="빈 부지를 선택해 주세요.";return}
+      const p=this.dialog.querySelector<HTMLInputElement>("#claim-location")?.value??this.dialog.querySelector<HTMLButtonElement>('.plots [aria-pressed=true]')?.dataset.id;
+      if(!p||!this.plots.some(plot=>plot.id===p)||!s.ticket){this.dialog.querySelector("output")!.textContent="빈 부지를 선택해 주세요.";return}
       await this.exclusive(this.region,()=>{
         if(localStorage.getItem(this.region+p)||this.read().plot||!this.read().ticket)return;
         localStorage.setItem(this.region+p,this.key);
-        s.plot=p;s.ticket=false;this.occupancy();this.save();
+        s.plot=p;s.ticket=false;s.cells=[];s.legacyCount=0;this.occupancy();this.save();
       });
       this.state=this.read();
       this.occupancy();this.hooks.sync();return this.manage();
@@ -217,7 +235,23 @@ export class Family {
       this.save();return this.settings();
     }
     // 로컬 테스트 전용. 실서버에서는 완공 버튼과 모의 신청을 제거한다.
-    if(id==="fill"&&this.plot&&!this.hooks.inside())s.wall=s.wall.padEnd(BRICKS_PER_FLOOR,"012345");
+    if(id==="fill"&&this.plot&&!this.hooks.inside()){
+      // Keep hand-placed cells and fill only supported columns in the test shortcut.
+      if(s.cells){
+        const occupied=new Set(s.cells);
+        for(const id of legacyCells(BRICKS_PER_FLOOR+500)){
+          if(s.cells.length===BRICKS_PER_FLOOR)break;
+          if(id>=0&&!occupied.has(id)&&(id<LAYER||occupied.has(id-LAYER))){
+            s.cells.push(id);occupied.add(id);
+          }
+        }
+        // Finish with a supported floor inside the wall ring.
+        for(let id=0;s.cells.length<BRICKS_PER_FLOOR&&id<LAYER;id++){
+          if(!occupied.has(id)&&Math.abs(center(id).x)<5&&Math.abs(center(id).z)<5)s.cells.push(id);
+        }
+        s.wall=s.wall.padEnd(s.cells.length,"012345");
+      }else s.wall=s.wall.padEnd(BRICKS_PER_FLOOR,"012345");
+    }
     if(id==="link"&&this.complete&&this.store?.consentStatus==="approved")s.consentStatus="approved";
     if(id==="hide"||id==="unlink")s.consentStatus="off";
     if(id==="unlink")s.storeId="";

@@ -19,9 +19,9 @@
 .load-status {position:absolute;inset:auto 0 0;padding:60px max(8vw,calc(50vw - 210px)) max(5vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#121e273d);color:white;text-align:center;font-size:13px;font-weight:600}
 .load-status [role=progressbar] {height:5px;border-radius:8px;margin-top:10px;background:#ffffffa8;overflow:hidden}
 .load-status i {display:block;width:0;height:100%;background:#207844;border-radius:8px;transition:width .28s ease}
-#arrival[data-stage=login] {display:grid;grid-template-rows:minmax(0,1fr) clamp(340px,46.2%,438px)}
+#arrival[data-stage=login] {display:grid;grid-template-rows:100%}
 /* Only the illustrated header is visible. Controls below it are native elements. */
-.login-hero {position:relative;overflow:hidden;background:#cee7f5;margin-bottom:-25px}
+.login-hero {position:relative;overflow:hidden;background:#cee7f5;margin:0}
 .login-hero img {position:absolute;top:0;left:50%;transform:translateX(-50%);height:190%;width:auto;min-width:100%;object-fit:cover;object-position:center 25%}
 .auth-card,.creation-card {position:relative;background:white;border-radius:26px 26px 0 0;display:flex;flex-direction:column;padding:clamp(20px,3.1vh,32px) clamp(20px,5.8vw,34px) max(16px,env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y}
 .auth-card {gap:clamp(8px,1.22vh,12px);text-align:center;align-items:stretch}
@@ -40,10 +40,10 @@
 .auth-card [data-provider=apple] {background:#171c24;color:white}
 .auth-card [data-provider=email] {background:white;font-size:14px;font-weight:500;color:#535d6b;min-height:32px}
 .auth-card small {font-size:12px;color:#737d8b;margin-top:4px}
-.creation {position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) clamp(320px,42%,422px);background:#eee8dd}
+.creation {position:absolute;inset:0;display:grid;grid-template-rows:100%;background:#eee8dd}
 .creation header {position:absolute;top:max(5vh,env(safe-area-inset-top));left:18px;display:flex;align-items:center;gap:12px}
 #back-login {display:grid;place-items:center;background:white;border-radius:50%;width:37px;height:37px}
-#turntable {position:relative;margin-bottom:-22px;min-height:0;touch-action:none;cursor:grab;user-select:none}
+#turntable {position:relative;margin:0;min-height:0;touch-action:none;cursor:grab;user-select:none}
 #turntable:active {cursor:grabbing}
 #turntable canvas {width:100%;height:100%;display:block}
 .creation-card {padding:clamp(16px,2.35vh,26px) clamp(20px,5.4vw,32px) max(18px,env(safe-area-inset-bottom));border-radius:23px 23px 0 0}
@@ -70,20 +70,12 @@
 .confirm-row button:disabled {opacity:.45}
 #arrival-error:not(:empty) {position:absolute;top:10px;left:5%;width:90%;background:white;padding:14px;border-radius:12px;text-align:center}
 #change-region {text-align:left;white-space:nowrap;letter-spacing:-.04em}
-@media(min-aspect-ratio:9/16) {
-  .arrival-art {width:auto;max-width:100%;object-fit:contain}
-}
-@media(min-aspect-ratio: 13/20) {
-  .login-hero img {min-width:0}
-  .auth-card,.creation-card {padding-inline:max(24px,calc(50% - 210px))}
-}
 @media(max-height:720px) {
   .auth-card,.creation-card {padding-block:15px}
   .auth-card {gap:8px}
   .creation-card :is(input,.switch-gender) {margin-bottom:10px}
   .creation-card small {margin-bottom:9px}
 }
-@media(orientation:landscape) and (min-width:570px) {
   #arrival[data-stage=login],.creation {grid-template-columns:52% 48%;grid-template-rows:100%;background:#fff}
   .login-hero,#turntable {margin:0}
   .auth-card,.creation-card {margin:auto;width:100%;max-width:450px;max-height:100dvh;padding-inline:24px;border-radius:0}
@@ -91,10 +83,8 @@
   .creation-card small {margin-bottom:18px}
   .splash-title {font-size:clamp(11px,2.7vh,17px)}
   .splash-title strong {font-size:clamp(30px,10vh,60px)}
-}
 
 #arrival {height:100dvh;height:min(100dvh,var(--visible,100dvh));bottom:auto;container-type:size}
-.creation {grid-template-rows:minmax(0,1fr) auto}
 .creation-card {
   --gap:clamp(6px,1.35dvh,12px);
   padding-block:clamp(12px,2dvh,20px) calc(12px + env(safe-area-inset-bottom,0px));
@@ -107,10 +97,7 @@
 .creation-card small {margin:5px 0 var(--gap);font-size:12px}
 .creation-card .emerald {min-height:clamp(42px,5.6dvh,52px)}
 #nickname-input {scroll-margin-block:16px}
-@media(orientation:landscape) and (min-width:570px){
-  .creation {grid-template-rows:100%}
   .creation-card {max-height:none}
-}
 @container (max-height:530px){
   .creation-card {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:7px 10px;padding:10px 15px calc(8px + env(safe-area-inset-bottom,0px))}
   .creation-card :is(input,.switch-gender,#region-choice,label,strong,small,#name-error){margin:0;min-width:0}
@@ -142,11 +129,12 @@
 .districts [aria-pressed=true] {background:#e0f4e8;color:#115e31;font-weight:700}
 .districts [aria-pressed=true]::after {content:" ✓"}
 /* The supplied 756×1344 artwork includes a white sheet below row 724. */
-@media (orientation:landscape) {
   #arrival[data-stage=login]{grid-template-columns:min(56%,116dvh) 1fr;grid-template-rows:100%;background:white}
   #arrival .login-hero{margin:0;min-width:0;height:100%}
   #arrival .login-hero img{width:100%;height:100%;min-width:112dvh;object-fit:cover;object-position:50% 5%}
   #arrival .auth-card{align-self:center;justify-self:center;width:min(100%,480px);margin:0;max-height:100%;border-radius:0;padding:clamp(9px,3dvh,24px) max(4vw,env(safe-area-inset-right));gap:clamp(5px,2dvh,13px)}
   #arrival .auth-card button{min-height:clamp(32px,10.5dvh,50px)}
   #arrival .auth-card h1{font-size:clamp(16px,5dvh,23px)}
-}
+.creation header{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
+.creation-card{padding-right:max(15px,env(safe-area-inset-right))}
+.region-sheet{padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right));padding-bottom:max(16px,env(safe-area-inset-bottom))}
