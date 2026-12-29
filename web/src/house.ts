@@ -50,6 +50,7 @@ export class House {
     for(const x of [-7,7])box(room,"#779282",12,1,.2,x,.5,13);
     box(room,"#286952",2,.04,1.8,0,.015,12);
   }
+  showRoof(visible:boolean){this.roof.visible=visible}
   update(plot:Plot,amount:number,label:string,cells:number[]){
     const levels=cells.reduce((h,id)=>Math.max(h,1+Math.floor(id/LAYER)),0);
     this.roof.position.y=Math.max(0,floorY+levels*DY-5.65);

@@ -105,7 +105,6 @@ export class Onboarding{
       const profile={...this.region,gender:this.gender,nickname,xp:0};
       try{saveState(this.id,{profile});this.enter(profile)}catch{this.error()}
     };
-    document.querySelector<HTMLElement>("#change-region")!.onclick=()=>this.move();
   }
 
   private stopViewport:()=>void;
@@ -178,7 +177,7 @@ export class Onboarding{
     saveState(this.id,{profile:this.profile});
   }
 
-  private move(){
+  changeRegion(){
     const current=this.profile;
     if(!current)return;
     chooseRegion(current,next=>{

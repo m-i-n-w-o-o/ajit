@@ -4,19 +4,19 @@
 }
 #overlay{--dock:min(360px,100vw - 2 * max(var(--right) + 191px,var(--left) + 172px));color:var(--ink)}
 #overlay .top-hud{gap:7px}
-#overlay :is(#player-card,#change-region,.side-menu button,#emote-button,.sit-button,.world-tag,.emote-palette){
+#overlay :is(#player-card,#current-channel,.side-menu button,#emote-button,.sit-button,.world-tag,.emote-palette){
   background:var(--cream);border:2px solid #fff9e9;color:var(--ink);box-shadow:var(--edge)
 }
 #player-card{
-  display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:20px 15px 15px;
-  gap:0 7px;align-content:center;align-items:center;width:174px;height:66px;
+  display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:18px 14px 14px 14px;
+  gap:0 7px;align-content:center;align-items:center;width:181px;height:74px;
   border-radius:34px 19px 19px 34px;padding:4px 9px 4px 4px;font:750 12px/1.2 system-ui
 }
-#player-card strong{font-size:16px;letter-spacing:-.03em;color:var(--leaf)}
-#portrait{width:56px;height:56px;grid-row:1/4;border-radius:50%;border:2px solid #d8bc8c}
+#player-card strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;letter-spacing:-.03em;color:var(--leaf)}
+#portrait{width:56px;height:56px;grid-row:1/5;border-radius:50%;border:2px solid #d8bc8c}
 #player-card :is(span,small){text-align:left;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#overlay #change-region{display:flex;width:auto;font-size:11px;padding:5px 10px;gap:8px;justify-content:center}
-#overlay #mini-map{width:clamp(108px,31dvh,160px);height:clamp(108px,31dvh,160px);border:3px solid #fff1cf;border-radius:23px;box-shadow:var(--edge);background-color:rgba(189,208,148,.54);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#overlay #current-channel{display:block;font:700 11px system-ui;border-radius:14px;padding:4px 10px;pointer-events:none;user-select:none}
+#overlay #mini-map{width:clamp(108px,31dvh,160px);height:clamp(108px,31dvh,160px);border:0;border-radius:19px;box-shadow:none;background-color:rgba(189,208,148,.24);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #town-map .atlas{background-color:rgba(189,208,148,.96)}
 .atlas i{display:grid;place-items:center;font:700 5px/1 system-ui;color:#41301d;background:#fff5d3ab}
 #town-map i{font-size:10px}
@@ -57,15 +57,15 @@
   background:var(--paper);color:var(--ink);font-family:ui-rounded,system-ui,sans-serif
 }
 #overlay #panel,dialog#town-map,dialog#update-dialog,dialog#fitting,dialog.purchase{border:3px solid #edd2a5;border-radius:24px;box-shadow:var(--edge)}
-#overlay #panel .panel-head,#fam.actions-drawer,#fam.actions-drawer header,#fam header,#construction :is(header,aside,footer){background:var(--cream);color:var(--ink)}
-#fam.actions-drawer section :is(button,div),#fam article,#fam :is(input,select),#panel[data-view=shop] .rack button,#overlay #panel .slot,#town-map nav button,#construction button{
+#overlay #panel .panel-head,#fam.actions-drawer,#fam.actions-drawer header,#fam header{background:var(--cream);color:var(--ink)}
+#fam.actions-drawer section :is(button,div),#fam article,#fam :is(input,select),#panel[data-view=shop] .rack button,#overlay #panel .slot,#town-map nav button{
   background:#f5e7cd;color:var(--ink);border-radius:14px
 }
 #fam.actions-drawer section button{border-radius:0}
 #fam.actions-drawer section button+button{border-color:#dfc8a3}
 #fam :is(h3,p,label,small),#panel :is(h2,strong,small){color:#735638}
 #fam button:not([aria-pressed=true]),#panel-close,#update-dialog button{background:var(--cream);color:var(--ink);box-shadow:var(--edge)}
-#fam button:is([aria-pressed=true],[data-fam=buy],[data-fam=claim],[data-fam=visit],[data-fam=save]),#construction [data-op=apply],#fitting .accept,#overlay #royal-set,#arrival .emerald,#update-dialog button:last-child{background:var(--clay);color:white}
+#fam button:is([aria-pressed=true],[data-fam=buy],[data-fam=claim],[data-fam=visit],[data-fam=save]),#fitting .accept,#overlay #royal-set,#arrival .emerald,#update-dialog button:last-child{background:var(--clay);color:white}
 #fam .sound{border:0;border-radius:18px;background:var(--paper);margin:18px 0;padding:10px 16px;accent-color:var(--leaf)}
 #fam .sound legend{font-weight:800}
 #fam .sound label{display:flex;align-items:center;gap:10px;white-space:nowrap;margin:6px 0}
@@ -75,11 +75,6 @@
 #update-dialog{width:min(90vw,405px);padding:22px}
 #update-dialog footer{display:flex;justify-content:end;gap:10px}
 #update-dialog button{padding:12px 16px;font-weight:bold;border:none;border-radius:15px}
-#construction footer{transform:translate(-50%,145%);opacity:0;pointer-events:none;transition:transform .24s cubic-bezier(.25,.9,.29,1.12),opacity .18s}
-#construction.aiming footer{transform:translate(-50%,0);opacity:1;pointer-events:auto}
-#construction [data-kind]::before{display:none}
-#construction [data-kind] svg{display:block;margin:auto}
-#construction [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--clay);background:#ffdbb1}
 #overlay #jackpot{max-width:var(--dock);padding:9px 15px;border:0;background:var(--cream);color:var(--ink);box-shadow:var(--edge);font-size:14px}
 #fitting .model{background:radial-gradient(#fff9e6,#dbe2c5)}
 #fitting footer button,dialog.purchase footer button{background:#eedfc8;color:var(--ink)}
@@ -89,3 +84,39 @@
 #overlay .toast,#overlay .interaction-hint{background:#604635eb;color:var(--paper);border-radius:17px}
 #overlay #panel :is(.shop-item,.gear button,.resource-sells button){background:#f5e7cd;color:var(--ink);border-radius:14px}
 #overlay #panel :is(.gear button,.rack button)[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--leaf);background:#e3e8c9}
+
+/* The menu anchor stays in the same grid cell when shortcuts collapse. */
+#overlay .side-menu #more{grid-area:1/2;font:bold 24px/1 system-ui}
+#overlay .side-menu #menu-toggle{position:absolute;right:calc(100% + 6px);top:0;width:31px;font:700 24px/1 system-ui}
+#overlay .side-menu.folded [data-panel]{display:none}
+#overlay .side-menu.folded{pointer-events:none}
+#overlay .side-menu.folded #menu-toggle{right:calc(50% + 5px)}
+#overlay{--chat-bottom:calc(max(env(safe-area-inset-bottom),14px) + 10px);pointer-events:none}
+#overlay :is(#chat-dock,#emote-button){bottom:var(--chat-bottom)}
+#overlay #chat-dock{z-index:9;pointer-events:auto}
+#overlay:has(#brick-tray.open) .toast{bottom:calc(var(--chat-bottom) + 103px);pointer-events:none}
+#chat-dock :is(form,input,select,button){pointer-events:auto;touch-action:manipulation;min-height:34px}
+#chat-dock form{padding:0 5px 5px}
+#chat-dock input:focus{font-size:16px}
+#overlay .emote-palette{z-index:11;bottom:calc(var(--chat-bottom) + 51px)}
+#overlay #panel{z-index:12}
+
+#reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1.5px solid white;width:23px;height:23px;border-radius:50%;box-shadow:0 0 2px #472919,inset 0 0 2px #472919;pointer-events:none}
+#reticle::after{content:"";position:absolute;inset:9px;border-radius:50%;background:white}
+#brick-tray{
+  position:absolute;bottom:var(--chat-bottom);left:50%;width:min(480px,calc(100vw - 2 * max(var(--left) + 120px,var(--right) + 134px)));
+  transform:translate(-50%,160%);opacity:0;visibility:hidden;z-index:8;border-radius:19px;background:var(--paper);padding:6px;
+  box-shadow:var(--edge);transition:transform .21s ease-out,opacity .18s
+}
+#brick-tray.open{transform:translate(-50%,0);opacity:1;pointer-events:auto;visibility:visible}
+#brick-tray header{display:flex;align-items:center;gap:5px;margin:0 0 4px 6px}
+#brick-tray output{flex:1;font:bold 11px/1.25 system-ui}
+#brick-tray button{font:700 10px system-ui;color:var(--ink);border:none;border-radius:11px;padding:2px;background:#f0e5cc;touch-action:manipulation}
+#brick-tray header button{min-width:38px;height:30px;font-size:12px}
+#brick-tray button:disabled{opacity:.44}
+#brick-tray div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+#brick-tray div button{min-height:48px;word-break:keep-all}
+#brick-tray svg{display:block;margin:auto;max-width:100%;height:25px}
+#brick-tray [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--clay);background:#ffdbb1}
+#overlay:has(#brick-tray.open) :is(#chat-dock,#emote-button,#emote-palette),
+#overlay:has(#panel:not(.hidden)) :is(#reticle,#brick-tray){visibility:hidden}

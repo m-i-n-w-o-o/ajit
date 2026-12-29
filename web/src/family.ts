@@ -22,12 +22,12 @@ export interface FamilyState {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;enter:()=>void;inside:()=>boolean;rank:()=>void};
+type Hooks={credit:(amount:number)=>void;nearEstate:()=>boolean;pay:()=>boolean;move:(build:boolean)=>void;sync:()=>void;enter:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 export class Family {
-  private key:string;
+  readonly key:string;
   private region:string;
   private dialog=document.createElement("dialog");
   private timer=0;
@@ -114,6 +114,7 @@ export class Family {
     this.page("행동",`<h3>우리 동네</h3><div>
       ${row("manage","group","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")}
       ${row("estate","estate","부동산","부지 구매 · 선점 · 매매")}
+      ${row("region","estate","서버 변경","지역별 진행도 이어하기")}
       ${row("ranking","star","랭킹","채널 순위")}</div>
       <h3>내 활동</h3><div>${row("wallet","ticket","내 쿠폰","발급 내역과 남은 시간")}</div>`);
     this.dialog.querySelector("section")!.append(sound.controls());
@@ -199,6 +200,7 @@ export class Family {
     const s=this.state;
     this.remember();
     if(id==="close")return this.dialog.close();
+    if(id==="region"){this.dialog.close();return this.hooks.region()}
     if(id==="ranking"){this.dialog.close();return this.hooks.rank()}
     if(id==="estate")return this.estate();
     if(id==="sale"&&this.plot){

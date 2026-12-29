@@ -58,11 +58,12 @@ export class GameUI {
       <header class="top-hud">
         <div id="player-card">
           <canvas id="portrait" width="160" height="160" aria-label="내 캐릭터"></canvas>
-          <strong>Lv.<b id="level-value">1</b></strong>
+          <strong id="player-name"></strong>
+          <span>Lv.<b id="level-value">1</b></span>
           <span id="family-name"></span><small id="store-name"></small>
         </div>
         <button id="mini-map" class="atlas" aria-label="동네 지도 확대"></button>
-        <button id="change-region" aria-label="지역 변경"><span id="current-channel"></span>⌄</button>
+        <span id="current-channel"></span>
       </header>
       <button id="exit-room" class="hidden">1층 나가기 ↗</button>
 
@@ -73,8 +74,10 @@ export class GameUI {
       <div id="speech-bubble" class="speech-bubble" aria-live="polite"><span></span></div>
       <button id="sit-button" class="sit-button hidden" aria-label="의자 앉기"><span class="sit-icon">🪑</span><span id="sit-label">앉기</span></button>
       <section class="side-menu" aria-label="게임 메뉴">
-        ${[["ranking","랭킹"],["shop","상점"],["estate","부동산"],["bank","은행"],["chat","채팅"],["bag","가방"],["report","신고"],["more","메뉴"]].map(([id,title])=>
-          `<button ${id==="more"?'id="more"':`data-panel="${id}"`} aria-label="${title}">${clay(id)}<small>${title}</small></button>`).join("")}
+        <button id="more" aria-label="메뉴">☰</button>
+        <button id="menu-toggle" aria-label="메뉴 접기" aria-expanded="true">›</button>
+        ${[["ranking","랭킹"],["shop","상점"],["estate","부동산"],["bank","은행"],["chat","채팅"],["bag","가방"],["report","신고"]].map(([id,title])=>
+          `<button data-panel="${id}" aria-label="${title}">${clay(id)}<small>${title}</small></button>`).join("")}
       </section>
 
       <section class="panel hidden" id="panel" aria-live="polite">
@@ -138,6 +141,13 @@ export class GameUI {
       const target = event.target as HTMLElement;
       const button = target.closest<HTMLButtonElement>("button");
       if (!button) return;
+      if(button.id==="menu-toggle"){
+        const folded=button.parentElement!.classList.toggle("folded");
+        button.textContent=folded?"‹":"›";
+        button.setAttribute("aria-expanded",String(!folded));
+        button.setAttribute("aria-label",folded?"메뉴 펼치기":"메뉴 접기");
+        return;
+      }
       const d=button.dataset;
       if(d.sample!==undefined){this.handlers.onSample(+d.sample);return}
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
@@ -310,6 +320,7 @@ export class GameUI {
     }
     this.city=city;
     this.nickname=nickname;
+    this.setText("#player-name",nickname);
     this.setText("#current-channel",city);
   }
 

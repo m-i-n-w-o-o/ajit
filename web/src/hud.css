@@ -1,25 +1,13 @@
 #overlay{--left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));--base:max(12px,env(safe-area-inset-bottom));--glass:#fffffff0}
 #overlay .top-hud{inset:max(10px,env(safe-area-inset-top)) auto auto var(--left);display:grid;gap:6px;justify-items:start}
-#change-region,#mini-map,.side-menu,.action-cluster button,#chat-dock{
+#mini-map,.side-menu,.action-cluster button,#chat-dock{
   border:1px solid #ffffffba;box-shadow:0 3px 15px #16332b24;color:#19352f;
   -webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px)
 }
-#change-region{background:var(--glass);display:grid;grid-template-columns:32px 1fr auto;align-items:center;width:clamp(164px,21vw,198px);border-radius:16px;gap:3px 6px;padding:8px 10px;font:650 12px/1.2 system-ui;letter-spacing:-.03em}
-#change-region .avatar{display:grid;place-items:center;grid-row:1/4;width:32px;height:36px;border-radius:11px;background:#d8eee2;color:#166452}
-#change-region :is(small,strong){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
-#change-region small{font-size:10px;color:#475c55}
-#current-channel{grid-column:1/3}
-#family-name{text-align:right;max-width:70px}
-#change-region .level{font-size:10px;color:#146c57;text-align:right}
-#change-region .balance,#change-region .xp-track{grid-column:2/4}
-#change-region .balance b{color:#a46910}
-#change-region .xp-track{display:block;width:100%;height:4px;margin:0;background:#e0ebe8;overflow:hidden;border-radius:6px}
-#xp-fill{height:100%;display:block;background:#16a478}
 #overlay .side-menu{inset:max(10px,env(safe-area-inset-top)) var(--right) auto auto;display:grid;grid-template-columns:repeat(4,44px);padding:4px;gap:1px;border-radius:16px;background:#ffffffdf}
 #overlay .side-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;box-shadow:none;border:none;width:44px;height:42px;min-height:0;padding:0;color:#214137}
 #overlay .side-menu button:active{background:#cae9dc}
 #overlay .side-menu button small{margin:0;font:650 10px/1 system-ui}
-#overlay #more{grid-column:4;grid-row:1;font:22px/1 sans-serif;background:#e1efe9}
 #overlay .demo-ribbon{display:none}
 #overlay .world-tag{top:12px;bottom:auto;max-width:calc(100vw - 430px);font-size:11px}
 #overlay #exit-room{top:110px;right:var(--right)}
