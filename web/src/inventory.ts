@@ -3,6 +3,7 @@ import {goods,bricks,expansionPrices,won} from "./economy";
 import type {GameSnapshot,ResourceStack} from "./types";
 
 const paths:Record<string,string>={
+ bike:"M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 16l4-8 3 8H5l11-8 3 8-4-11h-3M7 8h4",
  wing:"M12 18C3 17 4 10 2 4L9 8L12 13L15 8L22 4C20 10 21 17 12 18Z",
  estate:"M3 21h18M5 21V5l9-2v18m0-13h5v13M8 8h3M8 12h3M8 16h3",
  group:"M15 21v-2a6 6 0 00-12 0v2M13 7a4 4 0 11-8 0 4 4 0 018 0M17 4a4 4 0 010 7m0 3a5 5 0 014 5v2",
@@ -30,12 +31,12 @@ function slots(items:ResourceStack[],count:number,bank:boolean,dual:boolean,sele
 export function inventory(s:GameSnapshot,dual:boolean,selected:number){
  const pack=slots(s.backpack,Math.max(s.packSize,s.backpack.length),false,dual,selected),item=s.backpack[selected]
  if(dual)return `<div class="storage"><section><strong>보관함　${s.bank.length} / ${s.capacity}</strong>${slots(s.bank,s.capacity,true,true)}</section>
- <section><strong>내 봇짐　${s.backpack.length} / ${s.packSize}</strong>${pack}
+ <section><strong>내 가방　${s.backpack.length} / ${s.packSize}</strong>${pack}
  <p>↑ 넣기　·　↓ 꺼내기　자원을 한 번 눌러 이동</p>
  <button class="primary-button wide" data-action="deposit">일괄 보관</button>
  <button class="expand" data-action="expand" ${s.capacity>=130?"disabled":""}>${s.capacity>=130?'확장 완료':'+10칸 · '+won(expansionPrices[(s.capacity-100)/10])}　${(s.capacity-100)/10} / 3</button>
  <button class="expand" disabled>유료 +10칸 × 2회 · 준비 중</button></section></div>`
- return `<strong>장비</strong><div class="gear">${["shoes","shirt","tool","star","bag","wing"].map((k,i)=>`<button data-gear="${i}" ${i>=3&&s.wardrobe.selected[i]<0?"disabled":""} aria-pressed="${s.equipped[i]}">${icon(k)}<b>${["신발","옷",s.activeTool,"모자","가방","날개"][i]}</b><small>${samples[s.wardrobe.selected[i]]?.option??"기본 장비"}</small>${s.equipped[i]?"해제":"장착"}</button>`).join("")}</div>
+ return `<strong>장비</strong><div class="gear">${["shoes","shirt","tool","star","bag","wing","bike"].map((k,i)=>`<button data-gear="${i}" ${i>=3&&s.wardrobe.selected[i]<0?"disabled":""} aria-pressed="${s.equipped[i]}">${icon(k)}<b>${["신발","옷",s.activeTool,"모자","가방","날개","탈것"][i]}</b><small>${samples[s.wardrobe.selected[i]]?.option??"기본 장비"}</small>${s.equipped[i]?"해제":"장착"}</button>`).join("")}</div>
  <strong>소지품　${s.backpack.length} / ${s.packSize}</strong>${pack}
  <div class="detail">${item?`<b>${goods[item.kind][0]} × ${item.amount}</b><p>${bricks.includes(item.kind)?'건축용 · ':''}판매가 ${won(goods[item.kind][1])} / 개</p><button class="primary-button" data-move="${selected}">은행 보관</button> <button class="expand" data-inspect="-1">닫기</button>`:"산자락 암벽에서 채굴한 자원을 눌러 살펴보세요."}</div>
  <button class="expand" data-panel="build">내 부지에 벽돌 쌓기</button>`

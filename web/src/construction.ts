@@ -1,6 +1,8 @@
+import {brickIcon} from "./clay";
+import {sound} from "./sound";
 import * as T from "three";
 import {bricks,goods,type Kind} from "./economy";
-import {cell,DX,DY,DZ,WIDTH,DEPTH,LAYER,floorY,legacyCells,snapped} from "./grid";
+import {cell,MAX_LAYERS,appendBrick,DX,DY,DZ,WIDTH,DEPTH,LAYER,floorY,legacyCells,snapped} from "./grid";
 import type {Family} from "./family";
 import type {AjitWorld} from "./world";
 
@@ -26,6 +28,7 @@ export class Construction {
   private focus=new T.Vector3();
   private span=1.05;
   private level=0;
+  private armed=false;
   private plot="";
   private dirty=true;
   private get family(){return this.getFamily()}
@@ -37,7 +40,7 @@ export class Construction {
     this.root.innerHTML=`<div class="plan"></div>
       <header><button data-op="done">완료</button><b></b><button data-op="out">−</button><button data-op="in">＋</button></header>
       <aside><button data-op="up">▲</button><strong></strong><button data-op="down">▼</button></aside>
-      <footer><output></output><div>${bricks.map((k,i)=>`<button data-kind="${i}" style="--tone:${goods[k][2]}"></button>`).join("")}
+      <footer><output></output><div>${bricks.map((k,i)=>`<button data-kind="${i}" >${brickIcon(goods[k][2],i<3)}<span></span></button>`).join("")}
       <button data-op="remove">회수</button><button data-op="apply"></button></div></footer>`;
     document.body.append(this.root);
     this.scene.background=new T.Color("#dae8df");
@@ -62,12 +65,16 @@ export class Construction {
     this.root.onclick=e=>{
       const b=(e.target as Element).closest("button");
       if(!b)return;
-      if(b.dataset.kind!==undefined)this.kind=bricks[Number(b.dataset.kind)];
+      if(b.dataset.kind!==undefined){
+        this.kind=bricks[Number(b.dataset.kind)];
+        this.armed=true;
+      }
       const op=b.dataset.op;
       if(op==="done")return this.close();
       if(op==="in"||op==="out")this.span=T.MathUtils.clamp(this.span*(op==="in"?.65:1.54),.5,9);
       if(op==="up"||op==="down"){
-        this.level=T.MathUtils.clamp(this.level+(op==="up"?1:-1),0,63);
+        if(op==="up"&&this.level>=MAX_LAYERS-1)return this.message("최고 높이 5층에 도달했어요");
+        this.level=T.MathUtils.clamp(this.level+(op==="up"?1:-1),0,MAX_LAYERS-1);
         this.target=this.target%LAYER+this.level*LAYER;
         this.dirty=true;
       }
@@ -81,9 +88,16 @@ export class Construction {
       ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),this.camera);
       return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-this.grid.position.y),new T.Vector3())!;
     };
+    const aim=(e:PointerEvent)=>{
+      const p=point(e),id=cell(p.x,p.z,this.level);
+      if(id<0){this.message("부지 안쪽을 선택하세요");this.ghost.visible=false;return false}
+      this.root.classList.add("aiming");
+      this.target=id;this.refresh();return true;
+    };
     area.onpointerdown=e=>{if(e.isPrimary){area.setPointerCapture(e.pointerId);drag=false;down=e}};
     area.onpointercancel=()=>down=undefined;
     area.onpointermove=e=>{
+      if(!down&&e.pointerType==="mouse"){aim(e);return}
       if(!down||!e.isPrimary)return;
       if(!drag&&Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)<5)return;
       drag=true;
@@ -96,15 +110,13 @@ export class Construction {
       if(!down||!e.isPrimary)return;
       down=undefined;
       if(drag)return;
-      const p=point(e),id=cell(p.x,p.z,this.level);
-      if(id<0){this.message("부지 안쪽을 선택하세요");this.ghost.visible=false;return}
-      this.target=id;this.refresh();
+      if(aim(e)&&this.armed&&!this.index.has(this.target))this.commit(false);
     };
   }
 
   open(){
     this.plot=this.family.state.plot;
-    this.root.hidden=false;
+    this.root.hidden=false;this.armed=false;this.root.classList.remove("aiming");
     this.level=0;this.focus.set(0,0,0);this.target=cell(.095,.05,0);
     this.reload();
   }
@@ -133,7 +145,7 @@ export class Construction {
       for(const [id,i] of this.index){
         if(id>=(this.level+1)*LAYER)continue;
         const batch=this.batches.get(bricks[Number(s.wall[i])])!;
-        batch.setMatrixAt(batch.count++,snapped(id));
+        appendBrick(batch,snapped(id));
       }
       for(const batch of this.batches.values())batch.instanceMatrix.needsUpdate=true;
       this.dirty=false;
@@ -149,25 +161,25 @@ export class Construction {
     this.ghost.visible=true;
     this.ghost.material.color.set(ok?"#008d69":"#ff263d");
     this.ghost.matrix.copy(snapped(this.target));this.ghost.matrixWorldNeedsUpdate=true;
-    this.root.querySelector("b")!.textContent=this.plot+" · "+this.family.progress;
+    this.root.querySelector("b")!.textContent=this.family.plot!.number+"번 · "+this.family.progress;
     this.root.querySelector("strong")!.textContent=this.level+"단";
     this.root.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b,n)=>{
-      const k=bricks[n];b.textContent=goods[k][0].replace(" 벽돌","")+" "+this.inventory.count(k);
+      const k=bricks[n];b.querySelector("span")!.textContent=["3공 점토","황토","청색","대리석","유리","크리스탈"][n]+" "+this.inventory.count(k);
       b.setAttribute("aria-pressed",String(this.kind===k));
     });
     const apply=this.root.querySelector<HTMLButtonElement>('[data-op="apply"]')!;
     apply.textContent=i===undefined?"배치":"교체";apply.disabled=!ok;
     this.root.querySelector<HTMLButtonElement>('[data-op="remove"]')!.disabled=i===undefined||this.index.has(this.target+LAYER);
-    this.message(!ok?"바로 아래에 벽돌이 필요해요":i===undefined?"드래그로 이동 · 칸을 탭한 뒤 배치":goods[bricks[Number(this.family.state.wall[i])]][0]+" 선택 · 교체 시 기존 벽돌 회수");
+    this.message(!ok?"바로 아래에 벽돌이 필요해요":i===undefined?(this.armed?"칸을 탭해 바로 쌓기":"벽돌을 고른 뒤 칸을 탭하세요"):goods[bricks[Number(this.family.state.wall[i])]][0]+" 선택 · 교체 시 기존 벽돌 회수");
   }
   private commit(remove:boolean){
     const s=this.family.state,id=this.target,i=this.index.get(id);
     if(!this.active||!this.ghost.visible||s.plot!==this.plot)return;
-    if(i===undefined&&(remove||!this.supported||this.family.complete))return this.message("배치할 수 없는 칸이에요");
+    if(id<0||id>=LAYER*MAX_LAYERS||i===undefined&&(remove||!this.supported))return this.message("배치할 수 없는 칸이에요");
     if(remove&&this.index.has(id+LAYER))return this.message("위쪽 벽돌부터 회수하세요");
     const old=i===undefined?undefined:bricks[Number(s.wall[i])];
     if(!remove&&old===this.kind)return this.message("다른 재료를 선택하세요");
-    if(!this.inventory.exchange(remove?undefined:this.kind,old))return this.message("봇짐의 재료와 빈칸을 확인하세요");
+    if(!this.inventory.exchange(remove?undefined:this.kind,old))return this.message("가방의 재료와 빈칸을 확인하세요");
     s.legacyCount??=s.wall.length;
     s.cells??=legacyCells(s.wall.length);
     const next=String(bricks.indexOf(this.kind));
@@ -177,6 +189,7 @@ export class Construction {
       if(remove){s.cells.splice(i,1);s.legacyCount=0}
     }
     this.family.save();
+    if(!remove)sound.effect(this.kind);
     this.message(remove?"회수했어요":old?"교체했어요":"배치했어요");
   }
 }

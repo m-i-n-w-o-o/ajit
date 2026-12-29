@@ -1,5 +1,5 @@
 import {gate,estate,lettering,type Service} from "./plaza";
-import {snapped,legacyMatrix} from "./grid";
+import {snapped,legacyMatrix,appendBrick} from "./grid";
 import {House} from "./house";
 import {attendant,type ChibiCharacter} from "./character";
 import {loadModel} from "./assets";
@@ -517,9 +517,13 @@ export class AjitWorld {
       for(const x of [-63,-45,-27,27,45,63])positions.push({x,z:side*94});
       for(const z of [-54,-36,-18,18,36])positions.push({x:side*94,z});
     }
-    positions.forEach((position, index) => {
+    // Keep ownership keys attached to their original coordinates across upgrades.
+    const ordered=positions.map((position,index)=>({...position,index}))
+      .sort((a,b)=>a.x*a.x+a.z*a.z-b.x*b.x-b.z*b.z||a.index-b.index);
+    ordered.forEach((position, rank) => {
+      const index=position.index;
       const id = `PLOT-${String(index + 1).padStart(3, "0")}`;
-      const plot: Plot = { id, plotGroupId: id, x: position.x, z: position.z, ownerId: null };
+      const plot: Plot = { id, number:rank+1, plotGroupId: id, x: position.x, z: position.z, ownerId: null };
       this.plots.push(plot);
       const pad = new THREE.Mesh(new THREE.BoxGeometry(PLOT_SIZE, 0.15, PLOT_SIZE), this.mat("#c59e6c"));
       pad.name = `plot-pad-${id}`;
@@ -527,7 +531,10 @@ export class AjitWorld {
       pad.receiveShadow = true;
       this.scene.add(pad);
       this.plotMeshes.set(id, pad);
-      const board=lettering(id,2.5,.68,"#245748");
+      const board=lettering(String(plot.number),1.52,.93,"#785238","#fff6d7");
+      const reverse=board.clone();
+      reverse.rotation.y=Math.PI;reverse.position.z=-.012;
+      reverse.userData.plot=id;board.add(reverse);
       board.name="sign-"+id;board.userData.plot=id;this.plotSigns.push(board);
       board.position.set(plot.x-4.8,1.26,plot.z+7.26);
       this.scene.add(board);
@@ -793,7 +800,7 @@ export class AjitWorld {
       this.chosen=plot;
       for(const mesh of this.brickMeshes.values())mesh.position.set(plot.x,0,plot.z);
     }
-    this.house.update(plot,wall.length,label);
+    this.house.update(plot,wall.length,label,cells);
     const samePrefix=this.cells.every((id,i)=>id===cells[i]);
     if(this.wall===wall&&samePrefix&&this.cells.length===cells.length)return;
     if(this.wall.length<224&&wall.length>=224&&legacyCount>=224){
@@ -817,7 +824,7 @@ export class AjitWorld {
     }
     for(let i=first;i<wall.length;i++){
       const mesh=this.brickMeshes.get(bricks[Number(wall[i])])!;
-      mesh.setMatrixAt(mesh.count++,i<legacyCount?legacyMatrix(i):snapped(cells[i]));
+      appendBrick(mesh,i<legacyCount?legacyMatrix(i):snapped(cells[i]));
       mesh.boundingSphere=null;mesh.instanceMatrix.needsUpdate=true;
     }
     this.cells=cells.slice();this.wall=wall;

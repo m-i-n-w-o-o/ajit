@@ -1,13 +1,13 @@
 /// <reference types="vite/client" />
 // Slot order matches the existing equipment controls.
-export const slots=["신발","옷","곡괭이","모자","가방","날개"];
+export const slots=["신발","옷","곡괭이","모자","가방","날개","탈것"];
 const designs=[
   ["봄 러너","가을 하이탑","겨울 부츠"],["여름 조끼","가을 재킷","겨울 패딩"],
   ["광부 곡괭이","합금 곡괭이","별빛 곡괭이"],["봄 볼캡","여름 챙모자","겨울 방울모자"],
   ["봄 미니백","가을 등산백","겨울 롤백"]
 ];
 const colors=["민트","코랄","블루"];
-const options=["이속","추가 드롭","채굴 속도","추가 드롭","봇짐"];
+const options=["이속","추가 드롭","채굴 속도","추가 드롭","가방"];
 // Keep the original fifteen IDs aligned with their slot and colour.
 export const samples=Array.from({length:45},(_,id)=>{
   const slot=Math.floor(id%15/3),color=id%3,style=Math.floor(id/15);
@@ -24,10 +24,14 @@ const royal=[
   {slot:5,name:"천상의 금빛 날개",color:"#ffc94d"}
 ];
 export const operatorIds=royal.map(item=>samples.push({...item,style:3,price:0,bonus:0,
-  option:item.slot===5?"비행 · 운영자":"운영자 세트"})-1);
+  option:item.slot===0?"지상 · 비행 ×2.5":item.slot===5?"비행 · 운영자":"운영자 세트"})-1);
 for(const [style,name] of ["달빛 깃털","산호 나비","북극광 날개"].entries()){
   samples.push({name,slot:5,style,price:[15000,30000,50000][style],color:["#91cfff","#f58b91","#39d2b2"][style],bonus:0,option:"비행"});
 }
+samples.push(
+  {slot:6,style:0,name:"민트 자전거",color:"#6ac8aa",price:25000,bonus:0,option:"지상 속도 ×1.65"},
+  {slot:6,style:1,name:"노을 오토바이",color:"#e36c49",price:150000,bonus:0,option:"지상 속도 ×2.5"}
+);
 // Local preview only. Production must validate the operator claim on the server.
 export function canUse(id:number,operator=false){
   return !operatorIds.includes(id)||import.meta.env.VITE_AJIT_MODE!=="server"||operator;
@@ -48,7 +52,7 @@ export function displayRack({owned,selected,equipped}:Wardrobe){
     return `<button data-sample="${id}" aria-pressed="${active}"><img data-thumb="${id}" alt="">${name}<small>${option}</small><small>${price.toLocaleString("ko-KR")}원 · ${active?"해제":owned.includes(id)?"장착":"구매"}</small></button>`;
   };
   const admin=canUse(operatorIds[0])?`<h3>운영자 아이템 세트</h3><button id="royal-set">풀세트 착용 · 0원</button><div class="rack">${operatorIds.map(card).join("")}</div>`:"";
-  return admin+[5,1,0,3,4,2].map(slot=>
+  return admin+[6,5,1,0,3,4,2].map(slot=>
     '<strong>'+slots[slot]+'</strong><div class="rack">'+samples.map((item,i)=>
       slot===item.slot&&!operatorIds.includes(i)?card(i):"").join("")+"</div>").join("");
 }

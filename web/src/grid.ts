@@ -1,10 +1,24 @@
-import {Matrix4,Vector3} from "three";
+import {Matrix4,Vector3,InstancedBufferAttribute,type InstancedMesh,DynamicDrawUsage} from "three";
 
 export const DX=.19,DZ=.095,DY=.088,WIDTH=72,DEPTH=144,LAYER=WIDTH*DEPTH;
 export const floorY=.13;
+export const MAX_BUILDING_HEIGHT=5*64*DY;
+export const MAX_LAYERS=Math.round(MAX_BUILDING_HEIGHT/DY);
+
+// A completion milestone is not an instance limit. Grow only the batch in use.
+export function appendBrick(mesh:InstancedMesh,matrix:Matrix4){
+  const buffer=mesh.instanceMatrix;
+  if(mesh.count===buffer.count){
+    const data=new Float32Array(buffer.array.length*2);
+    data.set(buffer.array);
+    mesh.dispose();
+    mesh.instanceMatrix=new InstancedBufferAttribute(data,16).setUsage(DynamicDrawUsage);
+  }
+  mesh.setMatrixAt(mesh.count++,matrix);
+}
 export function cell(x:number,z:number,y:number){
   const col=Math.floor(x/DX+WIDTH/2),row=Math.floor(z/DZ+DEPTH/2);
-  return col<0||col>=WIDTH||row<0||row>=DEPTH||y<0||y>=64?-1:y*LAYER+row*WIDTH+col;
+  return col<0||col>=WIDTH||row<0||row>=DEPTH||y<0||y>=MAX_LAYERS?-1:y*LAYER+row*WIDTH+col;
 }
 export function center(id:number){
   return new Vector3((id%WIDTH+.5-WIDTH/2)*DX,floorY+(Math.floor(id/LAYER)+.5)*DY,

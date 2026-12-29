@@ -114,6 +114,45 @@ export class Rig {
     this.phase = 0;
   }
 
+  // Two-link IK in the vehicle frame. Keep knees forward and elbows out.
+  ride(angle:number,radius:number){
+    this.reset();
+    this.shiftHip(.785-this.hipHeight);
+    this.turn("Spine",.12);
+    this.turn("Neck",-.1);
+    const frame=this.model.parent!;
+    frame.updateWorldMatrix(true,true);
+    const inv=frame.matrixWorld.clone().invert();
+    const position=(b:T.Bone)=>new T.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv);
+    const orient=(b:T.Bone,from:T.Vector3,to:T.Vector3)=>{
+      const axes=b.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(frame.getWorldQuaternion(new T.Quaternion()));
+      const delta=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize());
+      b.quaternion.premultiply(axes.clone().multiply(delta).multiply(axes.invert()));
+      b.updateMatrixWorld(true);
+    };
+    for(const side of sides){
+      const s=side==="Left"?1:-1;
+      const reach=(limbs:string[],goal:T.Vector3,pole:T.Vector3)=>{
+        const [a,b,c]=limbs.map(l=>this.joint(side+l).bone);
+        const start=position(a),mid=position(b),end=position(c);
+        const upper=start.distanceTo(mid),lower=mid.distanceTo(end);
+        const axis=goal.clone().sub(start);
+        const d=clamp(axis.length(),Math.abs(upper-lower)+.0001,upper+lower-.0001);
+        axis.normalize();
+        const x=(upper*upper-lower*lower+d*d)/(2*d);
+        pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+        const target=axis.multiplyScalar(x).addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-x*x)));
+        const rest=c.getWorldQuaternion(new T.Quaternion());
+        orient(a,mid.sub(start),target);
+        const joint=position(b);
+        orient(b,position(c).sub(joint),goal.sub(joint));
+        c.quaternion.copy(b.getWorldQuaternion(new T.Quaternion()).invert().multiply(rest));
+      };
+      reach(["UpLeg","Leg","Foot"],new T.Vector3(s*.175,.465+s*radius*Math.cos(angle),.075+s*radius*Math.sin(angle)),new T.Vector3(.14*s,0,1));
+      reach(["Arm","ForeArm","Hand"],new T.Vector3(s*.26,1.045,.29),new T.Vector3(s*.55,-1,0));
+    }
+  }
+
   private shiftHip(y: number) {
     const a = this.hipSpace.elements;
     this.joint("Hips")

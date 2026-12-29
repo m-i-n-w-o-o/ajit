@@ -42,7 +42,7 @@ export class TownMap {
       x:npc.position.x,z:npc.position.z
     }));
     for(const p of this.world.plots){
-      if(p.ownerId)this.places.push({id:p.id,name:family.ownerName(p),x:p.x,z:p.z,kind:p===family.plot?"home":"neighbor"});
+      if(p.ownerId)this.places.push({id:p.id,name:p.number+" · "+family.ownerName(p),x:p.x,z:p.z,kind:p===family.plot?"home":"neighbor"});
     }
     this.places.sort((a,b)=>Number(a.kind==="neighbor")-Number(b.kind==="neighbor"));
     const nav=this.modal.querySelector("nav")!;
@@ -53,6 +53,8 @@ export class TownMap {
       for(const p of this.world.plots){
         const block=document.createElement("i");
         block.style.left=pct(p.x);block.style.top=pct(p.z);
+        block.textContent=String(p.number);
+        if(!small)block.title=String(p.number);
         map.append(block);
       }
       // Spread labels into free rows; retain the dots at their actual coordinates.

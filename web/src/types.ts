@@ -10,6 +10,7 @@ export interface ResourceStack {
 export interface Plot {
   id: string;
   plotGroupId: string;
+  number:number;
   x: number;
   z: number;
   ownerId: string | null;

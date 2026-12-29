@@ -17,6 +17,7 @@ interface PointerTrack {
 
 export class InputController {
   yaw = Math.PI;
+  minPitch=.04;
   pitch = 0.34;
   distance = 8;
   private readonly pressed = new Set<string>();
@@ -100,7 +101,7 @@ export class InputController {
         return;
       }
       this.yaw += dx * 0.0075;
-      this.pitch = Math.max(.04, Math.min(1.32, this.pitch + dy * 0.0055));
+      this.pitch = Math.max(this.minPitch, Math.min(1.32, this.pitch + dy * 0.0055));
     });
     this.canvas.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));
     this.canvas.addEventListener("pointercancel", (event) => this.releasePointer(event.pointerId));

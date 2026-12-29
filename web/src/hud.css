@@ -30,14 +30,14 @@
 #overlay .jump-action{grid-area:2/2}
 #overlay .emote-action{grid-area:3/2}
 #overlay #fly{grid-area:3/1;background:#186b59;color:white;font:bold 12px system-ui}
-#overlay #rise{grid-area:1/1;font-size:22px}
-#overlay #descend{grid-area:2/1;font-size:22px}
+
+
 #overlay .sit-button{bottom:calc(var(--base) + 108px);right:var(--right)}
 #overlay .emote-palette{bottom:calc(var(--base) + 55px);right:calc(var(--right) + 55px);z-index:7}
 #overlay #chat-dock{left:50%;right:auto;bottom:var(--base);transform:translateX(-50%);width:min(370px,calc(100vw - 2 * max(calc(var(--right) + 116px),calc(var(--left) + 122px))));background:#f8fffbd4;border-radius:14px}
 #chat-dock nav{display:flex;gap:4px;align-items:center;padding:3px 5px}
-#chat-dock [data-room]{border:none;background:none;color:#435e57;white-space:nowrap;padding:6px 10px;font:650 11px/1.1 system-ui;border-radius:10px}
-#chat-dock [aria-pressed=true]{background:#176750;color:white}
+
+
 #chat-dock-handle{margin-left:auto;width:auto;border-radius:10px;padding:7px;background:none}
 #chat-dock .chat-dock-title,#chat-dock .chat-dock-grip{display:none}
 #chat-dock[data-size="0"] form{display:none}

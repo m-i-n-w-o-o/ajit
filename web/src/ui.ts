@@ -1,3 +1,4 @@
+import {clay} from "./clay";
 import type {Service} from "./plaza";
 import {displayRack} from "./wardrobe";
 import {icon,inventory} from "./inventory";
@@ -24,7 +25,7 @@ export interface UIHandlers {
 }
 
 type Room="전체"|"팸채팅"|"귓속말";
-interface ChatEntry { room?:Room; to?:string; family?:string; name: string; text: string; own?: boolean }
+interface ChatEntry { room?:Room|"시스템"; to?:string; family?:string; name: string; text: string; own?: boolean }
 const CHAT_SIZES = ["접힘", "기본", "넓게"];
 
 export class GameUI {
@@ -55,14 +56,13 @@ export class GameUI {
     const emotes = EMOTES.map((emote) => `<button class="emote-choice" data-emote="${emote.id}" aria-label="${emote.label}"><span>${emote.icon}</span><small>${emote.label}</small></button>`).join("");
     return `
       <header class="top-hud">
-        <button id="change-region" aria-label="내 정보 · 지역 변경">
-          <span class="avatar">${icon("group")}</span>
-          <strong id="nickname"></strong><span class="level">Lv.<b id="level-value">1</b></span>
-          <span class="xp-track"><i id="xp-fill"></i></span>
-          <span class="balance"><b>₩</b> <strong id="coin-value"></strong>원</span>
-          <small id="current-channel"></small><small id="family-name"></small>
-        </button>
+        <div id="player-card">
+          <canvas id="portrait" width="160" height="160" aria-label="내 캐릭터"></canvas>
+          <strong>Lv.<b id="level-value">1</b></strong>
+          <span id="family-name"></span><small id="store-name"></small>
+        </div>
         <button id="mini-map" class="atlas" aria-label="동네 지도 확대"></button>
+        <button id="change-region" aria-label="지역 변경"><span id="current-channel"></span>⌄</button>
       </header>
       <button id="exit-room" class="hidden">1층 나가기 ↗</button>
 
@@ -73,18 +73,12 @@ export class GameUI {
       <div id="speech-bubble" class="speech-bubble" aria-live="polite"><span></span></div>
       <button id="sit-button" class="sit-button hidden" aria-label="의자 앉기"><span class="sit-icon">🪑</span><span id="sit-label">앉기</span></button>
       <section class="side-menu" aria-label="게임 메뉴">
-        <button data-panel="ranking" aria-label="랭킹">${icon("star")}<small>랭킹</small></button>
-        <button data-panel="bag">${icon("bag")}<small>봇짐</small></button>
-        <button id="more" aria-label="메뉴">☰</button>
-        <button data-panel="shop"><span>${icon("shop")}</span><small>상점</small></button>
-        <button data-panel="bank"><span>${icon("bank")}</span><small>은행</small></button>
-        <button data-panel="estate"><span>${icon("estate")}</span><small>부동산</small></button>
-        <button data-panel="chat"><span>${icon("chat")}</span><small>채팅</small></button>
-        <button data-panel="report"><span>${icon("report")}</span><small>신고</small></button>
+        ${[["ranking","랭킹"],["shop","상점"],["estate","부동산"],["bank","은행"],["chat","채팅"],["bag","가방"],["report","신고"],["more","메뉴"]].map(([id,title])=>
+          `<button ${id==="more"?'id="more"':`data-panel="${id}"`} aria-label="${title}">${clay(id)}<small>${title}</small></button>`).join("")}
       </section>
 
       <section class="panel hidden" id="panel" aria-live="polite">
-        <div class="panel-head"><div><small id="panel-kicker">아지트</small><h2 id="panel-title">상점</h2></div><button id="panel-close" class="close-button" aria-label="닫기">×</button></div>
+        <div class="panel-head"><div><small id="panel-kicker"></small><h2 id="panel-title">상점</h2></div><button id="panel-close" class="close-button" aria-label="닫기">×</button></div>
         <div id="panel-body"></div>
       </section>
 
@@ -93,15 +87,15 @@ export class GameUI {
       <div id="joystick" class="stick-base" aria-label="이동 조이스틱"><div class="stick-ring"><div id="joystick-knob" class="stick-knob"></div></div><small>이동</small></div>
       <div class="action-cluster">
         <button id="fly" class="hidden">비행</button>
-        <button id="rise" class="hidden" aria-label="상승">↑</button>
-        <button id="descend" class="hidden" aria-label="하강">↓</button>
-        <button id="jump-button" class="action-button jump-action" aria-label="점프"><span>${icon("jump")}</span><small>점프</small></button>
-        <button id="emote-button" class="action-button emote-action" aria-label="이모트"><span>${icon("smile")}</span><small>이모트</small></button>
+        <button id="ride" class="hidden">탑승</button>
+        <button id="jump-button" class="action-button jump-action" aria-label="점프"><span>${clay("jump")}</span><small>점프</small></button>
+
       </div>
+        <button id="emote-button" class="action-button emote-action" aria-label="이모트"><span>${clay("smile")}</span><small>이모트</small></button>
       <div id="emote-palette" class="emote-palette hidden">${emotes}</div>
 
       <section id="chat-dock" class="chat-dock" data-size="0" aria-label="실시간 채팅">
-        <nav>${["전체","팸채팅","귓속말"].map((room,i)=>`<button data-room="${room}" aria-pressed="${!i}">${room}</button>`).join("")}
+        <nav><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
         <button id="chat-dock-handle" class="chat-dock-handle" aria-label="채팅창 크기 조절">
           <span class="chat-dock-grip"></span><span class="chat-dock-title">채팅</span><span id="chat-dock-size" class="chat-dock-size">기본</span><span class="chat-dock-chevron">▾</span>
         </button>
@@ -145,13 +139,6 @@ export class GameUI {
       const button = target.closest<HTMLButtonElement>("button");
       if (!button) return;
       const d=button.dataset;
-      if(d.room){
-        this.room=d.room as Room;
-        this.root.querySelector("#speech-bubble")!.classList.remove("show");
-        this.root.querySelectorAll<HTMLElement>("[data-room]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
-        this.root.querySelector<HTMLInputElement>("#recipient")!.hidden=this.room!=="귓속말";
-        this.setChatSize(Math.max(1,this.chatSize));this.renderChat();return;
-      }
       if(d.sample!==undefined){this.handlers.onSample(+d.sample);return}
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
@@ -184,6 +171,13 @@ export class GameUI {
       this.handlers.onChat(message);
     });
 
+    const rooms=this.root.querySelector<HTMLSelectElement>("#chat-room")!;
+    rooms.onchange=()=>{
+      this.room=rooms.value as Room;
+      this.root.querySelector("#speech-bubble")!.classList.remove("show");
+      this.root.querySelector<HTMLInputElement>("#recipient")!.hidden=this.room!=="귓속말";
+      this.setChatSize(Math.max(1,this.chatSize));this.renderChat();
+    };
     // Chat dock height: tap cycles 접힘 → 기본 → 넓게, drag resizes smoothly and snaps on release.
     const handle = this.root.querySelector<HTMLButtonElement>("#chat-dock-handle")!;
     let drag: { id: number; y: number; from: number; moved: boolean } | null = null;
@@ -235,9 +229,9 @@ export class GameUI {
   private bus?:BroadcastChannel;
   get isPublic(){return this.room==="전체"}
   private get recipient(){return this.root.querySelector<HTMLInputElement>("#recipient")!.value.trim()}
-  setFamily(id:string,name:string){
+  setFamily(id:string,name:string,store:string){
     this.family=id;
-    this.setText("#family-name",name||"팸 없음");this.renderChat();
+    this.setText("#family-name",name);this.setText("#store-name",store);this.renderChat();
   }
   addChat(name: string, text: string, own = false): void {
     const message:ChatEntry={name,text,room:this.room,own};
@@ -245,6 +239,11 @@ export class GameUI {
     if(this.room==="팸채팅")message.family=this.family;
     if(own)this.bus?.postMessage({...message,own:false});
     this.receive(message);
+  }
+  mineral(name:string,item:string){
+    const m:ChatEntry={room:"시스템",name:"[시스템]",text:name+"님이 희귀 광물 "+item+"을(를) 획득했습니다!"};
+    this.receive(m);this.bus?.postMessage(m);
+    if(!this.chatSize&&this.isPublic)this.setChatSize(1);
   }
   private receive(m:ChatEntry){
     if(m.room==="귓속말"&&!m.own&&m.to!==this.nickname)return;
@@ -255,8 +254,9 @@ export class GameUI {
   }
 
   private renderChat(): void {
-    const rows = this.messages.filter(m=>(m.room??"전체")===this.room&&(!m.family||m.family===this.family)).map((m) => {
+    const rows = this.messages.filter(m=>(this.isPublic||m.room===this.room)&&(!m.family||m.family===this.family)).map((m) => {
       const line = document.createElement("div");
+      line.dataset.channel=m.room??"전체";
       line.className = "chat-line" + (m.own ? " own" : "");
       const who = document.createElement("strong");
       who.textContent = m.name+(m.to?" → "+m.to:"");
@@ -302,7 +302,7 @@ export class GameUI {
   private nickname = "새싹01";
   private city="";
   setProfile(nickname:string,city:string,province:string){
-    this.setText("#nickname",nickname);
+
     if(typeof BroadcastChannel!=="undefined"){
       this.bus?.close();
       this.bus=new BroadcastChannel("ajit.preview."+province+"."+city);
@@ -310,7 +310,7 @@ export class GameUI {
     }
     this.city=city;
     this.nickname=nickname;
-    this.setText("#current-channel",city+" · 1채널 ▾");
+    this.setText("#current-channel",city);
   }
 
   proximity(nearEstate:boolean){
@@ -333,7 +333,7 @@ export class GameUI {
     const sheet=name==="bag"||name==="bank";
     panel.classList.toggle("sheet",sheet); panel.classList.toggle("dual",name==="bank");
     const views: Record<string, { title: string; kicker: string; content: string }> = {
-      bag:{kicker:"",title:"내 봇짐",content:name==="bag"?inventory(this.snapshot,false,this.selected):""},
+      bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected):""},
       bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1):""},
       shop:{kicker:this.city+" 광장",title:"상점",content:`<div class="shop-grid"><button data-action="tool" class="shop-item">${icon("tool")}곡괭이 1단계<b>10,000원</b></button><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권<b>50,000원</b>"}</button></div>${name==="shop"?displayRack(this.snapshot.wardrobe):""}<h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div>`},
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
@@ -341,7 +341,7 @@ export class GameUI {
     };
     const view = views[name] ?? views.shop;
     title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");
-    body.innerHTML = view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
+    body.innerHTML = (["shop","bank","bag"].includes(name)?`<div class="purse">보유 원화 <b>${won(this.snapshot.money)}</b></div>`:"")+view.content+(["shop","bank","ranking"].includes(name)?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
     panel.classList.remove("hidden");
     if(name==="shop")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
@@ -358,19 +358,18 @@ export class GameUI {
     this.setText("#level-value", String(snapshot.level));
 
     this.snapshot=snapshot;
-    this.setText("#coin-value",snapshot.money.toLocaleString("ko-KR"));
+
     if(["shop","bag","bank"].includes(this.current)){
       const panel=this.root.querySelector("#panel")!,top=panel.scrollTop;
       this.openPanel(this.current);panel.scrollTop=top;
     }
-    const fill = this.root.querySelector<HTMLElement>("#xp-fill");
-    if (fill) fill.style.width = `${Math.min(100, (snapshot.xp % 20) * 5)}%`;
+
 
   }
 
   celebrate(nick:string,item:string){
     const banner=this.root.querySelector<HTMLElement>("#jackpot")!;
-    banner.textContent="✦ "+this.city+" 1채널 · "+nick+"님이 "+item+" 획득! ✦";
+    banner.textContent=nick+"님이 "+item+" 획득!";
     banner.classList.remove("hidden");
     window.setTimeout(()=>banner.classList.add("hidden"),5200);
   }

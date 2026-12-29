@@ -11,7 +11,7 @@ export function lettering(text:string,w:number,h:number,bg:string,fg="#ffffff"){
   c.textAlign="center";c.textBaseline="middle";c.fillStyle=fg;
   c.fillText(text,256,canvas.height*.51,464);
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.DoubleSide}));
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.FrontSide}));
   m.userData.text=text;
   return m;
 }

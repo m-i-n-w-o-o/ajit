@@ -1,11 +1,11 @@
 import type {Gender} from "./character";
 import {chooseRegion, type Region} from "./regions";
-import {previewAuth,providers,readState,saveState,nicknameError,type LocationState,type Profile,type AuthAdapter} from "./session";
+import {previewAuth,providers,readState,saveState,nicknameError,savedRegion,type Progress,type Profile,type AuthAdapter} from "./session";
 import {createPreview,models} from "./preview";
 import {loadModel} from "./assets";
 import "./onboarding.css";
 
-const warning="다른 지역으로 옮기면 Lv.1부터 다시 시작해요";
+const warning="새 지역은 Lv.1부터, 방문한 지역은 이어서 시작해요";
 const art=new URL("assets/loading-v4-coop.webp",document.baseURI).href;
 const loginLabels=["카카오로 계속하기","네이버로 계속하기","Google로 계속하기","Apple로 계속하기","이메일로 계속하기"];
 const logos=['<b class="talk"></b>','<b>N</b>','<b class="google-g">G</b>',
@@ -170,23 +170,11 @@ export class Onboarding{
     this.enterWorld(profile);
   }
 
-  saveWardrobe(outfit:Profile["wardrobe"]){
+  saveProgress(progress:Progress){
     if(!this.profile)return;
-    this.profile.wardrobe=outfit;
-    saveState(this.id,{profile:this.profile});
-  }
-
-  saveXP(xp:number){
-    if(!this.profile)return;
-    this.profile.xp=xp;
-    saveState(this.id,{profile:this.profile});
-  }
-
-  savePosition(location:LocationState){
-    if(!this.profile)return;
-    const last=this.profile.location;
-    if(last&&last.x===location.x&&last.y===location.y&&last.z===location.z&&last.yaw===location.yaw&&last.facing===location.facing)return;
-    this.profile.location=location;
+    const active=readState(this.id).profile;
+    if(active&&(active.province!==this.profile.province||active.city!==this.profile.city))return;
+    Object.assign(this.profile,progress);
     saveState(this.id,{profile:this.profile});
   }
 
@@ -195,16 +183,19 @@ export class Onboarding{
     if(!current)return;
     chooseRegion(current,next=>{
       if(next.province===current.province&&next.city===current.city)return;
+      const previous=savedRegion(this.id,next);
       const dialog=document.createElement("dialog");
       dialog.className="channel-dialog";
-      dialog.innerHTML=`<h2>지역 변경</h2><p>${next.province} ${next.city}로 옮길까요? 기존 캐릭터와 진행도가 초기화되고 Lv.1부터 다시 시작합니다.</p>
-        <div class="confirm-row"><button>취소</button><button class="emerald">초기화하고 이동</button></div>`;
+      dialog.innerHTML=`<h2>지역 변경</h2><p>${next.province} ${next.city}로 옮길까요? 현재 진행도는 보관됩니다. ${previous?"Lv."+(1+Math.floor(previous.xp/20))+"부터 이어서 시작해요.":"새 지역은 Lv.1부터 시작해요."}</p>
+        <div class="confirm-row"><button>취소</button><button class="emerald">이동하기</button></div>`;
       document.body.append(dialog);
       const [cancel,apply]=dialog.querySelectorAll("button");
       cancel.onclick=()=>dialog.close();
       dialog.onclose=()=>dialog.remove();
       apply.onclick=()=>{
-        saveState(this.id,{pending:next});
+        window.dispatchEvent(new Event("ajit:flush"));
+        const profile=savedRegion(this.id,next)??{...next,nickname:current.nickname,gender:current.gender,xp:0};
+        saveState(this.id,{profile});
         this.profile=undefined; // pagehide must not overwrite the pending transfer
         location.reload();
       };

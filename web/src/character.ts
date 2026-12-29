@@ -1,3 +1,4 @@
+import {Vehicle} from "./vehicle";
 import {staff} from "./regalia";
 import {Appearance} from "./appearance";
 import {samples,wardrobe,type Wardrobe} from "./wardrobe";
@@ -109,7 +110,25 @@ export class ChibiCharacter {
     this.hoe.add(grip);
   }
 
+  private rides=new Map<number,Vehicle>();
+  private vehicle?:Vehicle;
+  mount(style?:number){
+    if(this.vehicle){
+      this.vehicle.park();
+      this.root.remove(this.vehicle.root);
+      this.visual.rotation.z=0;
+      this.current?.rig.reset();
+      this.vehicle=undefined;
+    }
+    if(style===undefined)return;
+    const bike=this.rides.get(style)??new Vehicle(style===1);
+    this.rides.set(style,bike);this.vehicle=bike;
+    this.root.add(bike.root);
+  }
+
+  private purchasedTool=false;
   wear(state:Wardrobe,purchasedTool=false){
+    this.purchasedTool=purchasedTool;
     this.outfit=state;
     this.current?.appearance.wear(state);
     this.hoe.visible=state.equipped[2];
@@ -139,7 +158,7 @@ export class ChibiCharacter {
     this.attachHoe(built.rig);
     this.current = built;
     this.visual.add(built.group);
-    this.wear(this.outfit);
+    this.wear(this.outfit,this.purchasedTool);
   }
 
   getAction() {
@@ -191,6 +210,15 @@ export class ChibiCharacter {
     this.current?.appearance.express(this.emote,age);
     if (this.hoe.children.length)
       this.hoe.children[0].visible = this.action==="mine" || (this.action !== "emote" && this.action !== "sit");
+    if(this.vehicle&&this.current){
+      const v=this.vehicle;
+      v.step(distance,this.root.rotation.y,dt);
+      this.visual.rotation.z=v.root.rotation.z;
+      this.hoe.children[0].visible=false;
+      this.current.rig.ride(v.crank.rotation.x,v.radius);
+      this.current.appearance.alignSoles(this.root,false);
+      return;
+    }
     this.current?.rig?.pose(
       this.action,
       this.emote,

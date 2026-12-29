@@ -35,6 +35,7 @@ export class FittingRoom {
     outfit.equipped.fill(false);
     outfit.selected[item.slot]=id;outfit.equipped[item.slot]=true;
     this.doll.root.rotation.y=0;
+    this.doll.mount(item.slot===6?item.style:undefined);
     this.doll.wear(outfit);
     this.doll.update(0,0,0,true);
     this.doll.root.updateMatrixWorld(true);
@@ -46,7 +47,7 @@ export class FittingRoom {
       group.add(copy);
     });
     scene.add(group);
-    group.rotation.y=(item.slot>=4?Math.PI:0)-.47;
+    group.rotation.y=(item.slot===6?1.23:item.slot>=4?Math.PI:0)-.47;
     const box=new T.Box3().setFromObject(group,true);
     const size=box.getSize(new T.Vector3());
     group.position.sub(box.getCenter(new T.Vector3()));
@@ -85,8 +86,9 @@ export class FittingRoom {
     const item=samples[id],next=wardrobe(state),owned=next.owned.includes(id);
     const active=next.equipped[item.slot]&&next.selected[item.slot]===id;
     next.selected[item.slot]=id;next.equipped[item.slot]=true;
+    this.doll.mount(item.slot===6?item.style:undefined);
     this.doll.wear(next);
-    this.doll.root.rotation.y=item.slot>=4?Math.PI:0;
+    this.doll.root.rotation.y=item.slot===6?1.23:item.slot>=4?Math.PI:0;
     this.doll.update(0,0,0,true);
     const d=this.dialog;
     d.innerHTML=`<div class="model" aria-label="좌우로 드래그해 회전"></div><section>
@@ -100,7 +102,7 @@ export class FittingRoom {
     view.append(canvas);d.showModal();
     const render=()=>{
       const w=view.clientWidth,h=view.clientHeight;
-      const half=Math.max(1.46,(next.equipped[5]?1.82:1.05)*h/w);
+      const half=Math.max(item.slot===6?1.6:1.46,(next.equipped[5]?1.82:1.05)*h/w);
       Object.assign(this.camera,{left:-half*w/h,right:half*w/h,top:half,bottom:-half});
       this.camera.position.set(0,1.33,5);this.camera.lookAt(0,1.06,0);
       this.camera.updateProjectionMatrix();
