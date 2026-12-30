@@ -1,10 +1,12 @@
-import {db,remote} from "./online";
+import {unavailable} from "./compatibility";
+import {available,db,remote} from "./online";
 import {isAdmin} from "./wardrobe";
 import {byKey,channels,type Source} from "./itemDistribution";
 import {endCourse} from "./grid";
 
 // The rule-based planner is local only. Online plans are bound to the authenticated GM by the database.
 async function requestPlan(action:string,raw:string,id?:string){
+  if(!available("gm"))throw Error(unavailable);
   const {data,error}=await db.functions.invoke("gm-ai",{body:{action,raw,id}});
   if(error||!data)throw Error("운영자 요청을 처리하지 못했어요. 권한과 명령을 확인하세요.");
   if(action!=="plan")window.dispatchEvent(new Event("ajit:sync"));

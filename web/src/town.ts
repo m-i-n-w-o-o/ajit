@@ -1,5 +1,6 @@
+import {unavailable} from "./compatibility";
 import {countdown} from "./membership";
-import {db,remote,rpc} from "./online";
+import {available,db,remote,rpc} from "./online";
 import {byKey} from "./itemDistribution";
 import {panel} from "./neighbours";
 import {bidStep,won} from "./economy";
@@ -26,6 +27,7 @@ export async function town(tab:string,peer="",refresh=true){
         d.close();void town(tab,"",false);
       }catch(e){p.textContent=(e as Error).message;b.disabled=false}
     });
+    if(op==="family"&&!available("createFamily")){b.disabled=true;b.textContent="팸 개설 · "+unavailable}
     const form=document.createElement("div");form.className="town-action";
     if(quantity)form.append(input);form.append(b);host.append(form);
   };

@@ -1,0 +1,45 @@
+// Protocol describes the response shape. Schema is the contract understood by this client.
+// beta_ready alone never authorizes a #220 write.
+export const protocol=1, schemaVersion=220;
+export const features=["profile","register","equip","rename","createFamily","race","craft","open","workshop","gm",
+  "bank","player","market","membership","chat","face","skin","guide"] as const;
+export type Feature=typeof features[number];
+const legacy=new Set<Feature>(["profile","bank","player","market","membership","chat","face","skin","guide"]);
+export const unavailable="서버 업데이트 준비 중이에요. 이 기능은 잠시 이용할 수 없어요.";
+
+export function permissions(report:unknown,beta:boolean){
+  const data=report as {protocol?:unknown;contract_version?:unknown;schema_version?:unknown;features?:Partial<Record<Feature,unknown>>}|null;
+  const known=data?.protocol===protocol&&data.contract_version===schemaVersion&&
+    (data.schema_version===schemaVersion||data.schema_version===null)&&
+    data.features&&typeof data.features==="object"&&!Array.isArray(data.features);
+  return new Set(features.filter(k=>known?data!.features![k]===true:beta&&legacy.has(k)));
+}
+
+const routes:Record<string,Feature>={
+  my_profile:"profile",register_player:"register",name_available:"register",equip_player:"equip",
+  rename_player:"rename",race_action:"race",bank_move:"bank",player_action:"player",
+  family_action:"membership",family_status:"membership",say:"chat",set_face:"face",skin_ticket:"skin",
+  gm_task:"gm",consume_ai:"guide"
+};
+export function featureFor(name:string,op?:unknown):Feature|undefined{
+  if(name==="box_action")return op==="craft"||op==="open"||op==="workshop"?op:undefined;
+  if(name==="market_action")return op==="family"?"createFamily":"market";
+  return Object.hasOwn(routes,name)?routes[name]:undefined;
+}
+
+export class CapabilityGate{
+  allowed=new Set<Feature>();
+  require(feature:Feature|undefined){
+    if(!feature||!this.allowed.has(feature))throw Error(unavailable);
+  }
+  async send<T>(name:string,args:Record<string,unknown>,request:()=>PromiseLike<T & {error:{code:string}|null}>){
+    const feature=featureFor(name,args.op);
+    this.require(feature);
+    const result=await request();
+    if(result.error&&["42703","42883","42P01","PGRST202","PGRST203","PGRST204","PGRST205"].includes(result.error.code)){
+      this.allowed.delete(feature!);
+      throw Error(unavailable);
+    }
+    return result;
+  }
+}

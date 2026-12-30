@@ -1,3 +1,4 @@
+import {CapabilityGate,permissions,type Feature} from "./compatibility";
 import {Capacitor} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {Browser} from "@capacitor/browser";
@@ -42,9 +43,22 @@ async function listen(){
   const launch=await App.getLaunchUrl();
   if(launch)await returned(launch);
 }
+const gate=new CapabilityGate();
+export const available=(feature:Feature)=>!remote.active||gate.allowed.has(feature);
+let revision=0;
+async function refreshContract(){
+  const run=++revision;
+  const [legacy,contract]=await Promise.all([db.rpc("beta_ready"),db.rpc("ajit_capabilities")]);
+  if(run!==revision)return;
+  gate.allowed=permissions(contract.error?null:contract.data,legacy.data===true);
+}
+document.addEventListener("visibilitychange",()=>{
+  if(remote.active&&!document.hidden)void refreshContract();
+});
 async function onlineIdentity(id:string){
-  const {data}=await db.rpc("beta_ready");
-  remote.ready=data===true;
+  gate.allowed.clear();
+  await refreshContract();
+  remote.ready=gate.allowed.has("profile");
   if(!remote.ready)throw Error("인증되었어요. 마을 서버 준비 중에는 로컬 미리보기를 이용해 주세요.");
   console.info("아지트 온라인");return remember(id);
 }
@@ -52,7 +66,7 @@ const back=location.origin+location.pathname;
 const expiry="다시 로그인해 주세요.";
 export async function rpc(name:string,args:Record<string,unknown>={}){
   if(!remote.active)throw Error(expiry);
-  const {data,error}=await db.rpc(name,args);
+  const {data,error}=await gate.send(name,args,()=>db.rpc(name,args));
   if(error)throw Error(error.code==="23505"?"이미 사용 중인 닉네임이에요.":error.code==="P0001"?error.message:"서버에 저장하지 못했어요. 다시 시도해 주세요.");
   return data;
 }
@@ -98,7 +112,7 @@ export const auth:AuthAdapter={
   },
   async signOut(){
     localStorage.removeItem(pendingKey);await db.auth.signOut({scope:"local"});
-    remote.id="";remote.admin=false;configureRole(false);await previewAuth.signOut();
+    revision++;gate.allowed.clear();remote.ready=false;remote.id="";remote.admin=false;configureRole(false);await previewAuth.signOut();
   }
 };
 export async function forgot(email:string){

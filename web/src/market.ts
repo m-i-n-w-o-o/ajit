@@ -1,5 +1,6 @@
+import {unavailable} from "./compatibility";
 import {town} from "./town";
-import {remote,rpc} from "./online";
+import {available,remote,rpc} from "./online";
 import {gmOnly,craft,designs,ingredients} from "./classification";
 import {enabled,boxReward,byKey} from "./itemDistribution";
 import {relief} from "./folderIcons";
@@ -234,6 +235,7 @@ export class Market{
     maker.className="workbench";
     const draw=()=>{
       const inv=this.inventory();
+      if(!available("workshop")){maker.innerHTML="<summary>S급 제작 · 서버 업데이트 대기</summary><p>"+unavailable+"</p>";return}
       maker.innerHTML="<summary>S급 제작 · 은하 여행자</summary><p>한 부위당 필요한 공통 재료</p>"+
         ingredients.map(([k,n])=>"<div>"+goods[k as Kind][0]+" "+n+" · 보유 "+(inv[k]||0)+" ("+((inv[k]||0)>=n?"충분":"부족 "+(n-(inv[k]||0)))+")</div>").join("")+
         designs.map(i=>'<button data-craft="'+i.key+'" '+(craft(i.key,inv)?"":"disabled")+'>'+i.name+' · 제작</button>').join("");
@@ -306,11 +308,11 @@ export class Market{
     let body="";
     if(tab==="행운상자")body=recipes.map((r,i)=>{
       const recipe=cost(i);
-      return '<article class="reward">'+chest(i)+'<strong>+'+(i+1)+' 행운상자 · '+c.boxes[i]+'개</strong><p>'+recipe+'</p>'+button("craft:"+i,"교환")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
+      return '<article class="reward">'+chest(i)+'<strong>+'+(i+1)+' 행운상자 · '+c.boxes[i]+'개</strong><p>'+recipe+'</p>'+button("craft:"+i,available("craft")?"교환":"교환 준비 중",!available("craft"))+button("open:"+i,available("open")?"열기":"열기 준비 중",!available("open")||!c.boxes[i])+"</article>";
     }).join("");
     if(tab==="장비")body="<p>같은 성별·테마 8부위 · 등급별 모든 능력치 상승 "+(completedSet(me.gear)?"적용 중":"")+"</p>"+owned.map(id=>{
       const item=samples[id],slot=item.slot,active=me.gear.equipped[slot]&&me.gear.selected[slot]===id;
-      return button("wear:"+id,(slot===1?"상의 · ":"")+labelId(id)+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),item.gender!=="unisex"&&item.gender!==me.gender);
+      return button("wear:"+id,(slot===1?"상의 · ":"")+labelId(id)+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),!available("equip")||item.gender!=="unisex"&&item.gender!==me.gender);
     }).join("")||"";
     if(tab==="도감")body=catalog(this.section,{...all,...c.extras,...h.misc()},me.gear,c.seen,me.gender);
     if(tab==="친구")body=this.people(b).map(p=>button("person:"+p.id,(c.friends.includes(p.id)?"♥ ":"")+p.name+" · Lv."+p.level)).join("")||"아직 만난 이웃이 없어요.";

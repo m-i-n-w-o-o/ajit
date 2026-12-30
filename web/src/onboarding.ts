@@ -1,4 +1,4 @@
-import {loginMessage} from "./online";
+import {available,loginMessage} from "./online";
 import {chooseRegion} from "./regions";
 import {previewAuth,readState,saveState,nicknameError,savedRegion,type Progress,type Profile} from "./session";
 import {auth,db,remote,rpc,loadProfile,register,forgot} from "./online";
@@ -148,6 +148,10 @@ export class Onboarding{
     const profile=await loadProfile(this.id);
     if(profile){saveState(this.id,{profile});this.enter(profile);return}
     this.get("#preview213").hidden=true;
+    if(!available("register")){
+      this.root.dataset.stage="login";this.error("새 캐릭터 생성은 서버 업데이트 후 가능해요. 기존 계정으로 로그인해 주세요.");
+      return;
+    }
     this.studio=new Studio(this.get<HTMLCanvasElement>(".studio213 canvas"));
     try{await this.studio.ready}
     catch(e){this.studio.dispose();this.studio=undefined;throw e}

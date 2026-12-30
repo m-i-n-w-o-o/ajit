@@ -1,3 +1,5 @@
+import {setup} from './setup.mjs'
+import {verifyContract} from './contract.mjs'
 import {PGlite} from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -5,20 +7,12 @@ const db=new PGlite();
 const id='10000000-0000-0000-0000-000000000001';
 const other='20000000-0000-0000-0000-000000000002';
 try{
-await db.exec(`create role anon;create role service_role;create role authenticated;alter default privileges in schema public grant all on tables to anon,authenticated,service_role;
-alter default privileges in schema public grant all on functions to anon,authenticated,service_role;
-create publication supabase_realtime;
-create schema auth;create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
-grant usage on schema auth to authenticated;
-create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_app_meta_data jsonb);
-create table auth.identities(user_id uuid,provider text,identity_data jsonb);
-insert into auth.users values('${id}','user@example.org',now(),'{}'),('${other}','nemb.minwoo@gmail.com',now(),'{"provider":"google"}');
-insert into auth.identities values('${other}','google','{"email_verified":true,"email":"nemb.minwoo@gmail.com"}');
-set test.uid='${id}';`)
+await setup(db,id,other);
 for(const [i,f] of fs.readdirSync(new URL('../migrations/',import.meta.url)).sort().entries()){await db.exec(fs.readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8').replace('create extension if not exists pgcrypto;',''))
  const ready=(await db.query('select beta_ready() as ok')).rows[0].ok;
- console.log('ready',i+1,ready);assert.equal(ready,i===2);
+ console.log('ready',i+1,ready);assert.equal(ready,i>=2);
 }
+await verifyContract(db)
 async function run(sql){let r=await db.query(sql);console.log(sql.slice(0,28),JSON.stringify(r.rows).slice(0,110))}
 async function deny(sql){try{await db.query(sql)}catch(e){console.log('blocked',e.message);return}throw Error('allowed: '+sql)}
 await run('set role authenticated')

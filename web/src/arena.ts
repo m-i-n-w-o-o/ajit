@@ -1,5 +1,6 @@
+import {unavailable} from "./compatibility";
 import {practical,practicalLength,practicalStep,practicalLine,coneStations,taskAt,exams,tasks,license,stunt,at,point,ribbon,guard,stripe,deck,surface,trestles,steer,examLength,runIn,lead,half,thickness,type V,type Frame,type Section} from "./tracks";
-import {db,remote,rpc} from "./online";
+import {available,db,remote,rpc} from "./online";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import {BIKES} from "./bikes";
@@ -244,6 +245,7 @@ export class Circuit{
       practice.onclick=()=>{d.close();void this.join(0,true)};d.append(practice);
       start.textContent="2종 소형 시험 · 1,000원";
     }
+    if(!available("race")){start.disabled=true;start.textContent="접수 · 서버 업데이트 대기"}
     start.onclick=()=>{d.close();void this.join(i)};
     document.body.append(d);d.onclose=()=>d.remove();d.showModal();
   }
@@ -296,6 +298,7 @@ export class Circuit{
     tick(b,now,!!i);
     if(i&&!this.h.style())return this.h.tell("오토바이를 장착하세요.");
     if(!practice){
+      if(!available("race"))return this.h.tell(unavailable);
       if(remote.active){
         if(b.active)return;
         this.pending=true;

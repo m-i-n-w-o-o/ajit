@@ -1,6 +1,7 @@
+import {unavailable} from "./compatibility";
 import {town} from "./town";
 import {Capsule} from "./robot";
-import {serverBoxes,db,remote,rpc} from "./online";
+import {available,serverBoxes,db,remote,rpc} from "./online";
 import {takeTicket,tones,skinChangeTicket} from "./beta";
 import {panel} from "./neighbours";
 import {Circuit} from "./arena";
@@ -218,6 +219,7 @@ class AjitGame {
       }else this.money-=item.price;
       owned.push(id);
     }
+    if(!available("equip")){this.updateUI();return ui.toast("가방에 보관 중 · 장착은 서버 업데이트 후 가능해요.")}
     if(item.gender!=="unisex"&&item.gender!==this.gender){
       this.updateUI();return ui.toast("장비 보관 완료 · 다른 성별 장비는 거래할 수 있어요");
     }
@@ -229,6 +231,7 @@ class AjitGame {
   }
 
   private royalSet(){
+    if(!available("equip"))return ui.toast(unavailable);
     if(!this.canVisit("shop")||!operatorIds.every(id=>canUse(id)&&direct(id)))return;
     for(const id of operatorIds){
       const {slot,name}=samples[id];
@@ -264,7 +267,7 @@ class AjitGame {
   }
 
   private applyGear(){
-    if(remote.active)void rpc("equip_player",{ids:this.outfit.selected,active:this.outfit.equipped}).catch(()=>ui.toast("장비 저장을 확인하세요."));
+    if(remote.active&&available("equip"))void rpc("equip_player",{ids:this.outfit.selected,active:this.outfit.equipped}).catch(()=>ui.toast("장비 저장을 확인하세요."));
     if(this.mounted)this.ride(!!this.vehicle);
     this.flightControls();
     this.player.wear(this.outfit,this.activeTool==="초급 곡괭이");
@@ -275,6 +278,7 @@ class AjitGame {
   private get capacity(){return 100+10*this.expansions}
 
   gear(index:number){
+    if(!available("equip"))return ui.toast(unavailable);
     if(index>=3&&(!this.outfit.owned.includes(this.outfit.selected[index])||!canUse(this.outfit.selected[index])))return;
     this.equipped[index]=!this.equipped[index];
     this.applyGear();

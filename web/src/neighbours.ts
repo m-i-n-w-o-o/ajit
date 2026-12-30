@@ -1,5 +1,5 @@
 import {answer} from "../../supabase/functions/_shared/answers.ts";
-import {db,remote} from "./online";
+import {available,db,remote} from "./online";
 const account=()=>localStorage.getItem("ajit.phase1.session")??"";
 export function panel(title:string,text:string){
   const d=document.createElement("dialog");d.className="beta-dialog";
@@ -34,7 +34,7 @@ export function tutorial(question=""){
   async function show(raw:string){
     const q=raw.trim().slice(0,120);
     let a=answer(q);
-    if(remote.active&&!a.image&&a.text.startsWith("면허시험장")){
+    if(remote.active&&available("guide")&&!a.image&&a.text.startsWith("면허시험장")){
       ask.disabled=true;
       try{
         const {data}=await db.functions.invoke("user-ai",{body:{question:q},signal:AbortSignal.timeout(4500)});
