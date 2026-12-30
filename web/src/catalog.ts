@@ -1,7 +1,7 @@
 import {channels,labels,enabled,miningPool,boxPool,items} from "./itemDistribution";
 import {isAdmin} from "./wardrobe";
-import {goods,bricks,kinds,insects,recipes,FIELD_PER_HOUR,WING_RATE,type Kind} from "./economy";
-import {samples,tierFor,wingIds,operatorIds,slots,type Wardrobe} from "./wardrobe";
+import {goods,bricks,kinds,insects,recipes,FIELD_PER_HOUR,type Kind} from "./economy";
+import {samples,description,slots,type Wardrobe} from "./wardrobe";
 import {EMOTES} from "./character";
 import {brickIcon} from "./clay";
 
@@ -19,16 +19,13 @@ export function catalog(index:number,counts:Record<string,number>,gear:Wardrobe,
   const mines=miningPool(isAdmin()),total=mines.reduce((n,i)=>n+i.weight,0);
   const boxes=recipes.map((_,i)=>boxPool(i+1,isAdmin()));
   const sources=(k:string)=>channels.filter(c=>enabled(k,c)&&(c!=="admin"||isAdmin())).map(c=>labels[c]).join(" · ")||"지급 중단";
-  const rareWing=(key:string)=>key.startsWith("i:")&&wingIds.includes(+key.slice(2));
   const chances=(key:string)=>{
     const entries:string[]=[];
     const mine=mines.find(i=>i.key===key);
     if(mine)entries.push("채굴 "+Number((100*mine.weight/total).toFixed(5))+"%");
     boxes.forEach((box,i)=>{
       if(!box.some(b=>b.key===key))return;
-      const wings=box.filter(b=>rareWing(b.key)).length,rest=box.length-wings;
-      const rareRate=!rest?1:wings?WING_RATE:0;
-      const rate=rareWing(key)?rareRate/wings:(1-rareRate)/rest;
+      const rate=1/box.length;
       entries.push("+"+(i+1)+" "+Number((rate*100).toFixed(6))+"%");
     });
     return entries.join(" · ")||"—";
@@ -62,10 +59,10 @@ export function catalog(index:number,counts:Record<string,number>,gear:Wardrobe,
   if(index>=4)samples.forEach((item,id)=>{
     const {slot,name,number,color}=item;
     if((slot===5||slot===6)!==(index===5))return;
-    const tier=tierFor(number??0),wing=wingIds.includes(id),admin=operatorIds.includes(id);
+    const row=items.find(i=>i.key==="i:"+id)!;
     const img='<img class="symbol" data-thumb="'+id+'" alt="" style="background:'+color+'36">';
-    add(img,"#"+id+" "+name,admin?"운영자":wing?"극희귀":tier>=2?"고급":"일반",
-      sources("i:"+id)+" · "+slots[slot]+(seen.includes(id)?" · 수집 기록":""),
+    add(img,"#"+id+" "+name,row.grade,
+      description(id)+" · "+      sources("i:"+id)+" · "+slots[slot]+(seen.includes(id)?" · 수집 기록":""),
       chances("i:"+id),gear.owned.includes(id));
   });
   if(index===4)for(const item of items){

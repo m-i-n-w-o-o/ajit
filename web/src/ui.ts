@@ -87,7 +87,7 @@ export class GameUI {
       <button id="sit-button" class="sit-button hidden" aria-label="의자 앉기"><span class="sit-icon">🪑</span><span id="sit-label">앉기</span></button>
       <section class="side-menu" aria-label="게임 메뉴">
         <button id="more" aria-label="메뉴">☰</button>
-        <button id="menu-toggle" aria-label="메뉴 접기" aria-expanded="true">⌃</button>
+        <button id="menu-toggle" aria-label="메뉴 접기" aria-expanded="true"><svg viewBox="0 0 20 12"><path d="M3 10 10 3 17 10" stroke="currentColor" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
         ${[["ranking","랭킹"],["bag","가방"]].map(([id,title])=>
           `<button data-panel="${id}" aria-label="${title}">${clay(id)}<small>${title}</small></button>`).join("")}
       </section>
@@ -167,7 +167,7 @@ export class GameUI {
       if (!button) return;
       if(button.id==="menu-toggle"){
         const folded=button.parentElement!.classList.toggle("folded");
-        button.textContent=folded?"⌄":"⌃";
+
         button.setAttribute("aria-expanded",String(!folded));
         button.setAttribute("aria-label",folded?"메뉴 펼치기":"메뉴 접기");
         return;

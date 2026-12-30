@@ -54,7 +54,7 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:n
   }
   const rows:string[]=[];
   if(!category||category===2)s.backpack.forEach(({kind,amount},i)=>rows.push(`<button title="${goods[kind][0]}" data-inspect="${i}">${picture(kind,amount)}</button>`));
-  if(!category||category===1)for(const id of new Set(s.wardrobe.owned))rows.push(`<button data-sample="${id}" title="${samples[id].name}">${picture("i:"+id,s.wardrobe.owned.filter(v=>v===id).length)}</button>`);
+  if(!category||category===1)for(const id of new Set(s.wardrobe.owned))rows.push(`<button data-sample="${id}" title="${samples[id].name} · ${samples[id].option}">${picture("i:"+id,s.wardrobe.owned.filter(v=>v===id).length)}</button>`);
   if(!category||category===3)s.boxes.forEach((n,i)=>{if(n)rows.push(`<button data-box="${i+1}" title="+${i+1} 행운상자">${picture("b:"+(i+1),n)}</button>`)});
   const equip=[3,10,1,2,0,5].map((slot,i)=>{
     const id=s.wardrobe.selected[slot],on=s.equipped[slot]&&id>=0;

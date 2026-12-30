@@ -7,8 +7,11 @@ import {completedSet,samples,type Wardrobe} from "./wardrobe";
 
 // Draw once per expression in a 0.8 m square centred at eye level.
 const faces=new Map<string,T.CanvasTexture>();
-function decal(name:EmoteName){
-  const cached=faces.get(name);
+export const skinTones=["#facba5","#e4ad73","#b97b56"];
+const moods=["neutral","smile","welcome","heart","shy","cry","angry","dance","surprise","sleep","wave","worry"];
+export function decal(name:string,tone:number){
+  const skin=skinTones[tone]??skinTones[0],key=skin+name;
+  const cached=faces.get(key);
   if(cached)return cached;
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=256;
@@ -26,18 +29,18 @@ function decal(name:EmoteName){
   for(const side of [-1,1]){
     const x=128+side*54;
     const base=c.createRadialGradient(x,109,56,x,109,71);
-    base.addColorStop(0,"#facba5");base.addColorStop(1,"#facba500");
+    base.addColorStop(0,skin);base.addColorStop(1,skin+"00");
     c.fillStyle=base;c.fillRect(x-71,38,142,142);
     c.strokeStyle="#513028";c.lineWidth=6;c.beginPath();
-    const tilt=name==="angry"?12:name==="cry"?-10:0;
+    const tilt=name==="angry"?12:name==="cry"||name==="worry"?-10:0;
     c.moveTo(x-side*24,79+tilt);c.quadraticCurveTo(x,68,x+side*24,79-tilt);c.stroke();
     if(name==="heart"){
       c.fillStyle="#df2c55";c.beginPath();c.moveTo(x,151);
       c.bezierCurveTo(x-56,108,x-13,94,x,114);
       c.bezierCurveTo(x+13,94,x+56,108,x,151);c.fill();
       oval(x-12,116,4,4,"white");
-    }else if(name==="bow"||name==="dance"||(name==="wave"&&side===1)){
-      arc(x,128,21,name==="bow"?17:-27,"#34201c",8);
+    }else if(name==="bow"||name==="sleep"||name==="welcome"||name==="smile"||name==="dance"||(name==="wave"&&side===1)){
+      arc(x,128,21,name==="bow"||name==="sleep"?17:-27,"#34201c",8);
     }else{
       oval(x,126,24,26,"#fff8eb");oval(x,127,17,25,"#492e24");
       oval(x,125,12,19,"#241918");oval(x-5,114,6,6,"white");
@@ -45,24 +48,29 @@ function decal(name:EmoteName){
     }
     if(name==="cry"){
       oval(x+side*8,161,8,21,"#67caff");oval(x+side*8,165,3,8,"white");
-    }else oval(x+side*16,161,19,8,"#fe68867f");
+    }else oval(x+side*16,161,19,name==="shy"?15:8,"#fe68867f");
   }
   c.save();c.translate(128,187);c.scale(1,.55);
   const lip=c.createRadialGradient(0,0,24,0,0,44);
-  lip.addColorStop(0,"#f5c199");lip.addColorStop(1,"#f5c19900");
+  lip.addColorStop(0,skin);lip.addColorStop(1,skin+"00");
   c.fillStyle=lip;c.fillRect(-44,-44,88,88);c.restore();
-  if(name==="cry"||name==="angry")arc(128,192,19,-20);
-  else if(name==="bow")arc(128,185,18,10);
+  if(name==="surprise"||name==="sleep")oval(128,190,9,name==="sleep"?7:17,"#74372f");
+  else if(name==="cry"||name==="worry"||name==="angry")arc(128,192,19,-20);
+  else if(name==="bow"||name==="neutral"||name==="shy")arc(128,185,18,10);
   else{oval(128,189,21,name==="dance"?18:11,"#822c34");oval(128,194,13,5,"#ff8892")}
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
-  faces.set(name,texture);
+  faces.set(key,texture);
   return texture;
 }
 
 export class Appearance {
   private face={value:null as T.Texture|null};
   private opacity={value:0};
+  private tone=0;
+  private mood=0;
+  private skin={value:new T.Color(skinTones[0])};
+  private pants={value:new T.Color("white")};
   private shirt={value:new T.Color()};
   private shoes={value:new T.Color()};
   private bag={value:new T.Color()};
@@ -86,24 +94,30 @@ export class Appearance {
     const bind=mesh.matrixWorld.clone();
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{bindPose:{value:bind},eye:{value:new T.Vector2(female?.01:.016,female?1.41:1.35)},
-        face:this.face,expression:this.opacity,shirt:this.shirt,shoes:this.shoes,bag:this.bag});
+        skinTint:this.skin,pants:this.pants,face:this.face,expression:this.opacity,shirt:this.shirt,shoes:this.shoes,bag:this.bag});
       shader.vertexShader="uniform mat4 bindPose; varying vec3 restPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>",
         "#include <begin_vertex>\nrestPoint=(bindPose*vec4(position,1.)).xyz;");
       shader.fragmentShader=`varying vec3 restPoint;
         uniform vec2 eye;
-        uniform vec3 shirt, shoes, bag;
+        uniform vec3 skinTint, pants, shirt, shoes, bag;
         uniform sampler2D face;
         uniform float expression;
       `+shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
         vec3 p=restPoint;
         if(p.y<.135) diffuseColor.rgb*=shoes;
         float waist=eye.y-.83;
+        if(p.y>.135 && p.y<=waist-.02 && abs(p.x)<.31) diffuseColor.rgb*=pants;
+        vec3 albedo=diffuseColor.rgb;
+        bool skinPixel=albedo.r>.36 && albedo.g>.16 && albedo.r>albedo.g*1.07 && albedo.g>albedo.b*1.07;
+        bool headSkin=p.y>eye.y-.32 && p.y<eye.y+.32 && p.z>.09;
+        bool handSkin=abs(p.x)>.49 && p.y<eye.y-.18;
         if(p.y>waist-.02 && p.y<waist+.53 && abs(p.x)<.26 && length(vec2(p.x,p.y-waist-.53))>.14){
           diffuseColor.rgb*=p.z<-.15 ? bag : shirt;
         }
       `).replace("#include <tonemapping_fragment>",`#include <tonemapping_fragment>
         // Composite after lighting: the GLBs also sculpt the original brows,
         // so changing only albedo would leave a second specular outline.
+        if(skinPixel && (headSkin||handSkin)) gl_FragColor.rgb=skinTint;
         if(expression>0. && p.z>.18){
           vec2 delta=p.xy-eye;
           delta.x*=1.+.14*delta.x*delta.x;
@@ -265,12 +279,16 @@ export class Appearance {
   }
 
   wear(state:Wardrobe){
+    this.tone=state.skin??0;
+    this.mood=state.face??0;
+    this.skin.value.set(skinTones[this.tone]??skinTones[0]);
     const tint=(i:number)=>state.equipped[i]?samples[state.selected[i]]?.color:undefined;
     for(const {slot,style,group} of this.variants)
       group.visible=!!tint(slot)&&(slot>=7||samples[state.selected[slot]]?.style===style);
     this.trim.forEach((m,i)=>m.color.set(tint(i+7)??"white"));
     this.aura.visible=!!completedSet(state);
     this.coat.color.set(tint(1)??"white");this.pack.color.set(tint(4)??"white");
+    this.pants.value.set(tint(11)??"white");
     this.shirt.value.set(tint(1)??"white");
     this.shoes.value.set(tint(0)??"white");
     this.bag.value.set(tint(4)??"white");
@@ -292,7 +310,8 @@ export class Appearance {
     }
   }
   express(name:EmoteName|null,age:number){
-    if(name)this.face.value=decal(name);
-    this.opacity.value=name&&age>=0?1:0;
+    const mood=name&&age>=0?name:moods[this.mood];
+    this.face.value=decal(mood,this.tone);
+    this.opacity.value=name||this.mood?1:0;
   }
 }

@@ -23,7 +23,10 @@ th input{accent-color:#aa5e35}td small{display:block;font-family:monospace}
 </head>
 <body><main><header><div><h1>아지트 · 아이템 관리 도감</h1><p>저장하면 이 브라우저의 미리보기에 반영돼요. 기존 보유품은 유지됩니다.</p></div>
 <button id="export">JSON 내보내기</button><label for="import">JSON 불러오기</label><input hidden type="file" id="import" accept=".json"><button id="save">저장</button></header>
-<article><div class="tools"><select id="category" aria-label="카테고리"><option value="">전체 카테고리</option></select>
+<nav id="tabs" aria-label="아이템 분류"></nav>
+<article><div class="tools">
+<select id="grade" aria-label="등급"><option value="">전체 등급</option></select>
+<select id="sort" aria-label="등급 정렬"><option value="0">기본 순서</option><option value="-1">높은 등급 순</option><option value="1">낮은 등급 순</option></select><select id="category" aria-label="카테고리"><option value="">전체 카테고리</option></select>
 <input id="search" type="search" placeholder="아이템 이름 또는 ID 검색"><strong id="count"></strong></div>
 <div class="bar"><button id="all">전체 선택</button><button id="none">전체 해제</button><button id="reset">기본값</button><small>현재 검색 결과에만 적용</small><output></output></div>
 <section><table><thead><tr><th>아이템</th><th>분류</th></tr></thead><tbody></tbody></table></section></article>

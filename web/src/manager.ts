@@ -1,8 +1,23 @@
+import {tabs,grades} from "./classification";
 import "./manager.css";
 import {items,channels,labels,defaults,snapshot,saveRules,validate,type Source} from "./itemDistribution";
 const q=<T extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<T>(s)!;
 const category=q<HTMLSelectElement>("#category"),search=q<HTMLInputElement>("#search"),message=q("output");
 let rules=snapshot(),visible=items;
+const grade=q<HTMLSelectElement>("#grade"),sort=q<HTMLSelectElement>("#sort");
+let tab=tabs[0];
+for(const g of grades)grade.add(new Option(g+" ("+items.filter(i=>i.grade===g).length+")",g));
+for(const t of tabs){
+  const b=document.createElement("button");
+  b.textContent=t+" "+items.filter(i=>t===tabs[0]||i.tab===t).length;
+  b.setAttribute("aria-pressed",String(t===tab));
+  b.onclick=()=>{
+    tab=t;
+    for(const el of q("#tabs").children)el.setAttribute("aria-pressed",String(el===b));
+    b.scrollIntoView({inline:"nearest",block:"nearest"});refresh();
+  };
+  q("#tabs").append(b);
+}
 const counts=new Map<string,number>();
 for(const {category:c} of items)counts.set(c,(counts.get(c)??0)+1);
 counts.forEach((n,c)=>category.add(new Option(c+" ("+n+")",c)));
@@ -22,8 +37,9 @@ function headers(){
   });
 }
 function render(){
-  visible=items.filter(i=>(!category.value||category.value===i.category)&&(i.name+" "+i.key).toLowerCase().includes(search.value.trim().toLowerCase()));
-  q("tbody").innerHTML=visible.map(({key,name,category},i)=>'<tr><td data-category="'+category+'"><button class="thumb" data-index="'+i+'" aria-label="'+name+' 확대"><img alt="" src="'+photo(key)+'"></button><strong>'+name+'</strong><small>'+key+'</small></td><td>'+category+'</td>'+
+  visible=items.filter(i=>(tab===tabs[0]||tab===i.tab)&&(!grade.value||grade.value===i.grade)&&(!category.value||category.value===i.category)&&(i.name+" "+i.key).toLowerCase().includes(search.value.trim().toLowerCase()));
+  if(sort.value!=="0")visible.sort((a,b)=>Number(sort.value)*(grades.indexOf(a.grade)-grades.indexOf(b.grade)));
+  q("tbody").innerHTML=visible.map(({key,name,category,option,grade,obtain},i)=>'<tr><td data-category="'+category+'"><button class="thumb" data-index="'+i+'" aria-label="'+name+' 확대"><img alt="" src="'+photo(key)+'"></button><strong><b class="grade g'+grades.indexOf(grade)+'">'+grade+'</b> '+name+'</strong><small>'+key+'</small><span class=effect>'+option+(obtain?' · '+obtain:'')+'</span></td><td>'+category+'</td>'+
     channels.map(c=>'<td><input type="checkbox" data-key="'+key+'" data-source="'+c+'" aria-label="'+name+" "+labels[c]+'" '+(rules[key][c]?"checked":"")+'></td>').join("")+'</tr>').join("");
   headers();
 }
@@ -31,7 +47,8 @@ q("tbody").onchange=e=>{
   const b=e.target as HTMLInputElement;
   rules[b.dataset.key!][b.dataset.source as Source]=b.checked;dirty();headers();
 };
-category.onchange=search.oninput=()=>{render();q("section").scrollTop=0};
+function refresh(){render();q("section").scrollTop=0}
+grade.onchange=sort.onchange=category.onchange=search.oninput=refresh;
 for(const id of ["all","none","reset"])q("#"+id).onclick=()=>{
   const initial=defaults();
   for(const {key} of visible)for(const c of channels)rules[key][c]=id==="reset"?initial[key][c]:id==="all";
@@ -67,7 +84,7 @@ function show(i:number){
   const item=visible[index];
   q<HTMLImageElement>("#photo").src=photo(item.key);
   q("#itemName").textContent=item.name;
-  q("#meta").textContent=item.category+" · "+item.key;
+  q("#meta").textContent=item.category+" · "+item.key+" · "+item.grade+"\n"+item.option+"\n"+(item.obtain||channels.filter(c=>rules[item.key][c]).map(c=>labels[c]).join(" · ")||"지급 중단");
   q("#position").textContent=(index+1)+" / "+visible.length;
   if(!viewer.open)viewer.showModal();
 }

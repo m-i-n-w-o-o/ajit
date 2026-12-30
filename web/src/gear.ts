@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
+import {records,option,points,statSlots} from "./classification.ts";
 import type {Wardrobe} from "./wardrobe";
 // Slot order matches the existing equipment controls.
-export const slots=["신발","옷","곡괭이","모자","가방","날개","탈것","장갑","벨트","목걸이","안경"];
+export const slots=["신발","상의","곡괭이","모자","가방","날개","탈것","장갑","벨트","목걸이","안경","하의(바지)"];
 const designs=[
   ["봄 러너","가을 하이탑","겨울 부츠"],["여름 조끼","가을 재킷","겨울 패딩"],
   ["광부 곡괭이","합금 곡괭이","별빛 곡괭이"],["봄 볼캡","여름 챙모자","겨울 방울모자"],
@@ -55,13 +56,28 @@ export const sets=themes.flatMap((theme,i)=>(["male","female"] as const).map(gen
 export const starterTool=samples.push({name:"초급 곡괭이",gender:"unisex",slot:2,style:0,color:"#808893",price:10000,bonus:10,option:"채굴 속도 +10%"})-1;
 export function completedSet(w:Wardrobe){
   const id=samples[w.selected[0]]?.setId;
-  return id&&setSlots.every(slot=>w.equipped[slot]&&samples[w.selected[slot]]?.setId===id)?id:undefined;
+  return id&&setSlots.every(slot=>w.equipped[slot]&&samples[w.selected[slot]]?.slot===slot&&samples[w.selected[slot]].setId===id)?id:undefined;
 }
 export const spectacles=samples.push({name:"동그란 안경",gender:"unisex",slot:10,style:0,color:"#684539",price:4200,bonus:0,option:"가벼운 갈색 테"})-1;
 export const tierFor=(number:number)=>Math.max(0,Math.ceil((number-5)/3));
-export const soldInitially=(id:number)=>!!samples[id]&&(id===spectacles||samples[id].slot===6||operatorIds.includes(id)||(samples[id].number??99)<=5);
+
 // Reserved designs never enter the numeric shop, gift or exchange catalog.
 export const premiumVault=Object.freeze([
   {name:"백자 달빛 시그니처",slot:1,style:2,color:"#fff6df",trim:"#bb9157"},
   {name:"자개 봉황 날개",slot:5,style:2,color:"#508484",trim:"#e5b762"}
 ]);
+
+export function description(id:number){
+  const item=records.get("i:"+id);
+  return item?[item.grade,option(item),item.obtain].filter(Boolean).join(" · "):"";
+}
+samples.forEach((s,id)=>{
+  const row=records.get("i:"+id)!;
+  s.option=description(id);
+  if(statSlots.includes(s.slot))s.bonus=points(row.grade);
+});
+export function stats(w:Wardrobe){
+  const bonus=completedSet(w)?records.get("i:"+w.selected[0])!.setBonus:0;
+  const value=(slot:number)=>w.equipped[slot]?samples[w.selected[slot]]?.bonus??0:0;
+  return statSlots.map(slot=>value(slot)+bonus+(slot===1?value(11):0));
+}

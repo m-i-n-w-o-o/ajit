@@ -1,6 +1,8 @@
-#overlay section.side-menu{grid-template-columns:46px;gap:4px}
+#overlay section.side-menu{grid-template-columns:46px;gap:9px}
 #overlay section.side-menu #more{grid-area:1/1}
-#overlay section.side-menu #menu-toggle{position:static;width:100%;height:25px;pointer-events:auto}
+#overlay section.side-menu #menu-toggle{position:static;width:100%;height:26px;padding:0;display:grid;place-items:center;pointer-events:auto}
+#overlay .side-menu #menu-toggle svg{width:22px;height:13px;margin:0}
+#menu-toggle[aria-expanded=false] svg{transform:rotate(180deg)}
 #overlay section.side-menu button{height:40px;pointer-events:auto}
 #guide{max-width:440px;padding:20px;color:#594735}
 #guide button,.inspect button{background:var(--moss);color:white;padding:9px;margin:3px;border-radius:14px}

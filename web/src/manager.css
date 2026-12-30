@@ -18,3 +18,15 @@ body:has(dialog[open]){overflow:hidden}
 #photo{width:min(100% - 104px,55dvh,340px);aspect-ratio:1}
 #viewer h2{font-size:18px;margin:0}
 #position{color:#536749;font-variant-numeric:tabular-nums}
+#tabs{display:flex;gap:8px;overflow:auto;padding:0 10px;scrollbar-width:none}
+#tabs button{flex:none;background:linear-gradient(#748867,#4f6147);color:white;border:0;border-radius:16px 16px 0 0;font-weight:700}
+#tabs button[aria-pressed=true]{background:#fbf7ed;color:#4f6147}
+.grade{display:inline-block;border-radius:9px;font-size:11px;padding:2px 7px;color:white}
+.g0{background:#75685c}.g1{background:#52724a}.g2{background:#277570}.g3{background:#51699f}.g4{background:#85558f}.g5{background:#985628}.g6{background:#9d4249}
+.effect{display:block;font-size:12px;max-width:330px;line-height:1.35;color:#604f40}
+#meta{white-space:pre-line;font-size:13px}
+#photo{max-width:45dvh}
+td strong{padding-top:1px}
+@media(min-width:651px){th:first-child{width:36%}th{font-size:12px}}
+@media(max-width:650px){.effect{font-size:10px}header{margin-bottom:8px}header p{display:none}.tools{gap:4px}.tools select{padding:5px;font-size:11px;max-width:32%}.bar{gap:4px}#search{flex-basis:60%}}
+@media(max-height:500px){#tabs button,.tools select,.tools input,.bar button,header button,header label{padding:4px 9px;font-size:12px}#viewer{padding:6px}#viewer nav{margin:4px}#viewer h2{font-size:16px}section{max-height:calc(100dvh - 165px)}}

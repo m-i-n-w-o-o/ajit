@@ -31,7 +31,7 @@ export const previewAuth: AuthAdapter={
 
 export type LocationState={x:number;y:number;z:number;yaw:number;facing:number};
 export type Progress={
-  pendingMine?:string;
+  nameChanges?:number;familyIdentity?:string;pendingMine?:string;
   mining?:{node:string;strikes:number;elapsed:number;impact:number|null;blows:number;pushLimit:number;tied:boolean};
   wardrobe?:import("./wardrobe").Wardrobe; location?:LocationState;
   collection?:import("./market").Collection;
@@ -100,7 +100,7 @@ export function saveState(id:string,state:RecordState){
 }
 export function nicknameError(name:string,id:string){
   if(!allowed.test(name))return "한글, 영문, 숫자로 2~8자를 입력해 주세요.";
-  if(/운영자|관리자|운영진|admin|시발|씨발|병신|개새끼/i.test(name))return "사용할 수 없는 닉네임이에요.";
+  if(/피클|아지트|피코|아띠|공식|안내원|보람|다온|소담|윤슬|이든|운영자|관리자|운영진|admin|시발|씨발|병신|개새끼/i.test(name))return "사용할 수 없는 닉네임이에요.";
   if(providers.some(p=>p!==id && readState(p).profile?.nickname.toLowerCase()===name.toLowerCase()))
     return "이미 사용 중인 닉네임이에요.";
   return "";

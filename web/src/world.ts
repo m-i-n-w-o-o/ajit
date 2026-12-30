@@ -1,3 +1,4 @@
+import {facing,rotate,clearance} from "./frontage";
 import {rings} from "./navigation";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {gate,estate,lettering,type Service} from "./plaza";
@@ -17,10 +18,6 @@ const PLOT_SIZE = 14;
 const BRICKS_PER_MATERIAL = 16_000;
 const SEAT_TOP = 0.685;
 const FACILITY_FLOOR = 0.22;
-/** shop_tools: the GLB's wooden shop floor is a raised deck above the 0.22 slab (plane fitted to the model, local x/z from the shop centre). */
-const SHOP_DECK = (lx: number, lz: number) => 0.842 + 0.033 * lx + 0.036 * lz;
-const SHOP_DOOR_HALF = 2.45;
-
 interface Surface { x: number; z: number; hx?: number; hz?: number; r?: number; top: number }
 export interface Bench { x: number; z: number; seatY: number; facing: number }
 
@@ -46,7 +43,7 @@ export class AjitWorld {
     ...[-1,1].map(side=>new THREE.BoxGeometry(.034,.93,1).translate(side*.483,0,0))
   ]),new THREE.MeshStandardMaterial({color:"#c9c9c2",roughness:1}),BRICKS_PER_MATERIAL);
   readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
-  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean;bottom?:number}>=[];
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean;bottom?:number;yaw?:number}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
@@ -58,7 +55,8 @@ export class AjitWorld {
     if(Math.abs(x)>this.limit||Math.abs(z)>this.limit)return true;
     return this.obstacles.some(b=>{
       if((b.bottom!==undefined&&b.bottom>y+2.1)||(b.node&&!b.node.visible)||(b.top!==undefined&&y>=b.top-.06))return false;
-      const dx=Math.abs(x-b.x),dz=Math.abs(z-b.z);
+      const local=b.yaw?rotate(x-b.x,z-b.z,-b.yaw):null;
+      const dx=Math.abs(local?.x??x-b.x),dz=Math.abs(local?.z??z-b.z);
       return b.circle?dx*dx+dz*dz<(b.w+r)**2:dx<b.w+r&&dz<b.d+r;
     });
   }
@@ -90,7 +88,8 @@ export class AjitWorld {
         let pushed=false;
         for(const b of this.obstacles){
           if((b.bottom!==undefined&&b.bottom>p.y+2.1)||(b.node&&!b.node.visible)||(b.top!==undefined&&p.y>=b.top-.06))continue;
-          const x=p.x-b.x,z=p.z-b.z;
+          const local=b.yaw?rotate(p.x-b.x,p.z-b.z,-b.yaw):null;
+          const x=local?.x??p.x-b.x,z=local?.z??p.z-b.z;
           const px=b.w+.34-Math.abs(x),pz=b.d+.34-Math.abs(z);
           if(px<=0||pz<=0)continue;
           if(b.circle){
@@ -98,8 +97,10 @@ export class AjitWorld {
             if(len>=b.w+.34)continue;
             const r=b.w+.3401;
             p.x=b.x+(len?x/len:1)*r;p.z=b.z+(len?z/len:0)*r;
-          }else if(px<pz)p.x+=Math.sign(x||1)*(px+.0001);
-          else p.z+=Math.sign(z||1)*(pz+.0001);
+          }else{
+            const d=rotate(px<pz?Math.sign(x||1)*(px+.0001):0,px<pz?0:Math.sign(z||1)*(pz+.0001),b.yaw??0);
+            p.x+=d.x;p.z+=d.z;
+          }
           pushed=true;
         }
         if(!pushed)break;
@@ -110,7 +111,13 @@ export class AjitWorld {
 
   private baseGround(x:number,z:number):number{
     let h=Math.max(Math.abs(x),Math.abs(z))<40?.04:0;
-    if(Math.abs(Math.abs(x)-22)<7.5&&Math.abs(z-12)<6)h=FACILITY_FLOOR;
+    for(const service of ["shop","bank"] as const){
+      const g=this.facilities.get(service);
+      if(!g)continue;
+      const p=rotate(x-g.position.x,z-g.position.z,-g.rotation.y);
+      if(Math.abs(p.x)<=7.5&&Math.abs(p.z)<=6)h=FACILITY_FLOOR;
+      if(service==="shop"&&Math.abs(p.x)<=2.5&&p.z>6&&p.z<=7)h=.04+.18*(7-p.z);
+    }
     const r=Math.hypot(x,z);
     if(r<7.1)h=r<5.9?.52:r<6.5?.36:.20;
     return h;
@@ -119,16 +126,6 @@ export class AjitWorld {
   /** Highest walkable surface at (x,z) whose top is not above maxTop. */
   supportHeight(x:number,z:number,maxTop:number):number{
     let h=this.baseGround(x,z);
-    // shop_tools sits on the 0.22 slab, but its wooden shop floor is a raised deck (~0.78–1.04 m).
-    // A short doorway ramp (slab 0.22 → deck at z 5.5) lets the player walk straight into the shop.
-    const slx=x+22,slz=z-12;
-    if(Math.abs(slx)<=7.0&&slz>=-5.5&&slz<=6.0){
-      if(slz<=5.5){const deck=SHOP_DECK(slx,slz);if(deck>h)h=deck}
-      else if(Math.abs(slx)<=SHOP_DOOR_HALF){
-        const ramp=FACILITY_FLOOR+(SHOP_DECK(slx,5.5)-FACILITY_FLOOR)*((6.0-slz)/0.5);
-        if(ramp>h)h=ramp;
-      }
-    }
     for(const s of this.surfaces){
       if(s.top>maxTop||s.top<=h)continue;
       if(s.r!==undefined){if((x-s.x)**2+(z-s.z)**2<=s.r*s.r)h=s.top}
@@ -330,6 +327,7 @@ export class AjitWorld {
     const isShop = centerX < 0;
     this.facilities.set(isShop?"shop":"bank",group);
 
+    const first=this.obstacles.length;
     this.block(centerX,centerZ-5.7,15,.35);
     this.block(centerX,centerZ-2.1,7.35,1.55);
     this.block(centerX,centerZ-4.95,14,1.4);
@@ -340,6 +338,7 @@ export class AjitWorld {
     }
     // Shop doorway stays open so the player can walk in; the bank entrance remains closed.
     if(!isShop)this.block(centerX,centerZ,15,12);
+    this.orient(group,first);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(15, 0.22, 12), this.mat("#ddd5c6"));
     slab.position.y = 0.11;
     slab.receiveShadow = true;
@@ -397,22 +396,46 @@ export class AjitWorld {
     fixture(.89,.54,.12,1.96,1.74,-2,"#364345");
     fixture(.21,.34,.23,1.96,1.51,-2,"#383838");
 
-    const labelSprite = this.makeLabel(label);
-    labelSprite.position.set(0, 3.38, -5.55);
-    group.add(labelSprite);
     this.scene.add(group);
-
-
-    const assetName = isShop ? "shop_tools" : "bank_plaza";
-    const targetHeight = isShop ? 4.9 : 4.4;
-    void Promise.all([attendant(isShop), loadModel(assetName)]).then(([character, model]) => {
+    if(isShop){
+      // Solid store envelope. Keep the central five metres open below the lintel.
+      const cream="#f1dfbe",green="#637d5c";
+      fixture(15,4,.42,0,2.18,-5.73,cream);
+      for(const s of [-1,1]){
+        fixture(.42,4,11.5,s*7.29,2.18,-.1,cream);
+        fixture(5,4,.34,s*5,2.18,5.18,cream);
+        fixture(4.2,1.72,.12,s*4.95,1.64,5.4,"#98bdbe");
+        for(const x of [2.8,4.95,7.1])fixture(.14,1.92,.18,s*x,1.64,5.5,wood);
+        for(const y of [.68,2.6])fixture(4.44,.16,.18,s*4.95,y,5.5,wood);
+        for(const z of [-5.6,-2,2,5.16])fixture(.24,4,.26,7.46*s,2.18,z,wood);
+        for(const y of [.55,3.8])fixture(.22,.42,11.7,7.5*s,y,-.16,wood);
+        fixture(.24,3.05,.46,s*2.58,1.7,5.35,wood);
+      }
+      fixture(15,1.25,.46,0,3.6,5.18,cream);
+      for(const y of [.56,3.82])fixture(15,.38,.22,0,y,-5.99,wood);
+      for(const x of [-7.3,-3.7,0,3.7,7.3])fixture(.25,4,.24,x,2.18,-5.95,wood);
+      fixture(15.9,.32,12.85,0,4.17,-.12,wood);
+      fixture(16.1,.34,13,0,4.46,-.12,green);
+      fixture(15.45,.18,12.35,0,4.68,-.12,"#9cad79");
+      for(let i=0;i<31;i++)fixture(.17,.12,12.34,i*.5-7.5,4.78,-.12,green);
+      const sign=lettering(label,4.45,1.1,"#40593d");sign.position.set(0,3.64,5.58);group.add(sign);
+      const ramp=new THREE.Mesh(new THREE.BoxGeometry(5,.12,1.03),this.mat("#d7caba"));
+      ramp.position.set(0,.07,6.49);ramp.rotation.x=Math.atan(.18);group.add(ramp);
+      shell.traverse(m=>{if(m instanceof THREE.Mesh&&!this.fadeables.includes(m))this.fadeables.push(m)});
+    }
+    void attendant(isShop).then(character=>{
       const npc=character.root;
-      // Offset the clerk from the door centre so the entrance remains passable.
-      npc.position.copy(this.safePosition(centerX+(isShop?-1.65:1.65),centerZ+7.95,0));
+      const p=group.localToWorld(new THREE.Vector3(isShop?-1.65:1.65,0,7.95));
+      npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=group.rotation.y;
       this.scene.add(npc);
       const badge=this.makeLabel(isShop?"보람":"윤슬");badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:isShop?"shop":"bank",npc,character});
       this.round(npc.position.x,npc.position.z,.42,npc);
+    });
+    if(isShop)return;
+    const labelSprite=this.makeLabel(label);group.add(labelSprite);
+    const targetHeight=4.4;
+    void loadModel("bank_plaza").then(model=>{
       if(!model)return;
       const shellMeshes = new Set<THREE.Mesh>();
       shell.traverse((o) => { if (o instanceof THREE.Mesh && o !== slab) shellMeshes.add(o); });
@@ -434,22 +457,6 @@ export class AjitWorld {
       const scaled = new THREE.Box3().setFromObject(outer);
       outer.position.set(-(scaled.min.x + scaled.max.x) / 2, FACILITY_FLOOR - scaled.min.y, -(scaled.min.z + scaled.max.z) / 2);
       group.add(outer);
-      if(isShop){
-        // The scanned facade slopes across X. Cap the broken apron with a
-        // continuous plinth and recessed timber panels clear of the left door.
-        const trim=(x:number,y:number,z:number,w:number,h:number,d:number,color:string)=>{
-          const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(color));
-          m.position.set(x,y,z);m.rotation.y=.054;m.receiveShadow=true;group.add(m);
-        };
-        trim(0,.51,5.53,14.3,.62,.21,"#b9aa94");
-        for(const [x,w] of [[-5.45,3], [3.22,7.23]]){
-          const z=5.54-.054*x;
-          trim(x,1.07,z,w,.67,.19,"#98623e");
-          for(let i=.15;i<w;i+=.31)trim(x-w/2+i,1.08,z+.097+.054*(w/2-i),.024,.53,.012,"#75432b");
-          for(const y of [.77,1.4])trim(x,y,z+.035,w+.03,.102,.29,"#764928");
-          trim(x,.68,z+.048,w+.08,.13,.34,"#dac7ad");
-        }
-      }
       outer.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = true; o.receiveShadow = true;
@@ -457,10 +464,7 @@ export class AjitWorld {
       });
       labelSprite.position.set(0, FACILITY_FLOOR + targetHeight + 0.52, 2.2);
       labelSprite.scale.set(2.5, 1.06, 1);
-      const counterLocalX = isShop ? -4.6 : 0;
-      const counterLocalZ = isShop ? 3.4 : 5.35;
-      const counterY = isShop ? SHOP_DECK(counterLocalX, counterLocalZ) : 0.42;
-      if(isShop)this.block(centerX+counterLocalX,centerZ+counterLocalZ,2.7,.66);
+      const counterLocalX=0,counterLocalZ=5.35,counterY=.42;
       // Counter meshes are children of the facility group, so they take local coordinates.
       const counterBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.8, 0.66), this.mat(isShop ? "#9c6238" : "#5b6e74"));
       counterBody.position.set(counterLocalX, counterY + 0.4, counterLocalZ);
@@ -488,10 +492,19 @@ export class AjitWorld {
     return sprite;
   }
 
+  private orient(g:THREE.Group,first:number){
+    const {x,z}=g.position;
+    const yaw=g.rotation.y=facing(x,z);
+    for(const b of this.obstacles.slice(first)){
+      const p=rotate(b.x-x,b.z-z,yaw);
+      b.x=x+p.x;b.z=z+p.z;b.yaw=yaw;
+    }
+  }
+
   distance(service:Service,p:THREE.Vector3){
     const {x,z}=this.facilities.get(service)!.position;
     const agent=service!=="shop"&&service!=="bank";
-    const wall=Math.hypot(Math.max(0,Math.abs(x-p.x)-(agent?5.5:7.5)),Math.max(0,Math.abs(z-p.z)-(agent?4:6)));
+    const wall=clearance(p.x,p.z,x,z,agent?5.5:7.5,agent?4:6);
     const clerk=this.staff.find(s=>s.service===service)?.npc.position;
     return clerk?Math.min(wall,Math.hypot(clerk.x-p.x,clerk.z-p.z)):wall;
   }
@@ -504,11 +517,11 @@ export class AjitWorld {
       if(m instanceof THREE.Mesh)this.fadeables.push(m);
     });
     for(const side of [-1,1])this.block(side*7.15,-24,9.7,6.1);
-    this.block(-21,-13,11,8.6);
+    this.block(-21,-13,11,8.6);this.orient(office,this.obstacles.length-1);
     void attendant(false).then(character=>{
       const npc=character.root;
       npc.name="estate-agent";
-      npc.position.copy(this.safePosition(-19.5,-7.5,0));
+      const p=office.localToWorld(new THREE.Vector3(1.5,0,5.5));npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=office.rotation.y;
       const badge=this.makeLabel("다온");badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:"estate",npc,character});this.scene.add(npc);
       this.round(npc.position.x,npc.position.z,.42,npc);
@@ -519,10 +532,10 @@ export class AjitWorld {
       ["auction","경매장","이든",21,-13,"#685675"],["furniture","나무결 가구","소담",-31,28,"#995c3b"]
     ] as const){
       const shop=estate(title,paint);shop.position.set(x,.04,z);shop.name=service;
-      this.facilities.set(service,shop);this.scene.add(shop);this.block(x,z,11,8.6);
+      this.facilities.set(service,shop);this.scene.add(shop);this.block(x,z,11,8.6);this.orient(shop,this.obstacles.length-1);
       shop.traverse(m=>{if(m instanceof THREE.Mesh)this.fadeables.push(m)});
       void attendant(true).then(character=>{
-        const npc=character.root;npc.position.copy(this.safePosition(x,z+5.5,0));
+        const npc=character.root;const p=shop.localToWorld(new THREE.Vector3(0,0,5.5));npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=shop.rotation.y;
         const badge=this.makeLabel(name);badge.position.y=2.52;npc.add(badge);
         this.staff.push({service,npc,character});this.scene.add(npc);this.round(npc.position.x,npc.position.z,.42,npc);
       });
@@ -649,6 +662,13 @@ export class AjitWorld {
         const mesh = scene.getObjectByProperty("isMesh", true) as THREE.Mesh | undefined;
         if (!mesh) return false;
         const batchOf = (points: Array<[number, number]>, baseY: number, cast: boolean) => {
+          mesh.geometry.computeBoundingBox();
+          const box=mesh.geometry.boundingBox!;
+          const crown=7*Math.hypot(Math.max(-box.min.x,box.max.x),Math.max(-box.min.z,box.max.z));
+          points=points.filter(([x,z])=>[...this.facilities].every(([id,g])=>{
+            const large=id==="shop"||id==="bank";
+            return clearance(x,z,g.position.x,g.position.z,large?8.1:5.8,large?8:5.5)>=2.5+crown;
+          }));
           if (!points.length) return;
           const batch = new THREE.InstancedMesh(mesh.geometry, mesh.material as THREE.Material, points.length);
           batch.name = `${name}-${cast ? "near" : "far"}`;

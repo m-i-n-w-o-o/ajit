@@ -1,3 +1,5 @@
+import {indexIcon} from "./profile";
+import {fees} from "./classification";
 import {pool,enabled} from "./itemDistribution";
 import {plotPrefix,routeProfile,transferPlot} from "./servers";
 import {isAdmin} from "./wardrobe";
@@ -38,7 +40,7 @@ export interface FamilyState {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={grant:(key:string)=>void;balance:()=>number;report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={profile:(host:HTMLElement)=>void;settings:(host:HTMLElement)=>void;grant:(key:string)=>void;balance:()=>number;report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -59,11 +61,12 @@ export class Family {
   rename(free=false){
     if(!free&&!enabled("rename","shop"))return;
     if(!this.leader||!this.state.created||this.state.familyNameChangeCount||this.read()?.familyNameChangeCount)return;
-    const name=prompt(free?"팸명 변경권 사용":"팸명 변경권 · 50,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
+    const name=prompt(free?"팸명 변경권 사용":"팸명 변경권 · 1,000,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
     if(!name)return;
-    if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(name)||/운영|관리자|공식|안내원|admin|gm|시발|씨발|병신|개새끼/i.test(name)||
+    if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(name)||/피클|아지트|피코|아띠|운영|관리자|공식|안내원|admin|gm|시발|씨발|병신|개새끼/i.test(name)||
       this.duplicate(name)||this.plots.some(p=>this.ownerName(p).toLowerCase()===name.toLowerCase())||stores.some(s=>s.name===name))return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
-    if(confirm(name+"으로 변경할까요?"+(free?"":" 50,000원이 차감돼요."))&&(free||this.hooks.pay())){
+    if(confirm(name+"으로 변경할까요?"+(free?"":" 1,000,000원이 차감돼요."))){
+      if(!free&&!this.hooks.pay(fees.family))return alert("원화가 부족해요.");
       Object.assign(this.state,{base:name,trade:false,familyNameChangeCount:1});this.save();
     }
   }
@@ -72,13 +75,30 @@ export class Family {
     const s=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
     if(s)this.migrate(s);return s??undefined;
   }
+  changeNickname(name:string){
+    const old=this.nickname;
+    const update=(f:FamilyState)=>{
+      for(const list of [f.members,f.requests])if(list.includes(old))list[list.indexOf(old)]=name;
+      for(const dict of [f.canBuild,f.levels])if(dict&&old in dict){Object.assign(dict,{[name]:dict[old]});delete dict[old]}
+    };
+    this.nickname=this.personal.ownerName=name;update(this.personal);
+    localStorage.setItem(this.key,JSON.stringify(this.personal));
+    for(const p of this.plots){
+      const f=this.snapshot(p);
+      if(f&&(f.members.includes(old)||f.requests.includes(old))){
+        update(f);localStorage.setItem(p.ownerId!,JSON.stringify(f));
+      }
+    }
+    this.occupancy();
+  }
   private nickname:string;
   constructor(profile:Profile,private plots:Plot[],private hooks:Hooks){
     this.nickname=profile.nickname;
     const plan=routeProfile(profile);
     this.region=plotPrefix(plan.to);
     const legacy="ajit.phase1.fam."+profile.province+"."+profile.city+".";
-    this.key=legacy+localStorage.getItem("ajit.phase1.session")+"."+profile.nickname;
+    profile.familyIdentity??=profile.nickname;
+    this.key=legacy+localStorage.getItem("ajit.phase1.session")+"."+profile.familyIdentity;
     const savedNet=profile.family?.net??0;
     plan.profile.family=this.read()??profile.family;
     const oldLease=legacy+plan.profile.family?.plot;
@@ -99,7 +119,7 @@ export class Family {
     this.reconcile(book);
     this.collect(book);
     localStorage.setItem(this.key,JSON.stringify(this.personal));
-    this.dialog.id=    this.dialog.id="fam";
+    this.dialog.id="fam";
     document.body.append(this.dialog);
     this.dialog.onclose=()=>{pressed=false;clearInterval(this.timer)};
     // A touch on a world sign opens this dialog during pointerup. Its synthetic
@@ -199,7 +219,7 @@ export class Family {
   }
   private page(title:string,body:string){
     clearInterval(this.timer);
-    this.dialog.classList.toggle("actions-drawer",title==="행동");
+    this.dialog.classList.remove("actions-drawer");
     this.dialog.classList.remove("indexed");
     this.dialog.innerHTML=`<header><h2>${title}</h2><button data-fam="close" aria-label="닫기">×</button></header><section>${body}</section>`;
     if(!this.dialog.open)this.dialog.showModal();
@@ -208,20 +228,18 @@ export class Family {
   menu(tab="프로필"){
     const row=(id:string,label:string,note="")=>btn(id,label+(note?"<small>"+note+"</small>":""));
     const panes:Record<string,string>={
-      프로필:row("me",icon("smile")+escapeText(this.nickname),"내 프로필 · 장착 정보")+row("friends",icon("group")+"친구 · 거래")+row("auction",icon("hammer")+"경매장")+row("wallet",icon("ticket")+"내 쿠폰"),
+      프로필:"",
       팸:row("manage","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")+row("estate","부동산","월간 입찰 · 방어"),
+      친구:row("friends","친구 목록 · 1:1 거래"),
       도감:row("catalog","통합 아이템 도감","6개 분류 · 수집률")+row("exchange","행운상자 · 장비","교환 · 개봉 · 장착"),
-      설정:row("report","신고")+this.labels.map((v,i)=>btn("label"+i,v+" 표시 · "+(this.shown[i]?"ON":"OFF"),this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
-      음량:"",
-      서버:row("region","서버 변경","상세 지역별 진행도 이어하기")
+      설정:row("region","서버 변경","상세 지역별 진행도 이어하기")+this.labels.map((v,i)=>btn("label"+i,v+" 표시 · "+(this.shown[i]?"ON":"OFF"),this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
     };
     if(isAdmin())panes.운영자=row("commands","운영자 명령어","채팅 단축어");
     if(!Object.hasOwn(panes,tab))return;
     this.page("행동",tab==="프로필"?panes[tab]:'<h3>'+tab+'</h3>'+panes[tab]);
     this.dialog.classList.add("indexed");
     const nav=document.createElement("nav");
-    const icons=["smile","group","book","settings","audio","network","key"];
-    nav.innerHTML=Object.keys(panes).map((name,i)=>btn("idx-"+name,icon(icons[i])+name,name===tab)).join("");
+    nav.innerHTML=Object.keys(panes).map((name,i)=>btn("idx-"+name,indexIcon(i,name===tab)+name,name===tab)).join("");
     this.dialog.append(nav);
     if(tab==="운영자"&&isAdmin()){
       const host=this.dialog.querySelector("section")!;
@@ -231,7 +249,9 @@ export class Family {
         .map(i=>row("reward-"+i.key,escapeText(i.name),"지급 · "+i.category+" · "+i.key)).join("")};
       search.oninput=refresh;refresh();
     }
-    if(tab==="음량")this.dialog.querySelector("section")!.append(sound.controls());
+    const host=this.dialog.querySelector("section")!;
+    if(tab==="프로필")this.hooks.profile(host);
+    if(tab==="설정"){this.hooks.settings(host);host.append(sound.controls())}
   }
   private duplicate(name:string){
     for(let i=0;i<localStorage.length;i++){
@@ -425,7 +445,7 @@ export class Family {
     if(id==="ranking"){this.dialog.close();return this.hooks.rank()}
     if(id==="estate")return this.estate();
     if(id==="create"&&s.ticket&&!s.created&&this.leader){
-      if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(s.base)||/운영|관리자|공식|안내원|admin|gm|시발|씨발|병신/i.test(s.base)||this.duplicate(s.base))
+      if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(s.base)||/피클|아지트|피코|아띠|운영|관리자|공식|안내원|admin|gm|시발|씨발|병신/i.test(s.base)||this.duplicate(s.base))
         return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
       s.ticket=false;s.created=true;this.save();return this.manage();
     }

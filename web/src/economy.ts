@@ -14,7 +14,7 @@ export const expansionPrices=[5000,15000,35000];
 export const won=(n:number)=>n.toLocaleString("ko-KR")+"원";
 export const HITS_PER_HOUR=1000;
 export const FIELD_PER_HOUR=.4;
-export const WING_RATE=.0004;
+
 export const insects:Kind[]=["beetle","stag","jewel","firefly","goldStag","rainbow","legend"];
 export const recipes:Partial<Record<Kind|"insects",number>>[]=[
  {brick:20},{brick:20,ochre:20},{ochre:20,blue:20,bug:5},
