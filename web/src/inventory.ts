@@ -34,7 +34,7 @@ export function picture(key:string,n:number){
   const k=key as ResourceStack["kind"],c=goods[k]?.[2];
   const image=key.startsWith("i:")?'<img data-thumb="'+key.slice(2)+'" alt="">':
     key.startsWith("b:")?'<span style="color:'+["","#925633","#bb7b37","#489e91","#a7bcca","#efb434"][+key.slice(2)]+'">'+relief("gift")+'</span>':
-    bricks.includes(k)?brickIcon(c,bricks.indexOf(k)<3):
+    bricks.includes(k)?brickIcon(c,k==="brick"):
     '<span style="color:'+c+'">'+(k==="stone"||k==="gold"?relief("gem"):k==="weed"||k==="ginseng"?relief("leaf"):
     '<svg viewBox="0 0 36 36" fill="currentColor" stroke="#543e25" stroke-width="2"><path fill="none" d="M4 8L32 30M32 8L4 30M2 19H34M13 1L18 9L23 1"/><ellipse cx="18" cy="20" rx="10" ry="13"/><path d="M18 8V33"/></svg>')+'</span>';
   return image+'<b>'+n.toLocaleString()+'</b>';

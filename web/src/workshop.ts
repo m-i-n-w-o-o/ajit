@@ -1,3 +1,4 @@
+import {enabled} from "./itemDistribution";
 import {blank,cellAt,edge,key,names,price,stair,STEPS,valid,type Layout} from "./decor";
 import {finished,legacyCells} from "./grid";
 import type {Family,FamilyState} from "./family";
@@ -20,6 +21,9 @@ export class Workshop{
   private turn=0;
   private step=1;
   constructor(private fam:()=>Family,private buy:(value:number)=>boolean,private save:()=>void){
+    window.addEventListener("distributionchange",()=>{
+      if(this.d.open&&this.d.querySelector(".catalogue"))this.shop(this.d.querySelector(".inner")?1:0);
+    });
     this.d.id="studio";document.body.append(this.d);
   }
   private open(html:string,click:(b:DOMStringMap)=>void){
@@ -31,7 +35,10 @@ export class Workshop{
     if(!this.d.open)this.d.showModal();
   }
   shop(tab=0,focus=tab*12){
-    const items=names.map((name,id)=>Math.floor(id/12)===tab?
+    const available=(id:number)=>Math.floor(id/12)===tab&&enabled("d:"+id,"shop");
+    if(!available(focus))focus=names.findIndex((_,id)=>available(id));
+    if(focus<0)return this.open(tabs(["외벽 · 계단","실내 가구"],tab)+"<p>판매 중인 상품이 없어요.</p>",b=>this.shop(+b.tab!));
+    const items=names.map((name,id)=>available(id)?
       '<button data-item="'+id+'" title="'+name+'" aria-pressed="'+(focus===id)+'">'+art(id)+'</button>':"").join("");
     this.open(tabs(["외벽 · 계단","실내 가구"],tab)+'<div class="catalogue">'+items+'</div><aside>'+art(focus)+
       '<strong>'+names[focus]+'</strong><small>보유 '+(this.stock[focus]||0)+'개 · '+won(price(focus))+'</small><button data-buy>구매</button>'+
@@ -40,7 +47,7 @@ export class Workshop{
       if(b.item!==undefined)return this.shop(tab,+b.item);
       const n=b.bulk!==undefined?20:1,total=n*price(focus);
       choose(names[focus]+" "+n+"개 · "+won(total)+"에 구매할까요?",["취소","구매"],i=>{
-        if(i!==1||!this.buy(total))return;
+        if(i!==1||!available(focus)||!this.buy(total))return;
         this.stock[focus]=(this.stock[focus]||0)+n;this.save();this.shop(tab,focus);
       });
     });

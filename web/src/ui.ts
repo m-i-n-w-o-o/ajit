@@ -52,9 +52,10 @@ export class GameUI {
     this.root.innerHTML = this.template();
     this.joystick = this.root.querySelector("#joystick")!;
     this.knob = this.root.querySelector("#joystick-knob")!;
+    window.addEventListener("distributionchange",()=>{if(this.current==="shop")this.openPanel("shop")});
     this.bind();
     this.renderChat();
-    this.setChatSize(0);
+    this.setChatSize(Number(localStorage.getItem("ajit.chat.size"))||0);
   }
 
   private template(): string {
@@ -110,10 +111,13 @@ export class GameUI {
 
       <section id="chat-dock" class="chat-dock" data-size="0" aria-label="실시간 채팅">
         <nav><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
+        <input type="range" id="chat-shade" aria-label="채팅 배경 불투명도" min="0" max="100"><output id="chat-percent"></output>
+        <button id="chat-hide">감추기</button>
         <button id="chat-dock-handle" class="chat-dock-handle" aria-label="채팅창 크기 조절">
           <span class="chat-dock-grip"></span><span class="chat-dock-title">채팅</span><span id="chat-dock-size" class="chat-dock-size">작게</span><span class="chat-dock-chevron">▾</span>
         </button>
         </nav>
+        <button id="chat-show">채팅 열기</button>
         <div id="chat-dock-log" class="chat-dock-log" aria-live="polite"></div>
         <form id="chat-dock-form" class="chat-dock-form">
           <input id="recipient" placeholder="받는 닉네임" aria-label="귓속말 대상" maxlength="8" hidden>
@@ -221,6 +225,23 @@ export class GameUI {
       this.root.querySelector<HTMLInputElement>("#recipient")!.hidden=this.room!=="귓속말";
       this.renderChat();
     };
+    const chat=this.root.querySelector<HTMLElement>("#chat-dock")!;
+    const slider=chat.querySelector<HTMLInputElement>("#chat-shade")!;
+    const fold=(hidden:boolean)=>{
+      chat.classList.toggle("folded",hidden);
+      localStorage.setItem("ajit.chat.hidden",String(hidden));
+      if(!hidden)this.renderChat();
+    };
+    chat.querySelector<HTMLButtonElement>("#chat-hide")!.onclick=()=>fold(true);
+    chat.querySelector<HTMLButtonElement>("#chat-show")!.onclick=()=>fold(false);
+    fold(localStorage.getItem("ajit.chat.hidden")==="true");
+    slider.value=localStorage.getItem("ajit.chat.alpha")??"14";
+    const tint=()=>{
+      chat.style.setProperty("--shade",String(+slider.value/100));
+      this.setText("#chat-percent",slider.value+"%");
+      localStorage.setItem("ajit.chat.alpha",slider.value);
+    };
+    slider.oninput=tint;tint();
     // Tap to cycle or drag between the three reading heights.
     const handle = this.root.querySelector<HTMLButtonElement>("#chat-dock-handle")!;
     let drag: { id: number; y: number; from: number; moved: boolean } | null = null;
@@ -261,6 +282,7 @@ export class GameUI {
     const dock = this.root.querySelector<HTMLElement>("#chat-dock");
     if (!dock) return;
     dock.dataset.size = String(this.chatSize);
+    localStorage.setItem("ajit.chat.size",dock.dataset.size);
     this.setText("#chat-dock-size", CHAT_SIZES[this.chatSize]);
     dock.querySelector("button#chat-dock-handle")!.setAttribute("aria-label","채팅 크기 · "+CHAT_SIZES[this.chatSize]);
     const log = this.root.querySelector<HTMLElement>("#chat-dock-log");

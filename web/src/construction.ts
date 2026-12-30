@@ -2,7 +2,7 @@ import {brickIcon} from "./clay";
 import {sound} from "./sound";
 import * as T from "three";
 import {bricks,goods,type Kind} from "./economy";
-import {lintel,MAX_LAYERS,DX,DY,snapCell,FINE_X,FINE_Z,footprint,LAYER,floorY,legacyCells,snapped,center} from "./grid";
+import {above,lintel,TURN,supported,address,eachTile,MAX_LAYERS,DX,DY,snapCell,FINE_X,FINE_Z,footprint,LAYER,floorY,legacyCells,snapped,center} from "./grid";
 import {TEMP_DEV_CONTROLS,finishes,type Family} from "./family";
 import type {AjitWorld} from "./world";
 
@@ -16,15 +16,8 @@ const dimensions=[FINE_X,MAX_LAYERS,FINE_Z];
 const size=new T.Vector3(DX/4,DY,DX/4);
 const aim=new T.Vector2();
 const bounds=new T.Box3(new T.Vector3(),new T.Vector3(...dimensions));
-const address=(x:number,y:number,z:number)=>(y*FINE_Z+z)*FINE_X+x;
-
-function eachTile(id:number,fn:(key:number)=>void){
-  const b=footprint(id);
-  for(let i=b.x;i<b.x+b.w;i++)for(let j=b.z;j<b.z+b.d;j++)fn(address(i,b.y,j));
-}
-
 // Ray traversal follows the same quarter-brick cuts as the visible courses.
-function traceGrid(ray:T.Ray,tiles:Map<number,number>){
+function traceGrid(ray:T.Ray,tiles:Map<number,number>,rotate:boolean){
   const p=ray.origin.clone();
   if(!bounds.containsPoint(p)&&!ray.intersectBox(bounds,p))return;
   const d=ray.direction.toArray(),step=d.map(Math.sign);
@@ -36,11 +29,10 @@ function traceGrid(ray:T.Ray,tiles:Map<number,number>){
     const [x,y,z]=cell;
     const hit=tiles.get(address(x,y,z));
     if(hit!==undefined){
-      // Keep the logical support column when hitting the top face.
-      const target=entry===1&&step[1]<0?hit+LAYER:previous;
-      return {hit,target:target>=MAX_LAYERS*LAYER?-1:target};
+      return {hit,target:entry===1&&step[1]<0?above(hit,rotate):previous};
     }
     previous=snapCell(x,y,z);
+    if(previous>=0&&rotate)previous+=TURN;
     entry=next.indexOf(Math.min(...next));
     if(entry===1&&y===0&&step[1]<0)return {hit:-1,target:previous};
     cell[entry]+=step[entry];
@@ -60,6 +52,7 @@ export class Construction {
   private target=-1;
   private hit=-1;
   private kind=bricks[0];
+  private rotated=false;
   private armed=false;
   private mode:"place"|"replace"|"remove"="place";
   private plot="";
@@ -76,8 +69,8 @@ export class Construction {
       <button data-op="clear">[임시] 가상 건물 삭제</button>
       ${finishes.map(([name,color],i)=>`<button data-finish="${i}" aria-label="${name}" title="${name}" style="background:${color}"></button>`).join("")}
       <button data-op="fill">[임시] 1층 완공 테스트</button></aside>`:"";
-    this.bar.innerHTML=tools+'<header><output></output><button data-op="place">쌓기</button><button data-op="replace">교체</button><button data-op="remove">삭제</button></header><div>'+
-      bricks.map((k,i)=>`<button data-kind="${i}">${brickIcon(goods[k][2],i<3)}<span></span></button>`).join("")+'</div>';
+    this.bar.innerHTML=tools+'<header><output></output><button data-op="turn">회전 90°</button><button data-op="place">쌓기</button><button data-op="replace">교체</button><button data-op="remove">삭제</button></header><div>'+
+      bricks.map((k,i)=>`<button data-kind="${i}">${brickIcon(goods[k][2],i===0)}<span></span></button>`).join("")+'</div>';
     document.querySelector("#overlay")!.append(this.marker,this.bar);
     this.bar.onclick=e=>{
       const button=(e.target as Element).closest("button");
@@ -87,6 +80,14 @@ export class Construction {
       if(TEMP_DEV_CONTROLS){
         if(op==="clear"||op==="fill")return this.family.testBuilding(op);
         if(finish!==undefined)return this.family.testBuilding("paint",this.family.state.finish===+finish?undefined:+finish);
+      }
+      if(op==="turn"&&this.mode==="place"){
+        this.rotated=!this.rotated;
+        if(this.lastView){
+          this.marker.hidden=true;
+          this.update(this.lastView.camera,this.lastView.player,true);
+        }
+        return;
       }
       if(op==="remove"||op==="replace"||op==="place"){
         this.mode=op;this.refresh();return;
@@ -115,9 +116,7 @@ export class Construction {
     this.marker.hidden=true;
     this.bar.classList.remove("open");
   }
-  private supported(id:number){
-    return id>=0&&id<LAYER*MAX_LAYERS&&(id<LAYER||lintel(id)||this.index.has(id-LAYER));
-  }
+  private lastView?:{camera:T.PerspectiveCamera;player:T.Vector3};
   update(camera:T.PerspectiveCamera,player:T.Vector3,building:boolean){
     const plot=this.family.plot;
     if(!building||!plot||!this.family.canBuild){
@@ -130,7 +129,8 @@ export class Construction {
     const ray=this.ray.ray;
     ray.origin.sub(new T.Vector3(plot.x,floorY,plot.z)).divide(size).add(new T.Vector3(FINE_X/2,0,FINE_Z/2));
     ray.direction.divide(size).normalize();
-    const result=traceGrid(ray,this.tiles);
+    this.lastView={camera,player};
+    const result=traceGrid(ray,this.tiles,this.rotated);
     let target=result?.target??-1;
     const hit=result?.hit??-1;
     let status="";
@@ -155,6 +155,8 @@ export class Construction {
     this.bar.classList.toggle("open",visible);
     this.world.house.showRoof(!visible);
     const replacing=this.mode!=="place";
+    const turn=this.bar.querySelector<HTMLButtonElement>("[data-op=turn]")!;
+    turn.disabled=replacing;turn.setAttribute("aria-pressed",String(this.rotated));
     const preview=replacing?this.hit:this.target;
     this.ghost.visible=visible&&preview>=0;
     if(!visible||!plot)return;
@@ -186,8 +188,8 @@ export class Construction {
     }
     if(this.status)return this.status;
     if(this.target<0)return "바닥이나 벽돌을 조준하세요";
-    if(!this.supported(this.target))return "바로 아래에 벽돌이 필요해요";
-    return this.armed?(1+Math.floor(this.target/LAYER))+"단 · 탭하여 쌓기":"벽돌을 선택하세요";
+    if(!supported(this.target,this.tiles))return "바로 아래에 벽돌이 필요해요";
+    return this.armed?(1+footprint(this.target).y)+"단 · 탭하여 쌓기":"벽돌을 선택하세요";
   }
   tap(){
     if((this.armed||this.mode==="remove")&&this.bar.classList.contains("open"))this.commit(this.mode);
@@ -197,12 +199,18 @@ export class Construction {
     const id=op==="place"?this.target:this.hit,i=this.index.get(id);
     if(!this.family.ownsPlot()||s.plot!==this.plot||!this.bar.classList.contains("open"))return;
     if(op==="place"){
-      if(Math.floor(id/LAYER)>=32*(this.family.floors+1))return this.inventory.notify("아래층 외벽 32단을 먼저 완성하세요");
-      if(!this.ghost.visible||!this.supported(id)||i!==undefined||this.status)
+      if(footprint(id).y>=32*(this.family.floors+1))return this.inventory.notify("아래층 외벽 32단을 먼저 완성하세요");
+      if(!this.ghost.visible||!supported(id,this.tiles)||i!==undefined||this.status)
         return this.inventory.notify(this.status||"쌓을 수 없는 칸이에요");
     }else if(i===undefined)return this.inventory.notify(this.prompt());
     if(op==="remove"&&i!==undefined){
-      if(this.index.has(id+LAYER)&&!lintel(id+LAYER))return this.inventory.notify("위쪽 벽돌부터 삭제하세요");
+      const above=new Set<number>();
+      eachTile(id,key=>{
+        const upper=this.tiles.get(key+FINE_X*FINE_Z);
+        if(upper!==undefined)above.add(upper);
+      });
+      if(footprint(id).y===16)for(const k of this.index.keys())if(lintel(k))above.add(k);
+      if([...above].some(k=>!supported(k,this.tiles,id)))return this.inventory.notify("위쪽 벽돌부터 삭제하세요");
       s.cells??=legacyCells(s.wall.length);s.cells.splice(i,1);
       s.wall=s.wall.slice(0,i)+s.wall.slice(i+1);this.family.save();return;
     }

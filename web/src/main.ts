@@ -1,3 +1,4 @@
+import {byKey,enabled,mineReward,pool,type Item} from "./itemDistribution";
 import {serverFor} from "./servers";
 import {Market,fresh,positive,type Person} from "./market";
 import {Neighbours} from "./peers";
@@ -17,7 +18,7 @@ import {Construction} from "./construction";
 import {TownMap} from "./map";
 import {wardrobe,samples,hasWings,operatorIds,canUse} from "./wardrobe";
 import {miningRoute} from "./navigation";
-import {HITS_PER_HOUR,bricks,drop,goods,won,expansionPrices} from "./economy";
+import {HITS_PER_HOUR,bricks,goods,won,expansionPrices} from "./economy";
 import * as THREE from "three";
 import { ChibiCharacter, type EmoteName, type Gender } from "./character";
 import { InputController } from "./input";
@@ -52,13 +53,15 @@ const handlers: UIHandlers = {
   onShop:host=>{
     const full=host.querySelector<HTMLCanvasElement>("#mannequin");
     if(full&&game)game.market?.preview(full);
-const stock=host.querySelector<HTMLElement>("#supplies");if(stock&&game){
-    game.market.shop(stock);game.ropeShop(stock);
+    const stock=host.querySelector<HTMLElement>("#supplies");if(stock&&game){
+    if(!enabled("family","shop"))stock.querySelector('[data-action="fam"]')?.remove();
+    game.market.shop(stock);game.ropeShop(stock);game.extraShop(stock);
     const f=game.family;
-    if(f.leader&&f.state.created){
+    if(f.leader&&f.state.created&&(enabled("rename","shop")||game.renamePass)){
       const b=document.createElement("button");b.disabled=!!f.state.familyNameChangeCount;
       b.textContent=b.disabled?"팸명 변경권 · 유료 전용":"팸명 변경권 · 50,000원";
-      b.onclick=()=>{if(game?.canVisit("shop")){f.rename();ui.openPanel("shop")}};stock.prepend(b);
+      if(game.renamePass&&!b.disabled)b.textContent="팸명 변경권 사용";
+      b.onclick=()=>{if(game?.canVisit("shop")){game.useRename();ui.openPanel("shop")}};stock.prepend(b);
     }
   }void game?.fitting.thumbnails(host)},
   onSample:id=>game?.tryOn(id),
@@ -196,7 +199,7 @@ class AjitGame {
   }
 
   private royalSet(){
-    if(!this.canVisit("shop")||!operatorIds.every(id=>canUse(id)))return;
+    if(!this.canVisit("shop")||!operatorIds.every(id=>canUse(id)&&direct(id)))return;
     for(const id of operatorIds){
       const {slot,name}=samples[id];
       if(!this.outfit.owned.includes(id))this.outfit.owned.push(id);
@@ -388,7 +391,7 @@ class AjitGame {
     this.starterBricks=!!profile.starterBricks;
     if(TEMP_DEV_CONTROLS&&!this.starterBricks){
       // One grant per region. Never overwrite a full bag or replenish spent bricks on reload.
-      for(const kind of bricks){
+      for(const kind of bricks.filter(k=>enabled(k,"admin")&&isAdmin())){
         const stack=this.pack.find(s=>s.kind===kind);
         if(stack)stack.amount+=1000;
         else this.pack.push({kind,amount:1000});
@@ -397,6 +400,11 @@ class AjitGame {
     }
     if(TEMP_DEMO_USERS)this.demo=new DemoUsers(this.world);
     this.family=new Family(profile,this.world.plots,{
+      grant:key=>{
+        if(!isAdmin()||!enabled(key,"admin"))return;
+        const item=byKey.get(key)!;this.receive(item);this.applyGear();
+        ui.toast(item.name+" 지급 완료");
+      },
       camera:()=>this.resetCamera(),exchange:tab=>this.market.open(tab),
       balance:()=>this.money,report:()=>ui.openPanel("report"),credit:amount=>this.money+=amount,nearEstate:()=>this.canVisit("estate"),
       pay:(n=50000)=>{if(this.money<n)return false;this.money-=n;return true},
@@ -415,7 +423,7 @@ class AjitGame {
     });
     this.syncFamily();
     this.outfit=wardrobe(profile.wardrobe);
-    if(profile.tool==="초급 곡괭이"&&this.outfit.selected[2]<0){
+    if(enabled("i:"+starterTool,"admin")&&isAdmin()&&profile.tool==="초급 곡괭이"&&this.outfit.selected[2]<0){
       if(!this.outfit.owned.includes(starterTool))this.outfit.owned.push(starterTool);
       this.outfit.selected[2]=starterTool;
     }
@@ -512,7 +520,10 @@ class AjitGame {
       }
       this.cool=2;
     };
-    this.market=new Market(region,{near:id=>this.nearby(id),
+    this.market=new Market(region,{misc:()=>({
+        rope:this.ropes,family:Number(this.family.state.ticket),hoe:1,
+        ...Object.fromEntries(this.work.stock.flatMap((n,i)=>n?[["d:"+i,n]]:[]))
+      }),receive:key=>this.receive(byKey.get(key)!),near:id=>this.nearby(id),
       thumbnails:host=>void this.fitting.thumbnails(host),seatLabel:this.seatLabel,board:id=>this.board(id),person:this.person,demos:()=>[...this.demo?.people??[],...this.neighbours?.people??[]],
       pack:this.pack,collection:this.collection,balance:()=>this.money,pay:n=>this.money+=n,
       shop:()=>this.canVisit("shop",false),save:()=>{
@@ -533,6 +544,7 @@ class AjitGame {
     const [cmd,a="",b=""]=line.slice(1).trim().split(/\s+/);
     const n=Number(a),amount=Number(b),bad=()=>ui.toast("입력값을 확인하세요 · /도움말");
     const give=(id:number)=>{
+      if(!enabled("i:"+id,"admin"))return;
       if(!this.outfit.owned.includes(id))this.outfit.owned.push(id);
       const slot=samples[id].slot;this.outfit.selected[slot]=id;this.equipped[slot]=true;
       if(slot===2)this.activeTool=samples[id].name;
@@ -540,18 +552,18 @@ class AjitGame {
     if(cmd==="돈"&&positive(n))this.money+=n;
     else if(cmd==="레벨"&&positive(n)){this.level=n;this.xp=(n-1)*20}
     else if(cmd==="속도"&&n>0&&n<=10)this.speedMultiplier=n;
-    else if((cmd==="상자"||cmd==="행운상자")&&/^\+?[1-5]$/.test(a)&&positive(amount))this.collection.boxes[n-1]+=amount;
+    else if((cmd==="상자"||cmd==="행운상자")&&/^\+?[1-5]$/.test(a)&&positive(amount)&&enabled("b:"+n,"admin"))this.collection.boxes[n-1]+=amount;
     else if(["벽돌","광물","상점재고"].includes(cmd)){
       const aliases:Record<string,ResourceKind>={점토:"brick",빨간:"brick",황금:"gold",풀:"ginseng",곤충:"bug",희귀곤충:"beetle",희귀풀:"ginseng",돌:"stone"};
       const pool=cmd==="광물"?kinds.filter(k=>!bricks.includes(k)):bricks;
-      const keys=pool.filter(k=>a==="전체"||k===a||aliases[a]===k||goods[k][0].replaceAll(" ","").startsWith(a));
+      const keys=pool.filter(k=>enabled(k,"admin")).filter(k=>a==="전체"||k===a||aliases[a]===k||goods[k][0].replaceAll(" ","").startsWith(a));
       if(!keys.length||!a||!b||!(positive(amount)||cmd==="상점재고"&&amount===0))return bad();
       if(cmd==="상점재고"){void this.market.adminStock(keys,amount);return}
       for(const kind of keys){
         const s=this.pack.find(s=>s.kind===kind);
         if(s)s.amount+=amount;else this.pack.push({kind,amount});
       }
-    }else if(cmd==="아이템"&&a&&samples[n]&&positive(b?amount:1)&&amount<=1000){
+    }else if(cmd==="아이템"&&a&&samples[n]&&enabled("i:"+n,"admin")&&positive(b?amount:1)&&amount<=1000){
       for(let i=0;i<(b?amount:1);i++)this.outfit.owned.push(n);
     }else if(cmd==="날개")give(operatorIds.find(i=>samples[i].slot===5)!);
     else if(cmd==="운영자세트")operatorIds.forEach(give);
@@ -590,7 +602,7 @@ class AjitGame {
     for(const item of ["bug","herb"]){
       if(Math.random()>=FIELD_PER_HOUR*dt/3600)continue;
       const kind=item==="bug"?insects[Math.floor(Math.random()*insects.length)]:"ginseng";
-      if(this.addResource(kind,1)){ui.setMessage(goods[kind][0]+" 채집");this.updateUI()}
+      if(enabled(kind,"mine")&&this.addResource(kind,1)){ui.setMessage(goods[kind][0]+" 채집");this.updateUI()}
     }
   }
   sendChat(message: string): void {
@@ -766,11 +778,45 @@ class AjitGame {
   private tied=false;
   private rope=new Rope();
   private anchor=new THREE.Vector3();
+  get renamePass(){return !!this.collection.extras?.rename}
+  useRename(){
+    const f=this.family;
+    const old=f.state.familyNameChangeCount;
+    f.rename(this.renamePass);
+    if(this.renamePass&&!old&&f.state.familyNameChangeCount){this.collection.extras!.rename--;this.updateUI()}
+  }
+  private receive(item:Item){
+    const k=item.key,n=Number(k.slice(2));
+    if(k==="rope")this.ropes++;
+    else if(k.startsWith("d:"))this.work.stock[n]=(this.work.stock[n]||0)+1;
+    else if(k.startsWith("i:"))this.outfit.owned.push(n);
+    else if(k.startsWith("b:"))this.collection.boxes[n-1]++;
+    else if(k==="family"){this.family.personal.ticket=true;this.family.save()}
+    else if(Object.hasOwn(goods,k)){
+      const stack=this.pack.find(s=>s.kind===k);
+      if(stack)stack.amount++;else this.pack.push({kind:k as ResourceKind,amount:1});
+    }else{
+      const extras=this.collection.extras??={};extras[k]=(extras[k]||0)+1;
+    }
+  }
+  extraShop(host:HTMLElement){
+    for(const i of pool("shop",isAdmin())){
+      const k=i.key;
+      if(k.startsWith("i:")||k.startsWith("d:")||bricks.includes(k as ResourceKind)||["rope","family","rename"].includes(k))continue;
+      const b=document.createElement("button");b.textContent=i.name+" · "+won(i.cost);b.dataset.itemKey=k;
+      b.onclick=()=>choose(i.name+" 1개 · "+won(i.cost)+"에 구매할까요?",["취소","구매"],j=>{
+        if(j!==1||!enabled(k,"shop")||!this.canVisit("shop"))return;
+        if(this.money<i.cost)return ui.toast("원화가 부족해요");
+        this.receive(i);this.money-=i.cost;this.updateUI();ui.toast(i.name+" 구매 완료");
+      });host.append(b);
+    }
+  }
   ropeShop(host:HTMLElement){
+    if(!enabled("rope","shop"))return;
     const b=document.createElement("button");b.className="buy-rope";
     b.innerHTML='<span class="coil"></span>암벽 로프 · 2,000원　보유 '+this.ropes;
     b.onclick=()=>choose("암벽 로프 1개를 2,000원에 구매할까요?",["취소","구매"],i=>{
-      if(i!==1||!this.canVisit("shop"))return;
+      if(i!==1||!enabled("rope","shop")||!this.canVisit("shop"))return;
       if(this.money<2000)return ui.toast("원화가 부족해요");
       this.money-=2000;this.ropes++;this.updateUI();
     });host.prepend(b);
@@ -810,7 +856,7 @@ class AjitGame {
     this.money-=n;return true;
   },()=>this.updateUI());
   private impactAt=Infinity;
-  private pending:ResourceStack|null=null;
+  private pending:Item|null=null;
 
   private miningNode:THREE.Group|null=null;
 
@@ -873,6 +919,7 @@ class AjitGame {
       return;
     }
     const delay=3600000/HITS_PER_HOUR/(1+(this.bonus(2)+(this.fullSet?10:0))/100);
+    if(this.pending&&!enabled(this.pending.key,"mine"))this.pending=null;
     if(!this.pending){
       if(now>=this.lastMineAt+delay&&this.impactAt===Infinity){
         this.lastMineAt=now;this.impactAt=now+480;
@@ -885,16 +932,19 @@ class AjitGame {
       sound.effect("mine");
       if(--this.strikes>0)return;
       this.strikes=8+Math.floor(Math.random()*3);
-      this.pending={kind:drop(),amount:1};
+      this.pending=mineReward(isAdmin())??null;
+      if(!this.pending){this.stopMining();ui.toast("현재 채굴할 아이템이 없어요");return}
     }
-    const {kind,amount}=this.pending;
-    if(this.room(kind)<amount){this.stopMining();ui.toast("가방을 비운 뒤 암벽을 탭해 받아 주세요.");return}
-    this.addResource(kind,amount);this.pending=null;
-
+    const reward=this.pending,k=reward.key as ResourceKind;
+    if(Object.hasOwn(goods,k)){
+      if(!this.room(k)){this.stopMining();ui.toast("가방을 비운 뒤 암벽을 탭해 받아 주세요.");return}
+      this.addResource(k,1);
+      if(k==="gold"||k==="crystal")ui.mineral(this.nickname,reward.name);
+      if(goods[k][1]>=6000)ui.celebrate(this.nickname,reward.name);
+    }else this.receive(reward);
+    this.pending=null;
     this.xp++;this.level=1+Math.floor(this.xp/20);
-    ui.setMessage(goods[kind][0]+" × "+amount+" · XP +1");
-    if(kind==="gold"||kind==="crystal")ui.mineral(this.nickname,goods[kind][0]);
-    if(goods[kind][1]>=6000)ui.celebrate(this.nickname,goods[kind][0]);
+    ui.setMessage(reward.name+" × 1 · XP +1");
     this.updateUI();
   }
 

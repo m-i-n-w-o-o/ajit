@@ -13,6 +13,7 @@ const release={
 };
 
 export default defineConfig(({ mode }) => ({
+  build:{rollupOptions:{input:["index.html","item-manager.html"]}},
   define: { AVAILABLE_MODELS: JSON.stringify(readdirSync("public/assets")), AJIT_RELEASE:JSON.stringify(release) },
   plugins:[{name:"ajit-version",generateBundle(){
     this.emitFile({type:"asset",fileName:"version.json",source:JSON.stringify(release)});

@@ -149,3 +149,11 @@
 #overlay.building .toast{top:62px;bottom:auto;z-index:11}
 #overlay.indoors #exit-room{right:var(--right)}
 #room-fade:not([hidden]){position:fixed;inset:0;display:grid;place-items:center;pointer-events:auto;z-index:50;background:var(--paper);color:var(--ink);font:750 16px system-ui}
+
+#overlay #chat-dock{background:rgba(44,33,21,var(--shade));backdrop-filter:blur(calc(var(--shade)*14px));-webkit-backdrop-filter:blur(calc(var(--shade)*14px))}
+#overlay #chat-dock.folded{width:auto;height:auto;min-height:0;background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0}
+#overlay #chat-dock.folded>:not(#chat-show),#chat-dock:not(.folded) #chat-show{display:none}
+#chat-dock #chat-shade{min-width:24px;flex:1;width:0;accent-color:var(--moss);padding:0;height:26px}
+#chat-percent{color:#fff;font:700 10px system-ui;text-shadow:0 1px 3px #291909,0 0 2px #27160a}
+#chat-dock #chat-hide,#chat-dock #chat-show{white-space:nowrap}
+#brick-tray header [data-op=turn]{padding:2px 7px;white-space:nowrap}

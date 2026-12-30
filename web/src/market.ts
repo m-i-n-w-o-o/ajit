@@ -1,13 +1,14 @@
+import {enabled,boxReward,byKey} from "./itemDistribution";
 import {relief} from "./folderIcons";
 import {icon,picture} from "./inventory";
 import {sections,catalog,chest,cost} from "./catalog";
-import {bricks,goods,kinds,recipes,insects,WING_RATE,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
-import {samples,sets,tierFor,wingIds,operatorIds,completedSet,isAdmin,type Wardrobe} from "./wardrobe";
+import {bricks,goods,kinds,recipes,insects,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
+import {samples,wingIds,operatorIds,completedSet,isAdmin,type Wardrobe} from "./wardrobe";
 import type {ResourceStack} from "./types";
 import "./market.css";
 
 export type Person={store?:string;id:string;name:string;gender:"male"|"female";level:number;family:string;gear:Wardrobe};
-export type Collection={boxes:number[];seen:number[];friends:string[]};
+export type Collection={extras?:Record<string,number>;boxes:number[];seen:number[];friends:string[]};
 export const fresh=():Collection=>({boxes:[0,0,0,0,0],seen:[],friends:[]});
 export const commands=[
  "돈 <금액>","벽돌 <종류|전체> <수량>","광물 <종류|전체> <수량>","행운상자 <+1~+5> <수량>","아이템 <id> [수량]",
@@ -29,12 +30,7 @@ const add=(to:Items,from:Items,sign=1)=>{
   for(const [k,n] of Object.entries(from))to[k]=(to[k]??0)+sign*n;
 };
 const check=(ok:unknown,msg="수량 또는 금액을 확인하세요")=>{if(!ok)throw Error(msg)};
-const choice=<T>(a:T[])=>a[Math.floor(Math.random()*a.length)];
-export function draw(tier:number){
-  if(tier===5&&Math.random()<WING_RATE)return choice(wingIds);
-  return choice(choice(sets.filter(s=>tierFor(s.number)===tier)).ids);
-}
-type Hooks={near:(id:string)=>boolean;
+type Hooks={misc:()=>Items;receive:(key:string)=>void;near:(id:string)=>boolean;
   thumbnails:(host:HTMLElement)=>void;
   seatLabel:(id:string)=>string;board:(id:string)=>void;person:()=>Person;demos:()=>Person[];pack:ResourceStack[];collection:Collection;
   balance:()=>number;pay:(delta:number)=>void;shop:()=>boolean;save:()=>void;
@@ -90,6 +86,9 @@ export class Market{
       if(b.mail[this.me])void this.run(()=>{},false);
       if(this.dialog.open&&["거래","친구","경매장"].includes(this.tab)&&!this.dialog.querySelector("fieldset[data-dirty]"))this.render(b);
     });
+    window.addEventListener("distributionchange",()=>{
+      if(this.dialog.open&&["도감","행운상자"].includes(this.tab))this.render(this.read());
+    });
     void this.run(()=>{},false);
   }
   private read():Board{return JSON.parse(localStorage.getItem(this.key)??"null")??empty()}
@@ -111,6 +110,7 @@ export class Market{
     for(const [k,n] of Object.entries(items)){
       if(!n)continue;
       if(k==="cash")h.pay(n);
+      else if(byKey.has(k)&&!k.startsWith("i:")&&!k.startsWith("b:")&&!Object.hasOwn(goods,k))h.receive(k);
       else if(k.startsWith("b:"))h.collection.boxes[+k.slice(2)-1]+=n;
       else if(k.startsWith("i:")){
         const id=+k.slice(2),slot=samples[id].slot;
@@ -193,13 +193,14 @@ export class Market{
   preview(canvas:HTMLCanvasElement){this.h.portrait(this.h.person(),canvas)}
   shop(host:HTMLElement){
     const b=this.read(),div=document.createElement("section");div.className="stock";
-    div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(goods[k][1]),!b.stock[k])).join("");
+    div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop")).map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(goods[k][1]),!b.stock[k])).join("");
     div.onclick=e=>{const k=(e.target as HTMLElement).dataset.do;if(k)void this.stock(k as Kind,-1)};
     host.prepend(div);
   }
   stock(k:Kind,n:1|-1){
     return this.run((b,d)=>{
       check(this.h.shop()&&kinds.includes(k),"상점에 가까이 가세요");
+      if(n<0)check(enabled(k,"shop"),"판매가 중단됐어요");
       if(bricks.includes(k)){
         b.stock[k]=(b.stock[k]??0)+n;check(b.stock[k]>=0,"재고가 없어요");
       }else check(n===1);
@@ -242,13 +243,13 @@ export class Market{
     let body="";
     if(tab==="행운상자")body=recipes.map((r,i)=>{
       const recipe=cost(i);
-      return '<article class="reward">'+chest(i)+'<strong>+'+(i+1)+' 행운상자 · '+c.boxes[i]+'개</strong><p>'+recipe+'</p>'+button("craft:"+i,"교환")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
+      return '<article class="reward">'+chest(i)+'<strong>+'+(i+1)+' 행운상자 · '+c.boxes[i]+'개</strong><p>'+recipe+'</p>'+(enabled("b:"+(i+1),"shop")?button("craft:"+i,"교환"):"")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
     }).join("");
     if(tab==="장비")body="<p>8부위 세트 · 이동 +8% / 채굴 +10% "+(completedSet(me.gear)?"적용 중":"")+"</p>"+owned.map(id=>{
       const item=samples[id],slot=item.slot,active=me.gear.equipped[slot]&&me.gear.selected[slot]===id;
       return button("wear:"+id,item.name+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),item.gender!=="unisex"&&item.gender!==me.gender);
     }).join("")||"";
-    if(tab==="도감")body=catalog(this.section,all,me.gear,c.seen,me.gender);
+    if(tab==="도감")body=catalog(this.section,{...all,...c.extras,...h.misc()},me.gear,c.seen,me.gender);
     if(tab==="친구")body=this.people(b).map(p=>button("person:"+p.id,(c.friends.includes(p.id)?"♥ ":"")+p.name+" · Lv."+p.level)).join("")||"아직 만난 이웃이 없어요.";
     if((tab==="프로필"||tab==="내 프로필")&&peer)body='<div class="identity"><canvas class="full-body" width="320" height="320"></canvas><section><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3>"+esc(peer.family||"")+
       '<div class="worn">'+peer.gear.selected.map((id,i)=>peer.gear.equipped[i]&&id>=0?'<span title="'+esc(labelId(id))+'">'+picture("i:"+id,1)+'</span>':"").join("")+'</div>'+
@@ -359,6 +360,7 @@ export class Market{
     let announcement="";
     const success=await this.run((b,delta)=>{
       if(op==="craft"){
+        check(enabled("b:"+(id+1),"shop"),"교환이 중단됐어요");
         const inv=this.inventory();
         for(const [k,n] of Object.entries(recipes[id])){
           if(k!=="insects"){delta[k]=-n;continue}
@@ -373,10 +375,11 @@ export class Market{
         this.feedback="+"+(id+1)+" 행운상자 교환 완료";
       }else if(op==="open"){
         check(h.collection.boxes[id]>0);
-        const item=draw(id+1);
-        delta["b:"+(id+1)]=-1;delta["i:"+item]=1;
-        this.feedback=labelId(item)+" 획득";
-        if(wingIds.includes(item))announcement=h.person().name+"님이 +5 행운상자에서 "+labelId(item)+"을 획득했습니다!";
+        const reward=boxReward(id+1,isAdmin());
+        check(reward,"지금은 이 상자에 보상이 없어요");
+        delta["b:"+(id+1)]=-1;add(delta,{[reward.key]:1});
+        this.feedback=reward.name+" 획득";
+        if(reward.key.startsWith("i:")&&wingIds.includes(+reward.key.slice(2)))announcement=h.person().name+"님이 +5 행운상자에서 "+reward.name+"을 획득했습니다!";
       }else if(op==="list"){
         const item=read("lot"),price=+read("start"),buy=+read("buyout");
         check(item.startsWith("i:")&&this.inventory()[item]>0&&positive(price)&&positive(buy)&&buy>price);

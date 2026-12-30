@@ -12,15 +12,6 @@ export const kinds=Object.keys(goods) as Kind[];
 export const bricks:Kind[]=["brick","ochre","blue","marble","glass","crystal"];
 export const expansionPrices=[5000,15000,35000];
 export const won=(n:number)=>n.toLocaleString("ko-KR")+"원";
-export function drop():Kind {
- let roll=Math.floor(Math.random()*10000);
- for(const kind of kinds){
-   roll-=goods[kind][3];
-   if(roll<0)return kind;
- }
- throw Error("드롭 확률표 합계 오류");
-}
-
 export const HITS_PER_HOUR=1000;
 export const FIELD_PER_HOUR=.4;
 export const WING_RATE=.0004;

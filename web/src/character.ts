@@ -8,19 +8,8 @@ import * as THREE from "three";
 import {loadModel} from "./assets";
 
 export type CharacterAction = "fly" | "idle" | "walk" | "run" | "jump" | "mine" | "deposit" | "emote" | "sit";
-export type EmoteName = "wave" | "heart" | "bow" | "cry" | "angry" | "dance" | "sit";
-export type Gender = "male" | "female";
-
-export const EMOTES: Array<{ id: EmoteName; label: string; icon: string }> = [
-  { id: "wave", label: "손인사", icon: "👋" },
-  { id: "heart", label: "손하트", icon: "🫶" },
-  { id: "bow", label: "꾸벅", icon: "🙇" },
-  { id: "cry", label: "울기", icon: "😭" },
-  { id: "angry", label: "화내기", icon: "😠" },
-  { id: "dance", label: "춤추기", icon: "💃" },
-  { id: "sit", label: "앉기", icon: "🪑" },
-];
-
+export {EMOTES,type EmoteName,type Gender} from "./itemNames";
+import type {EmoteName,Gender} from "./itemNames";
 /** Height in metres after normalization of the skinned bind pose. */
 export const CHARACTER_HEIGHT = 2.1;
 

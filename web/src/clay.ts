@@ -19,6 +19,6 @@ export function brickIcon(color:string,holes:boolean){
     <path fill="${color}" d="m3 16 30-14 16 7v10L19 33 3 26Z"/>
     <path fill="#fff" fill-opacity=".24" d="m3 16 30-14 16 7-30 14Z"/>
     <path fill="#5e341d" fill-opacity=".19" d="M3 16l16 7v10L3 26Z"/>
-    ${holes?[0,1,2].map(i=>`<ellipse cx="${17+i*9}" cy="${16-4*i}" rx="3.3" ry="1.85" fill="#7b4732"/>`).join(""):'<path d="M24 24l20-10" stroke="#fff9"/>'}
+    ${holes?[0,1,2].map(i=>`<ellipse cx="${17+i*9}" cy="${16-4*i}" rx="1.85" ry="1.1" fill="#7b4732"/>`).join(""):'<path d="M24 24l20-10" stroke="#fff9"/>'}
   </svg>`;
 }

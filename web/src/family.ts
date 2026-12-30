@@ -1,3 +1,4 @@
+import {pool,enabled} from "./itemDistribution";
 import {plotPrefix,routeProfile,transferPlot} from "./servers";
 import {isAdmin} from "./wardrobe";
 import {sound} from "./sound";
@@ -37,7 +38,7 @@ export interface FamilyState {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={balance:()=>number;report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={grant:(key:string)=>void;balance:()=>number;report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -55,13 +56,14 @@ export class Family {
   get canBuild(){return this.leader||this.joined?.canBuild?.[this.nickname]===true}
   labels=["닉네임","팸명","업체명"]
   shown:boolean[]=JSON.parse(localStorage.getItem("ajit.names")??"[true,true,true]")
-  rename(){
+  rename(free=false){
+    if(!free&&!enabled("rename","shop"))return;
     if(!this.leader||!this.state.created||this.state.familyNameChangeCount||this.read()?.familyNameChangeCount)return;
-    const name=prompt("팸명 변경권 · 50,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
+    const name=prompt(free?"팸명 변경권 사용":"팸명 변경권 · 50,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
     if(!name)return;
     if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(name)||/운영|관리자|공식|안내원|admin|gm|시발|씨발|병신|개새끼/i.test(name)||
       this.duplicate(name)||this.plots.some(p=>this.ownerName(p).toLowerCase()===name.toLowerCase())||stores.some(s=>s.name===name))return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
-    if(confirm(name+"으로 변경할까요? 50,000원이 차감돼요.")&&this.hooks.pay()){
+    if(confirm(name+"으로 변경할까요?"+(free?"":" 50,000원이 차감돼요."))&&(free||this.hooks.pay())){
       Object.assign(this.state,{base:name,trade:false,familyNameChangeCount:1});this.save();
     }
   }
@@ -87,6 +89,9 @@ export class Family {
       ticket:false,plot:"",base:profile.nickname+"팸",trade:false,storeId:"",consentStatus:"off",
       approval:false,requests:[],members:[],wall:"",coupons:{}
     };
+    window.addEventListener("distributionchange",()=>{
+      if(this.dialog.open&&this.dialog.querySelector('[data-fam="idx-운영자"][aria-pressed=true]'))this.menu("운영자");
+    });
     this.personal.ownerName=this.nickname;this.personal.net=savedNet;
     this.migrate(this.personal);
     if(this.personal.plot)this.personal.created=true;
@@ -218,6 +223,14 @@ export class Family {
     const icons=["smile","group","book","settings","audio","network","key"];
     nav.innerHTML=Object.keys(panes).map((name,i)=>btn("idx-"+name,icon(icons[i])+name,name===tab)).join("");
     this.dialog.append(nav);
+    if(tab==="운영자"&&isAdmin()){
+      const host=this.dialog.querySelector("section")!;
+      const search=document.createElement("input"),list=document.createElement("div");
+      search.placeholder="운영자 지급 · 이름 또는 ID";host.append(search,list);
+      const refresh=()=>{list.innerHTML=pool("admin",true).filter(i=>(i.name+" "+i.key).includes(search.value.trim()))
+        .map(i=>row("reward-"+i.key,escapeText(i.name),"지급 · "+i.category+" · "+i.key)).join("")};
+      search.oninput=refresh;refresh();
+    }
     if(tab==="음량")this.dialog.querySelector("section")!.append(sound.controls());
   }
   private duplicate(name:string){
@@ -327,6 +340,7 @@ export class Family {
       '<article>부동산 공용 금고 · '+won(fund.balance)+' · 낙찰 '+fund.history.length+'건</article>'+btn("manage","팸 관리")+(isAdmin()?btn("settle","[운영자] 경매 마감"):""));
   }
   buy(confirmed=false){
+    if(!enabled("family","shop"))return;
     if(!this.state.created&&!this.state.ticket&&!confirmed&&!window.confirm("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
     if(!this.state.created&&!this.state.ticket&&this.hooks.pay()){
       this.state.ticket=true;this.save();
@@ -349,7 +363,7 @@ export class Family {
     if(!this.plot){
       this.occupancy();
       this.page("팸 관리",s.created?escapeText(s.base)+this.storageInfo()+btn("settings","팸 설정")+btn("estate","월간 부지 경매"):
-        (s.ticket?this.naming()+btn("create","팸 개설"):btn("buy","팸 만들기 구매권 · 50,000원"))+
+        (s.ticket?this.naming()+btn("create","팸 개설"):enabled("family","shop")?btn("buy","팸 만들기 구매권 · 50,000원"):"")+
         this.plots.filter(p=>p.ownerId).map(p=>'<button data-fam="join" data-id="'+p.id+'">'+escapeText(this.ownerName(p))+(this.snapshot(p)?.requests.includes(this.nickname)?" · 승인 대기":" · 가입")+'</button>').join(""));
       return;
     }
@@ -387,6 +401,11 @@ export class Family {
       if(!owner||owner.requests.includes(this.nickname)||owner.members.includes(this.nickname))return;
       (owner.approval?owner.requests:owner.members).push(this.nickname);
       localStorage.setItem(p.ownerId,JSON.stringify(owner));this.occupancy();this.hooks.sync();return this.manage();
+    }
+    if(id.startsWith("reward-")){
+      const key=id.slice(7);
+      if(isAdmin()&&enabled(key,"admin")){this.dialog.close();this.hooks.grant(key)}
+      return;
     }
     if(id==="report"){this.dialog.close();return this.hooks.report()}
     if(id.startsWith("label")){

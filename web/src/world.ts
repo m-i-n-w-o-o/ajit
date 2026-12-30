@@ -748,10 +748,11 @@ export class AjitWorld {
       outline.moveTo(-.38,-.19);outline.lineTo(.38,-.19);outline.lineTo(.38,.19);outline.lineTo(-.38,.19);outline.closePath();
       if(perforated)for(const x of [-.245,0,.245]){
         const hole=new THREE.Path();
-        hole.absarc(x,0,.105,0,Math.PI*2,true);
+        hole.absarc(x,0,.051,0,Math.PI*2,true);
         outline.holes.push(hole);
       }
-      const geometry=new THREE.ExtrudeGeometry(outline,{depth:.34,bevelEnabled:false,curveSegments:16});
+      const geometry=new THREE.ExtrudeGeometry(outline,{depth:perforated?.326:.34,
+        bevelEnabled:perforated,bevelThickness:.007,bevelSize:.006,bevelSegments:1,curveSegments:6});
       geometry.rotateX(-Math.PI/2).center();
       // Darken only the bore walls, preserving the top rim and exterior.
       const pos=geometry.attributes.position;
@@ -762,12 +763,27 @@ export class AjitWorld {
         for(let k=0;k<9;k++)colors.push(bore?.29:1);
       }
       geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-      return geometry;
+      if(!perforated)return geometry;
+      const cap=new THREE.PlaneGeometry(.73,.24).rotateX(-Math.PI/2).toNonIndexed();
+      cap.setAttribute("color",new THREE.Float32BufferAttribute(Array(18).fill(.085),3));
+      return mergeGeometries([geometry,cap,cap.clone().rotateX(Math.PI)]);
     };
     const solid=extrude(false),clay=extrude(true);
     for (const kind of bricks) {
-      const geometry=["brick","ochre","blue"].includes(kind)?clay:solid;
+      const geometry=kind==="brick"?clay:solid;
       const material=new THREE.MeshPhysicalMaterial({color:goods[kind][2],vertexColors:true,roughness:.83});
+      if(kind==="brick"){
+        const pixels=new Uint8Array(128*128*4);
+        for(let i=0;i<pixels.length;i+=4){
+          const grain=170+Math.floor(Math.random()*86);
+          pixels.set([grain,grain,grain,255],i);
+        }
+        const texture=new THREE.DataTexture(pixels,128,128);
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.repeat.set(3,3);texture.generateMipmaps=true;
+        texture.minFilter=THREE.LinearMipMapLinearFilter;texture.needsUpdate=true;
+        material.map=material.bumpMap=texture;material.bumpScale=.002;material.roughness=1;
+      }
       if(kind==="glass"||kind==="crystal"){
         Object.assign(material,{transparent:true,depthWrite:false,opacity:kind==="glass"?.47:.74,roughness:.1,clearcoat:1});
         if(kind==="crystal")material.emissive.set("#492665");

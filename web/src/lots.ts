@@ -86,7 +86,7 @@ export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceK
     cells.forEach((id,i)=>{
       const b=footprint(id),key=[b.x,b.z,b.w,b.d].join();
       const prev=columns.get(key);
-      columns.set(key,{id:Math.max(prev?.id??0,id),bottom:Math.min(prev?.bottom??Infinity,center(id).y-DY/2)});
+      columns.set(key,{id:prev&&footprint(prev.id).y>b.y?prev.id:id,bottom:Math.min(prev?.bottom??Infinity,center(id).y-DY/2)});
       if(!own){
         const k=bricks[+s.wall[i]];if(!batches.has(k))batches.set(k,[]);batches.get(k)!.push(id);
       }

@@ -23,9 +23,14 @@ export function cell(x:number,z:number,y:number){
 // Quarter-brick units are shared by the render, ray traversal and collision bounds.
 const UNIT=DX/4;
 export const FINE_X=WIDTH*4,FINE_Z=DEPTH*2;
+// Bits above the legacy range encode a quarter turn and the opposite course offset.
+// Preserve the lower brick's centre when crossing between staggered courses.
+export const TURN=MAX_LAYERS*LAYER;
 export function footprint(id:number){
+  const bank=Math.floor(id/TURN),rotated=bank%2===1;
+  id%=TURN;
   const y=Math.floor(id/LAYER),col=id%WIDTH,row=Math.floor(id/WIDTH)%DEPTH;
-  const lap=y%2*2;
+  const lap=(y%2^(bank>>1))*2;
   let x=col*4,z=row*2,w=4,d=2,side=false;
   if((col===3||col===32)&&row>=7&&row<=63&&row%2){
     side=true;x++;w=2;
@@ -36,7 +41,47 @@ export function footprint(id:number){
     x+=edge(col)?0:lap;
     w+=(edge(col+1)?0:lap)-(edge(col)?0:lap);
   }
+  if(rotated){
+    x+=(w-d)/2;z+=(d-w)/2;
+    return {x,z,w:d,d:w,side:!side,y};
+  }
   return {x,z,w,d,side,y};
+}
+export function above(hit:number,rotate:boolean){
+  const base=hit%TURN+LAYER;
+  if(base>=TURN)return -1;
+  const bank=Math.floor(hit/TURN);
+  const retainCenter=rotate||bank%2===1;
+  return base+(Number(rotate)+(retainCenter?(2^(bank&2)):0))*TURN;
+}
+export const address=(x:number,y:number,z:number)=>(y*FINE_Z+z)*FINE_X+x;
+export function eachTile(id:number,fn:(key:number)=>void){
+  const b=footprint(id);
+  for(let i=b.x;i<b.x+b.w;i++)for(let j=b.z;j<b.z+b.d;j++)fn(address(i,b.y,j));
+}
+export function supported(id:number,tiles:Map<number,number>,ignore=-1){
+  if(id<0||id>=TURN*4)return false;
+  const {x,y,z,w,d}=footprint(id);
+  if(x<0||z<0||x+w>FINE_X||z+d>FINE_Z)return false;
+  if(!y)return true;
+  let contact=false;
+  eachTile(id,key=>{
+    const lower=tiles.get(key-FINE_X*FINE_Z);
+    if(lower!==undefined&&lower!==ignore)contact=true;
+  });
+  // A lintel spans the door only when the two jambs are in place.
+  if(lintel(id)&&!contact){
+    const left=id-id%WIDTH+14,right=left+7;
+    return [left,right].every(j=>{
+      let base=false;
+      eachTile(j,key=>{
+        const lower=tiles.get(key-FINE_X*FINE_Z);
+        if(lower!==undefined&&lower!==ignore)base=true;
+      });
+      return base;
+    });
+  }
+  return contact;
 }
 export function center(id:number){
   const {x,z,w,d,y}=footprint(id);
