@@ -155,10 +155,10 @@ export class Market{
   private endTrade(){
     this.trading=this.peer="";this.dialog.close();this.dialog.removeAttribute("data-trading");
   }
-  cancelTrade(){
-    if(!this.trading)return;
-    const id=this.trading;this.endTrade();
-    void this.run(b=>{
+  cancelTrade(id=this.trading){
+    if(!id)return;
+    if(this.trading===id)this.endTrade();
+    return this.run(b=>{
       const t=b.deals.find(t=>t.names.includes(this.me)&&t.names.includes(id));if(!t)return;
       t.names.forEach((u,i)=>this.credit(b,u,t.offers[i]));b.deals.splice(b.deals.indexOf(t),1);
     },false);

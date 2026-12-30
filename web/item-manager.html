@@ -28,4 +28,12 @@ th input{accent-color:#aa5e35}td small{display:block;font-family:monospace}
 <div class="bar"><button id="all">전체 선택</button><button id="none">전체 해제</button><button id="reset">기본값</button><small>현재 검색 결과에만 적용</small><output></output></div>
 <section><table><thead><tr><th>아이템</th><th>분류</th></tr></thead><tbody></tbody></table></section></article>
 <p>여러 출처를 함께 선택할 수 있어요. 미선택은 신규 지급 중단입니다. 채굴에는 필드 채집이 포함되며 행운상자 교환은 상점에 속합니다. 운영자 전용 장비의 권한 제한은 유지됩니다.</p>
-</main><script type="module" src="./src/manager.ts"></script></body></html>
+</main>
+<dialog id="viewer" aria-labelledby="itemName">
+  <button id="dismiss" aria-label="닫기" autofocus>×</button>
+  <strong id="position"></strong>
+  <nav><button id="prev" aria-label="이전 아이템">←</button>
+  <img id="photo" alt="">
+  <button id="next" aria-label="다음 아이템">→</button></nav>
+  <h2 id="itemName"></h2><span id="meta"></span>
+</dialog><script type="module" src="./src/manager.ts"></script></body></html>

@@ -186,6 +186,8 @@ export class Onboarding{
     saveState(this.id,{profile:this.profile});
   }
 
+  signOut(){return this.auth.signOut()}
+
   changeRegion(){
     const current=this.profile;
     if(!current)return;

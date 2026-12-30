@@ -1,3 +1,6 @@
+import {Absence} from "./absence";
+import {App} from "@capacitor/app";
+import {Capacitor} from "@capacitor/core";
 import {byKey,enabled,mineReward,pool,type Item} from "./itemDistribution";
 import {serverFor} from "./servers";
 import {Market,fresh,positive,type Person} from "./market";
@@ -361,21 +364,70 @@ class AjitGame {
       if(event.target instanceof HTMLInputElement)return;
       if (event.key.toLowerCase() === "v") this.resetCamera();
     });
-    window.addEventListener("blur",()=>{this.lift=0;this.stopMining()});
+    window.addEventListener("blur",()=>{this.lift=0});
     this.updateUI();
   }
 
   private lastSave=0;
+  private absence=new Absence();
+  private pausedAt?:number;
+  private lifecycle(source:string,hidden:boolean){
+    const action=this.absence.change(source,hidden);
+    const now=performance.now();
+    if(action==="pause"){
+      this.pausedAt=now;
+      // Settle a due impact once, before freezing the remaining swing time.
+      if(now>=this.impactAt)this.updateMining(now,0);
+      this.savePosition();
+    }else if(action==="resume"){
+      const elapsed=now-this.pausedAt!;
+      this.lastMineAt+=elapsed;
+      this.impactAt+=elapsed;
+      this.pausedAt=undefined;
+    }else if(action==="expire")void this.reconnect();
+  }
+
+  private async reconnect(){
+    const popup=document.createElement("dialog");
+    popup.id="reconnect";
+    popup.innerHTML='<p>장시간 자리를 비워 접속이 종료되었습니다. 다시 접속합니다.</p><button disabled>다시 접속</button>';
+    popup.oncancel=e=>e.preventDefault();
+    document.body.append(popup);popup.showModal();
+    const button=popup.querySelector("button")!;
+    const partner=this.market.trading;
+    const finish=async()=>{
+      button.disabled=true;
+      try{
+        if(await this.market.cancelTrade(partner)===false||!this.savePosition())throw Error();
+        await arrival.signOut();
+        button.onclick=()=>location.reload();
+        setTimeout(()=>location.reload(),5000);
+      }catch{
+        button.textContent="저장 다시 시도";
+        button.onclick=finish;
+      }
+      button.disabled=false;
+    };
+    await finish();
+  }
+
   private savePosition=()=>{
     if(!this.started)return;
     const {x,y,z}=this.playerPosition;
     const safe=!this.onRoof&&!this.isBuilding&&!this.indoors&&this.grounded&&!this.seated&&!this.world.blocked(x,z,y);
     try{
       this.family.recordLevel(this.level);
-      arrival.saveProgress({ropes:this.ropes,ropeWear:this.wear,furnishings:this.work.stock,collection:this.collection,starterBricks:this.starterBricks,xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
+      const now=this.pausedAt??performance.now();
+      const mining=this.miningNode?{
+        node:this.miningNode.name,strikes:this.strikes,blows:this.blows,pushLimit:this.pushLimit,tied:this.tied,
+        elapsed:Number.isFinite(this.lastMineAt)?Math.max(0,now-this.lastMineAt):3600,
+        impact:Number.isFinite(this.impactAt)?Math.max(0,this.impactAt-now):null
+      }:undefined;
+      arrival.saveProgress({mining,pendingMine:this.pending?.key,ropes:this.ropes,ropeWear:this.wear,furnishings:this.work.stock,collection:this.collection,starterBricks:this.starterBricks,xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
         tool:this.activeTool,wardrobe:this.outfit,family:this.family.personal,
         ...(safe?{location:{x,y,z,yaw:this.input.yaw,facing:this.player.root.rotation.y}}:{})});
-    }catch{ui.toast("진행도를 저장할 수 없어요. 기기 저장 공간을 확인해 주세요.")}
+      return true;
+    }catch{ui.toast("진행도를 저장할 수 없어요. 기기 저장 공간을 확인해 주세요.");return false}
   };
 
   start(profile:Profile):void{
@@ -435,7 +487,7 @@ class AjitGame {
       this.player.root.rotation.y=Number.isFinite(location.facing)?location.facing:0;
     }
     for(const event of ["pagehide","blur","ajit:flush"])window.addEventListener(event,this.savePosition);
-    document.addEventListener("visibilitychange",()=>{if(document.hidden)this.savePosition()});
+
     this.xp=xp;
     this.level=1+Math.floor(xp/20);
     this.setGender(gender);
@@ -445,7 +497,24 @@ class AjitGame {
     this.updateUI();
     this.nickname = nickname;
     this.started = true;
+    this.pending=byKey.get(profile.pendingMine??"")??null;
+    const saved=profile.mining;
+    const node=this.world.miningNodes.find(n=>n.name===saved?.node);
+    if(saved&&node&&node.position.distanceTo(this.playerPosition)<=4.7){
+      this.miningNode=node;this.anchor.copy(this.playerPosition);
+      this.strikes=saved.strikes;this.blows=saved.blows;this.pushLimit=saved.pushLimit;
+      this.tied=saved.tied&&this.ropes>0;
+      if(this.tied)this.rope.tie(this.rockPoint(node,.65,1.28).addScaledVector(node.getWorldDirection(new THREE.Vector3()),.095),node.rotation.y);
+      const now=performance.now();
+      this.lastMineAt=now-saved.elapsed;
+      this.impactAt=saved.impact===null?Infinity:now+saved.impact;
+    }
     this.startMarket(serverFor(profile));
+    document.addEventListener("visibilitychange",()=>this.lifecycle("web",document.hidden));
+    if(document.hidden)this.lifecycle("web",true);
+    if(Capacitor.isNativePlatform()&&Capacitor.isPluginAvailable("App")){
+      void App.addListener("appStateChange",s=>this.lifecycle("native",!s.isActive)).catch(console.warn);
+    }
     watchUpdates();
     this.savePosition();
     this.animate();
@@ -864,6 +933,7 @@ class AjitGame {
     this.route=undefined;this.drawGuide();
     if(!this.miningNode)return;
     this.rope.visible=this.tied=false;this.miningNode=null;this.impactAt=Infinity;
+    this.savePosition();
 
     if(this.player.getAction()==="mine")this.player.trigger("idle");
     ui.setMessage("자동 채굴 중단",1100);
@@ -941,8 +1011,11 @@ class AjitGame {
       this.addResource(k,1);
       if(k==="gold"||k==="crystal")ui.mineral(this.nickname,reward.name);
       if(goods[k][1]>=6000)ui.celebrate(this.nickname,reward.name);
-    }else this.receive(reward);
-    this.pending=null;
+      this.pending=null;
+    }else{
+      this.pending=null; // receive() can synchronously flush the profile.
+      this.receive(reward);
+    }
     this.xp++;this.level=1+Math.floor(this.xp/20);
     ui.setMessage(reward.name+" × 1 · XP +1");
     this.updateUI();
@@ -1509,7 +1582,9 @@ class AjitGame {
   }
 
   private animate = (): void => {
+    if(this.absence.expired)return;
     requestAnimationFrame(this.animate);
+    if(this.absence.paused)return;
     const dt = Math.min(0.05, this.clock.getDelta());
     const input = this.input.frame();
     const moveAmount = this.updateMovement(input, dt);

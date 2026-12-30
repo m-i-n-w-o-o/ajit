@@ -31,6 +31,8 @@ export const previewAuth: AuthAdapter={
 
 export type LocationState={x:number;y:number;z:number;yaw:number;facing:number};
 export type Progress={
+  pendingMine?:string;
+  mining?:{node:string;strikes:number;elapsed:number;impact:number|null;blows:number;pushLimit:number;tied:boolean};
   wardrobe?:import("./wardrobe").Wardrobe; location?:LocationState;
   collection?:import("./market").Collection;
   ropes?:number;ropeWear?:number;furnishings?:number[];starterBricks?:boolean; money?:number; pack?:ResourceStack[]; bank?:ResourceStack[]; expansions?:number;
