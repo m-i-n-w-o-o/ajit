@@ -1,3 +1,4 @@
+import {exchange} from "./exchange";
 import {unavailable} from "./compatibility";
 import {countdown} from "./membership";
 import {available,db,remote,rpc} from "./online";
@@ -8,6 +9,7 @@ import {channel} from "./beta";
 
 const name=(s:string)=>byKey.get(s)?.name??s;
 export async function town(tab:string,peer="",refresh=true){
+  if(tab==="경매장")return exchange();
   const {d,p,button,foot}=panel("온라인 · "+tab,"동기화 중…");
   button("닫기");
   const host=document.createElement("section");foot.before(host);
@@ -83,16 +85,6 @@ export async function town(tab:string,peer="",refresh=true){
         }
         host.append(pick);if(items.length)row("조건 변경","offer",v.id,()=>pick.value,1);
         row("승인","approve",v.id,()=>v.revision);row("거절","cancel",v.id);
-      }
-    }else{
-      if(items.length){
-        host.append(pick);line("시작가는 기준가의 30% 이상 · 24시간 · 낙찰 수수료 5%");
-        row("등록","list",null,()=>pick.value,Math.ceil((byKey.get(pick.value)?.cost??1)*.3));
-      }
-      const {data}=await db.from("exchange_lots").select("*").order("ends");
-      for(const v of data??[]){
-        line(name(v.item)+" · "+won(v.current_price)+" · "+new Date(v.ends).toLocaleString("ko-KR"));
-        if(v.seller!==remote.id)row("입찰","bid",v.id,()=>null,v.current_price+bidStep(v.current_price));
       }
     }
     button("새로고침",()=>{d.close();void town(tab,peer)});

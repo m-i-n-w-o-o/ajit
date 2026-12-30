@@ -29,7 +29,7 @@ export async function verifyContract(db){
   await check('revoke execute on function box_action from authenticated',['craft','open','workshop']);
   await check('alter function bank_move rename to old_bank',['bank']);
   await check('create function race_action(op text) returns void language sql as $$select$$',['race']);
-  await check('create or replace function equip_player(ids int[],active boolean[]) returns void language sql security definer as $$select$$',['equip']);
+  await check('create or replace function equip_player(ids int[],active boolean[]) returns void language sql security definer as $$select$$',['equip','adminShop']);
   await check('alter table profiles disable trigger trg_profiles_nickname_policy',['register','rename']);
   console.log('PASS: current contract, anon denied, 10 partial schemas');
 }

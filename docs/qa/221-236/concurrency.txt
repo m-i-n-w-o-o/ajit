@@ -1,0 +1,7 @@
+same opening bid [ 'fulfilled', 'rejected' ]
+simultaneous buyout [ 'fulfilled', 'rejected' ]
+claim payout twice [ 'fulfilled', 'rejected' ]
+expired buy vs settlement [ 'rejected', 'fulfilled' ]
+two sellers one wish [ 'rejected', 'fulfilled' ]
+{ cash: '89690', qty: '9' }
+PASS independent PostgreSQL sessions, 3 users

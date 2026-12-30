@@ -4,14 +4,14 @@ import {nicknameError,type Profile} from "./session";
 import {won} from "./economy";
 import {faceNames,looks} from "./itemNames";
 import type {Person} from "./market";
-import type {Wardrobe} from "./wardrobe";
+import {isAdmin,type Wardrobe} from "./wardrobe";
 import "./profile.css";
 
 function pants(color:string){
   return '<svg viewBox="0 0 50 50"><path fill="'+color+'" stroke="#684937" stroke-width="2" d="M10 6H40L44 44H30L25 19 20 44H6Z"/><path fill="none" stroke="#fffc" stroke-width="2" d="M11 11H39M10 20Q17 19 17 11M40 20Q33 19 33 11M8 39H20M30 39H42"/></svg>';
 }
 export function showProfile(host:HTMLElement,p:Person,account:Profile,money:number,edit:()=>void){
-  const values=stats(p.gear);
+  const values=isAdmin()?statNames.map(()=>"MAX"):stats(p.gear);
   const tiles=profileSlots.map(slot=>{
     const id=p.gear.selected[slot],item=p.gear.equipped[slot]&&samples[id];
     const name=slots[slot];

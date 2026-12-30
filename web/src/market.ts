@@ -1,5 +1,6 @@
 import {unavailable} from "./compatibility";
 import {town} from "./town";
+import {exchange} from "./exchange";
 import {available,remote,rpc} from "./online";
 import {gmOnly,craft,designs,ingredients} from "./classification";
 import {enabled,boxReward,byKey} from "./itemDistribution";
@@ -228,8 +229,28 @@ export class Market{
   }
   shop(host:HTMLElement){
     const b=this.read(),div=document.createElement("section");div.className="stock";
-    div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop")).map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(retail(k)),!b.stock[k])).join("");
-    div.onclick=e=>{const k=(e.target as HTMLElement).dataset.do;if(k)void this.stock(k as Kind,-1)};
+    const display=(stock:Record<string,number>)=>{
+      div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop")||isAdmin())
+        .sort((x,y)=>retail(x)-retail(y)).map(k=>'<button data-do="'+k+'"><img width="32" height="32" alt="" src="'+import.meta.env.BASE_URL+'thumbs/'+k+'.webp">'+goods[k][0]+" · "+(isAdmin()?"무료":(stock[k]??0)+"개 · "+won(retail(k)))+'</button>').join("");
+    };
+    const refresh=()=>{if(remote.active){
+      if(!available("commerce")){div.textContent="벽돌 재고 · 서버 업데이트 대기";return}
+      void rpc("shop_stock").then(display).catch(e=>div.textContent=e.message);
+    }else display(b.stock)};
+    refresh();
+    div.onclick=async e=>{
+      const target=(e.target as HTMLElement).closest("button"),key=target?.dataset.do as Kind;
+      if(!target||target.disabled||!key)return;
+      if(!remote.active)return void this.stock(key,-1);
+      if(!this.h.shop())return this.h.toast("상점에 가까이 가세요.");
+      target.disabled=true;
+      try{
+        const row=await rpc("player_action",{op:"buy",sku:key});
+        window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
+        this.h.toast(goods[key][0]+" 구매 완료");refresh();
+      }catch(e){this.h.toast((e as Error).message)}
+      finally{target.disabled=false}
+    };
     host.prepend(div);
     const maker=document.createElement("details");
     maker.className="workbench";
@@ -279,7 +300,9 @@ export class Market{
     this.h.save();this.notice("친구로 추가했어요");
   }
   open(tab="행운상자",id=""){
-    if(remote.active&&(tab==="거래"||tab==="경매장")){
+    if(remote.active&&tab==="경매장"){this.dialog.close();exchange();return}
+    if(remote.active&&tab==="도감"){this.dialog.close();exchange("아이템 선택하기");return}
+    if(remote.active&&tab==="거래"){
       this.dialog.close();
       void town(tab,id.replace("ajit.phase1.fam.",""));return;
     }
@@ -321,7 +344,7 @@ export class Market{
       (completedSet(peer.gear)?"풀세트 효과 활성":"")+(peer===me?button("tab:장비","내 장비"):button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기"))+(h.seatLabel(peer.id)?button("board",h.seatLabel(peer.id)):"")+"</section></div>";
     if(tab==="경매장"){
       const listings=b.list.filter(a=>!gmOnly(a.item)).filter(a=>this.auctions===0||(this.auctions===1?a.seller:a.bidder)===this.me);
-      const form='<article><small>시작가 30% 이상 · 낙찰 수수료 5% · 마지막 5분 입찰 시 5분 연장</small><select id="lot">'+owned.filter(id=>!gmOnly("i:"+id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>';
+      const form='<article><small>시작가 30% 이상 · 낙찰 수수료 5% · 3시간 고정</small><select id="lot">'+owned.filter(id=>!gmOnly("i:"+id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>';
       body='<div class="ledger-head"><strong>'+["경매장","내 판매","내 입찰"][this.auctions]+'</strong><span class="price">'+won(h.balance())+'</span></div>'+
         listings.map(a=>'<article class="auction-row"><img alt="" data-thumb="'+Number(a.item.slice(2))+'"><strong>'+label(a.item)+'<small>'+esc(b.people[a.seller].name)+" · "+Math.max(0,Math.ceil((a.end-Date.now())/60000))+'분</small></strong><span class="price">'+won(a.price)+'</span>'+
           (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+bidStep(a.price))+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("")+
@@ -459,7 +482,7 @@ export class Market{
         const item=read("lot"),price=+read("start"),buy=+read("buyout");
         check(item.startsWith("i:")&&this.inventory()[item]>0&&positive(price)&&price>=Math.ceil((byKey.get(item)?.cost??Infinity)*.3)&&positive(buy)&&buy>price);
         delta[item]=-1;
-        b.list.push({item,id:nonce(),price,buy,seller:this.me,end:Date.now()+86400000});
+        b.list.push({item,id:nonce(),price,buy,seller:this.me,end:Date.now()+10800000});
       }else if(["bid","buy","cancelBid"].includes(op)){
         const a=b.list.find(a=>a.id===arg);
         if(!a)throw Error("경매가 종료됐어요");
@@ -470,7 +493,7 @@ export class Market{
         const amount=op==="buy"?a.buy:+read("bid"+arg);
         check(positive(amount)&&(op==="buy"||amount<a.buy&&amount>=a.price+bidStep(a.price)));
         if(a.bidder)this.credit(b,a.bidder,{cash:a.price});
-        if(op==="bid"&&a.end-Date.now()<300000)a.end+=300000;
+
         delta.cash=-amount;a.bidder=this.me;a.price=amount;
         if(op==="buy")this.finish(b,a);
       }else{

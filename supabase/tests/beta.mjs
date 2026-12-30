@@ -89,6 +89,7 @@ await check("select google_admin() as ok")
 await run("set test.uid='"+id+"'")
 await check("select not google_admin() as ok")
 await (await import('./integration.mjs')).verify(db,id,other)
+await (await import("./commerce.mjs")).checkEconomy(db,id,other)
 console.log("PASS")
 }catch(e){console.log('ERROR',e.message,e.position,e.where,e.internalQuery,e.stack?.split('\n')[1]);process.exitCode=1}
 await db.close()

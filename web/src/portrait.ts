@@ -15,12 +15,13 @@ export class Portrait {
     this.scene.background=new T.Color("#c2cf9c");
     this.scene.add(this.doll.root,sun,new T.HemisphereLight(0xfff8e9,0xffdeb9,2));
   }
-  async refresh(outfit:Wardrobe,canvas=document.querySelector<HTMLCanvasElement>("#portrait")!){
-    const key=JSON.stringify([outfit.selected,outfit.equipped,outfit.skin,outfit.face]);
+  async refresh(outfit:Wardrobe,canvas=document.querySelector<HTMLCanvasElement>("#portrait")!,operator=false){
+    const key=JSON.stringify([operator,outfit.selected,outfit.equipped,outfit.skin,outfit.face]);
     if(key===this.last&&canvas.id==="portrait")return;
     this.last=key;
     await this.doll.ready;
     if(this.last!==key)return;
+    this.doll.setOperator(operator);
     this.doll.wear(outfit);
     this.doll.update(0,0,0,true);
     const cap=outfit.equipped[3]&&outfit.selected[3]>=0;
@@ -30,7 +31,7 @@ export class Portrait {
     plinth.position.y=-.06;
     if(platform)this.scene.add(plinth);
     const radius=full?1.32:cap?.84:.72;
-    const y=full?1.14:(this.gender==="female"?1.45:1.41)+(cap?.11:0);
+    const y=full?1.14:operator?1.56:(this.gender==="female"?1.45:1.41)+(cap?.11:0);
     const c=this.camera;
     Object.assign(c,{left:-radius,right:radius,top:radius,bottom:-radius});
     c.position.set(0,y+(platform?1:0),5);c.lookAt(0,y,0);c.updateProjectionMatrix();

@@ -42,6 +42,8 @@ await db.exec('rollback');
 assert.deepEqual(before,await snapshot());
 await db.exec(patch);
 assert.deepEqual(before,await snapshot());
+await db.exec(fs.readFileSync(new URL(files[4],migrations),"utf8"));
+assert.deepEqual(before,await snapshot());
 const upgraded=await report();
 console.log('after upgrade',upgraded);
 assert.equal(upgraded.complete,true);

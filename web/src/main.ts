@@ -50,6 +50,7 @@ import type {Profile} from "./session";
 import "./clay.css";
 import "./folders.css";
 import "./workshop.css";
+import "./rpg.css";
 import {Rope,choose} from "./rope";
 import {Workshop} from "./workshop";
 import {STOREY} from "./grid";
@@ -195,42 +196,83 @@ class AjitGame {
     return ok;
   }
 
-  tryOn(id:number){
-    if(this.outfit.owned.includes(id)&&canUse(id)){
-      void this.fitting.show(id,this.outfit,this.money,()=>{if(this.outfit.owned.includes(id))this.sample(id)});return;
+  private shopping=false;
+  private checkItem(id:number){
+    const item=samples[id];
+    if(!item)return "상품 정보를 찾지 못했어요.";
+    if(!canUse(id))return "운영자 전용 장비예요.";
+    if(this.outfit.owned.includes(id))return "";
+    if(!this.canVisit("shop",false))return "상점에 가까이 가야 이용할 수 있어요.";
+    if(isAdmin())return available("adminShop")?"":"무료 구매는 상점 서버 업데이트 후 이용할 수 있어요.";
+    if(!direct(id))return "상점 직판 상품이 아니에요. 도감에서 획득처를 확인하세요.";
+    if(item.slot===6&&!licensed(item.style,this.hasMotorcycleLicense))return "오토바이 면허를 먼저 취득하세요.";
+    return "";
+  }
+
+  async tryOn(id:number){
+    const why=this.checkItem(id);
+    if(why)return ui.toast(why);
+    if(this.shopping)return ui.toast("구매를 처리 중이에요.");
+    if(remote.active&&!this.outfit.owned.includes(id)){
+      try{this.money=(await rpc("my_profile")).money;this.updateUI()}
+      catch(e){return ui.toast((e as Error).message)}
     }
-    if(samples[id]?.slot===6&&!licensed(samples[id].style,this.hasMotorcycleLicense))return ui.toast("오토바이 면허를 먼저 취득하세요.");
-    if(direct(id)&&canUse(id)&&this.canVisit("shop"))void this.fitting.show(id,this.outfit,this.money,()=>{
-      if(this.canVisit("shop"))this.sample(id);
-    });
+    try{await this.fitting.show(id,this.outfit,this.money,()=>void this.sample(id),isAdmin())}
+    catch{ui.toast("미리보기를 열지 못했어요. 다시 시도해 주세요.")}
   }
 
   private async sample(id:number){
+    if(this.shopping)return ui.toast("구매를 처리 중이에요.");
+    const why=this.checkItem(id);
+    if(why)return ui.toast(why);
+    this.shopping=true;
     const item=samples[id];
-    if(!item||!canUse(id))return;
-    const {owned,selected,equipped}=this.outfit;
-    if(!owned.includes(id)){
-      if(!direct(id))return;
-      if(item.slot===6&&!licensed(item.style,this.hasMotorcycleLicense))return ui.toast("오토바이 면허를 먼저 취득하세요.");
-      if(this.money<item.price)return ui.toast("잔액이 부족해요.");
-      if(remote.active){
-        try{const row=await rpc("player_action",{op:"buy",sku:"i:"+id});this.money=row.money}
-        catch(e){return ui.toast((e as Error).message)}
-      }else this.money-=item.price;
-      owned.push(id);
-    }
-    if(!available("equip")){this.updateUI();return ui.toast("가방에 보관 중 · 장착은 서버 업데이트 후 가능해요.")}
-    if(item.gender!=="unisex"&&item.gender!==this.gender){
-      this.updateUI();return ui.toast("장비 보관 완료 · 다른 성별 장비는 거래할 수 있어요");
-    }
-    equipped[item.slot]=selected[item.slot]!==id||!equipped[item.slot];
-    selected[item.slot]=id;
-    if(item.slot===2)this.activeTool=item.name;
-    this.applyGear();
-    ui.toast(item.name+(equipped[item.slot]?" 장착":" 해제"));
+    let bought=false;
+    try{
+      if(!this.outfit.owned.includes(id)){
+        if(remote.active){
+          if(!isAdmin()&&this.money<item.price){
+            this.money=(await rpc("my_profile")).money;
+            if(this.money<item.price)return ui.toast("잔액이 부족해요.");
+          }
+          const row=await rpc("player_action",{op:"buy",sku:"i:"+id});
+          if(!row?.items?.some((v:{item_id:string;qty:number})=>v.item_id==="i:"+id&&v.qty>0))throw Error("구매 결과를 확인할 수 없어요.");
+          window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
+        }else{
+          if(!isAdmin()&&this.money<item.price)return ui.toast("잔액이 부족해요.");
+          if(!isAdmin())this.money-=item.price;
+          this.outfit.owned.push(id);
+        }
+        bought=true;this.updateUI();
+      }
+      if(!available("equip"))return ui.toast("가방에 보관 중 · 장착은 서버 업데이트 후 가능해요.");
+      if(!isAdmin()&&item.gender!=="unisex"&&item.gender!==this.gender)return ui.toast("가방에 보관했어요. 다른 성별 장비예요.");
+      const selected=[...this.outfit.selected],equipped=[...this.outfit.equipped];
+      equipped[item.slot]=selected[item.slot]!==id||!equipped[item.slot];
+      selected[item.slot]=id;
+      if(remote.active)await rpc("equip_player",{ids:selected,active:equipped});
+      Object.assign(this.outfit,{selected,equipped});
+      if(item.slot===2)this.activeTool=item.name;
+      this.applyGear(false);
+      ui.toast((bought?"구매 완료 · ":"")+item.name+(equipped[item.slot]?" 장착":" 해제"));
+    }catch(e){
+      ui.toast((bought?"구매 완료 · 장착 실패 · ":"")+(e as Error).message);
+      if(remote.active)window.dispatchEvent(new Event("ajit:sync"));
+    }finally{this.shopping=false}
   }
 
-  private royalSet(){
+  private async royalSet(){
+    if(!this.canVisit("shop"))return;
+    if(!isAdmin()||!available("adminShop"))return ui.toast(unavailable);
+    if(remote.active){
+      try{
+        for(const id of operatorIds)if(!this.outfit.owned.includes(id)){
+          const row=await rpc("player_action",{op:"buy",sku:"i:"+id});
+          if(!row?.items?.some((v:{item_id:string;qty:number})=>v.item_id==="i:"+id&&v.qty>0))throw Error("구매 결과를 확인할 수 없어요.");
+          window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
+        }
+      }catch(e){return ui.toast((e as Error).message)}
+    }
     if(!available("equip"))return ui.toast(unavailable);
     if(!this.canVisit("shop")||!operatorIds.every(id=>canUse(id)&&direct(id)))return;
     for(const id of operatorIds){
@@ -243,7 +285,7 @@ class AjitGame {
   }
 
   private flightControls(){
-    const allowed=hasWings(this.outfit)&&!this.indoors&&!this.onRoof;
+    const allowed=(isAdmin()||hasWings(this.outfit))&&!this.indoors&&!this.onRoof;
     if(!allowed)this.flying=false;
     this.input.minPitch=this.flying?-1.15:.04;
     this.input.pitch=Math.max(this.input.pitch,this.input.minPitch);
@@ -256,7 +298,7 @@ class AjitGame {
   }
 
   private toggleFlight(){
-    if(!this.started||this.onRoof||this.indoors||!hasWings(this.outfit))return;
+    if(!this.started||this.onRoof||this.indoors||(!isAdmin()&&!hasWings(this.outfit)))return;
     if(!this.flying){
       this.ride(false);this.stopMining();this.standUp();this.player.setSeated(false);
       this.grounded=false;
@@ -266,8 +308,8 @@ class AjitGame {
     this.flightControls();
   }
 
-  private applyGear(){
-    if(remote.active&&available("equip"))void rpc("equip_player",{ids:this.outfit.selected,active:this.outfit.equipped}).catch(()=>ui.toast("장비 저장을 확인하세요."));
+  private applyGear(save=true){
+    if(save&&remote.active&&available("equip"))void rpc("equip_player",{ids:this.outfit.selected,active:this.outfit.equipped}).catch(()=>ui.toast("장비 저장을 확인하세요."));
     if(this.mounted)this.ride(!!this.vehicle);
     this.flightControls();
     this.player.wear(this.outfit,this.activeTool==="초급 곡괭이");
@@ -471,7 +513,7 @@ class AjitGame {
 
   start(profile:Profile):void{
     const {nickname,gender,city,xp,location}=profile;
-    configureRole(remote.admin);this.skinTickets=profile.skinTickets??0;
+    configureRole(remote.active&&remote.admin);this.player.setOperator(isAdmin());this.skinTickets=profile.skinTickets??0;
     this.hasMotorcycleLicense=profile.hasMotorcycleLicense===true;
     this.ropes=profile.ropes??0;this.wear=profile.ropeWear??0;
     this.work.stock=profile.furnishings??[];
@@ -507,6 +549,11 @@ class AjitGame {
       },
       grant:key=>{
         if(!isAdmin()||!enabled(key,"admin"))return;
+        if(remote.active){
+          void rpc("commerce_action",{op:"gift",target:remote.id,sku:key,amount:1})
+            .then(()=>ui.toast("우편함으로 지급했어요.")).catch(e=>ui.toast(e.message));
+          return;
+        }
         const item=byKey.get(key)!;this.receive(item);this.applyGear();
         ui.toast(item.name+" 지급 완료");
       },
@@ -654,13 +701,13 @@ class AjitGame {
     this.circuit=new Circuit(this.scene,region,{
       id:this.family.key,guest:()=>this.neighbours?.passenger.replace("ajit.phase1.fam.","")||null,
       token:t=>{if(this.neighbours)this.neighbours.run=t},
-      name:()=>this.nickname,style:()=>this.hasMotorcycleLicense?this.vehicle?.style??0:0,
+      name:()=>this.nickname,style:()=>(isAdmin()||this.hasMotorcycleLicense)?this.vehicle?.style??0:0,
       allowed:()=>!this.isBuilding&&!this.indoors&&!this.onRoof&&!this.transitioning&&!this.neighbours?.driver&&!this.market?.trading,
       pay:delta=>{if(this.money+delta<0)return false;this.money+=delta;this.updateUI();return true},
       license:()=>{this.hasMotorcycleLicense=true;this.updateUI()},
       duo:()=>this.player.motor&&!!this.neighbours?.passenger,
       enter:style=>{
-        this.stopMining();this.standUp();this.route=undefined;this.flying=false;
+        this.ride(false);this.stopMining();this.standUp();this.route=undefined;this.flying=false;
         this.relocate(this.circuit!.index?87:-87,89);
         this.playerPosition.y=.06;this.mounted=true;this.player.mount(style);
         overlay.classList.add("racing");
@@ -673,7 +720,7 @@ class AjitGame {
     this.neighbours.push=(x,z)=>{
       if(this.circuit?.running||this.indoors||this.isBuilding||this.cool||this.onRoof||this.interrupted())return;
       const p=this.playerPosition,start=p.clone(),other=this.others.find(o=>o.userData.peer===this.market.trading);
-      const v=new THREE.Vector3(x,0,z).clampLength(0,2).multiplyScalar(1-stats(this.outfit)[3]/100);
+      const v=new THREE.Vector3(x,0,z).clampLength(0,2).multiplyScalar(1-(isAdmin()?100:stats(this.outfit)[3])/100);
       this.world.slide(p,v.x,v.z);
       if(other&&p.distanceTo(other.position)>1.4){
         const target=p.clone().sub(other.position).setLength(1.4).add(other.position);
@@ -696,7 +743,7 @@ class AjitGame {
       portrait:(person,canvas)=>{
         let photo=this.photos.get(person.gender);
         if(!photo){photo=new Portrait(this.renderer,person.gender);this.photos.set(person.gender,photo)}
-        void photo.refresh(person.gear,canvas);
+        void photo.refresh(person.gear,canvas,isAdmin()&&person.id===this.person().id);
       },
       announce:s=>ui.announce(s),toast:s=>ui.toast(s),command:s=>this.sendChat(s)
     });
@@ -761,7 +808,7 @@ class AjitGame {
     else if(cmd==="운영자세트")operatorIds.forEach(give);
     else if(cmd==="날기"){
       if(this.indoors||this.isBuilding)return bad();
-      if(!hasWings(this.outfit))give(operatorIds.find(i=>samples[i].slot===5)!);
+
       this.toggleFlight();
     }else if(cmd==="이동"){
       if(this.indoors||this.isBuilding||this.transitioning)return bad();
@@ -792,7 +839,7 @@ class AjitGame {
   private gather(dt:number){
     if(this.indoors||this.isBuilding||!this.grounded||!this.distanceMoved||document.hidden)return;
     for(const item of ["bug","herb"]){
-      if(Math.random()>=FIELD_PER_HOUR*dt/3600*(1+stats(this.outfit)[2]/100))continue;
+      if(Math.random()>=FIELD_PER_HOUR*dt/3600*(1+(isAdmin()?100:stats(this.outfit)[2])/100))continue;
       const kind=item==="bug"?insects[Math.floor(Math.random()*insects.length)]:"ginseng";
       if(enabled(kind,"mine")&&this.addResource(kind,1)){ui.setMessage(goods[kind][0]+" 채집");this.updateUI()}
     }
@@ -1050,7 +1097,7 @@ class AjitGame {
   private skinTickets=0;
   skinDialog(buy=false){
     if(!buy&&!this.skinTickets)return;
-    const {d,button,foot,p}=panel(skinChangeTicket.name,buy?"변경권 한 장을 "+won(skinChangeTicket.price)+"에 구매할까요?":"적용하면 변경권 1장이 사용됩니다.");
+    const {d,button,foot,p}=panel(skinChangeTicket.name,buy?"변경권 한 장을 "+won(isAdmin()?0:skinChangeTicket.price)+"에 구매할까요?":"적용하면 변경권 1장이 사용됩니다.");
     const pick=document.createElement("select");
     if(!buy){
       tones.forEach((name,i)=>pick.add(new Option(name,String(i))));
@@ -1062,9 +1109,9 @@ class AjitGame {
       try{
         if(buy){
           if(!this.canVisit("shop"))return d.close();
-          if(this.money<skinChangeTicket.price)throw Error("원화가 부족해요.");
+          if(!isAdmin()&&this.money<skinChangeTicket.price)throw Error("원화가 부족해요.");
           if(remote.active)await rpc("skin_ticket",{tone:null});
-          this.money-=skinChangeTicket.price;this.skinTickets++;
+          if(!isAdmin())this.money-=skinChangeTicket.price;this.skinTickets++;
         }else{
           const next=takeTicket(this.skinTickets,this.outfit.skin??0,+pick.value);
           if(remote.active)await rpc("skin_ticket",{tone:next.skin});
@@ -1076,7 +1123,7 @@ class AjitGame {
   }
   skinShop(host:HTMLElement){
     const skin=document.createElement("button");skin.id="skin-ticket";
-    skin.textContent="꾸미기·외형 · "+skinChangeTicket.name+" · "+won(skinChangeTicket.price);
+    skin.textContent="꾸미기·외형 · "+skinChangeTicket.name+" · "+won(isAdmin()?0:skinChangeTicket.price);
     skin.onclick=()=>this.skinDialog(true);host.prepend(skin);
   }
   extraShop(host:HTMLElement){
@@ -1087,22 +1134,22 @@ class AjitGame {
     for(const i of pool("shop",isAdmin())){
       const k=i.key;
       if(k.startsWith("i:")||k.startsWith("d:")||Object.hasOwn(goods,k)||["rope","family","rename"].includes(k))continue;
-      const b=document.createElement("button");b.textContent=i.name+" · "+won(i.cost);b.dataset.itemKey=k;
-      b.onclick=()=>choose(i.name+" 1개 · "+won(i.cost)+"에 구매할까요?",["취소","구매"],j=>{
+      const b=document.createElement("button");b.textContent=i.name+" · "+won(isAdmin()?0:i.cost);b.dataset.itemKey=k;
+      b.onclick=()=>choose(i.name+" 1개 · "+won(isAdmin()?0:i.cost)+"에 구매할까요?",["취소","구매"],j=>{
         if(j!==1||!enabled(k,"shop")||!this.canVisit("shop"))return;
-        if(this.money<i.cost)return ui.toast("원화가 부족해요");
-        this.receive(i);this.money-=i.cost;this.applyGear();ui.toast(i.name+" 구매 완료");
+        if(!isAdmin()&&this.money<i.cost)return ui.toast("원화가 부족해요");
+        this.receive(i);if(!isAdmin())this.money-=i.cost;this.applyGear();ui.toast(i.name+" 구매 완료");
       });host.append(b);
     }
   }
   ropeShop(host:HTMLElement){
     if(!enabled("rope","shop"))return;
     const b=document.createElement("button");b.className="buy-rope";
-    b.innerHTML='<span class="coil"></span>암벽 로프 · 2,000원　보유 '+this.ropes;
-    b.onclick=()=>choose("암벽 로프 1개를 2,000원에 구매할까요?",["취소","구매"],i=>{
+    b.innerHTML='<span class="coil"></span>암벽 로프 · '+won(isAdmin()?0:2000)+'　보유 '+this.ropes;
+    b.onclick=()=>choose("암벽 로프 1개를 "+won(isAdmin()?0:2000)+"에 구매할까요?",["취소","구매"],i=>{
       if(i!==1||!enabled("rope","shop")||!this.canVisit("shop"))return;
-      if(this.money<2000)return ui.toast("원화가 부족해요");
-      this.money-=2000;this.ropes++;this.updateUI();
+      if(!isAdmin()&&this.money<2000)return ui.toast("원화가 부족해요");
+      if(!isAdmin())this.money-=2000;this.ropes++;this.updateUI();
     });host.prepend(b);
   }
   private rockPoint(node:THREE.Group,side:number,y:number){
@@ -1203,7 +1250,7 @@ class AjitGame {
       else this.world.slide(this.playerPosition,d.x,d.z);
       return;
     }
-    const delay=3600000/HITS_PER_HOUR/(1+(stats(this.outfit)[1])/100);
+    const delay=3600000/HITS_PER_HOUR/(1+((isAdmin()?100:stats(this.outfit)[1]))/100);
     if(this.pending&&!enabled(this.pending.key,"mine"))this.pending=null;
     if(!this.pending){
       if(now>=this.lastMineAt+delay&&this.impactAt===Infinity){
@@ -1218,7 +1265,7 @@ class AjitGame {
       if(--this.strikes>0)return;
       this.strikes=5+Math.floor(Math.random()*6);
       if(remote.active){void this.claimOre();return}
-      this.pending=mineReward(isAdmin(),stats(this.outfit)[2])??null;
+      this.pending=mineReward(isAdmin(),(isAdmin()?100:stats(this.outfit)[2]))??null;
       if(!this.pending){this.stopMining();ui.toast("현재 채굴할 아이템이 없어요");return}
     }
     const reward=this.pending,k=reward.key as ResourceKind;
@@ -1565,7 +1612,7 @@ class AjitGame {
     if(this.route?.target&&this.grounded&&this.playerPosition.distanceTo(this.route.target.position)<3.6)this.mine();
     const waypoint=this.route?.points[0];
     if(waypoint)intentLength=1;
-    if(this.flying&&!hasWings(this.outfit))this.flightControls();
+    if(this.flying&&!isAdmin()&&!hasWings(this.outfit))this.flightControls();
     if (this.seated || this.player.getAction() === "sit") {
       if (this.started && (intentLength > 0 || input.jumpPressed)) {
         // Movement or jump while sitting: stand up at once (snaps the sit pose upright) before moving/jumping.
@@ -1589,7 +1636,7 @@ class AjitGame {
       const moveX=-cos*input.moveX+sin*forward;
       const moveZ=-sin*input.moveX-cos*forward;
       const running=input.running||intentLength>.91;
-      const boost=this.equipped[0]&&samples[this.outfit.selected[0]]?.style===3?2.5:1+stats(this.outfit)[0]/100;
+      const boost=isAdmin()?2.5:this.equipped[0]&&samples[this.outfit.selected[0]]?.style===3?2.5:1+stats(this.outfit)[0]/100;
       let speed=this.speedMultiplier*(this.flying?7.2:running?4.8:3.4)*(this.mounted?(this.vehicle?.style?2.5:1.65):boost);
       const bike=this.mounted&&this.vehicle?.style?BIKES[this.vehicle.style-1]:undefined;
       if(bike){
@@ -1821,7 +1868,7 @@ class AjitGame {
   private updateUI(): void {
     for(const id of this.outfit.owned)if(!this.collection.seen.includes(id))this.collection.seen.push(id);
     this.savePosition();
-    void this.photo?.refresh(this.outfit);
+    void this.photo?.refresh(this.outfit,undefined,isAdmin());
     const snapshot: GameSnapshot = {skinTickets:this.skinTickets, ticket:this.family?.personal.ticket, boxes:this.collection.boxes, plot:this.family?.plot?.id??"",progress:this.family?.progress??"",packSize:this.packSize, level: this.level, xp: this.xp, money: this.money, backpack: this.pack, bank: this.bank, capacity:this.capacity,wardrobe:this.outfit,equipped:this.equipped,activeTool: this.activeTool };
     ui.update(snapshot);
   }

@@ -1,4 +1,4 @@
-export const BACKGROUND_TIMEOUT_MS=300_000;
+export const BACKGROUND_TIMEOUT_MS=600_000;
 
 // The WebView and native lifecycle can report the same transition in either order.
 export class Absence {

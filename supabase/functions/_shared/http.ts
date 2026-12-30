@@ -11,7 +11,11 @@ export function serve(handler:(db:ReturnType<typeof client>,body:Record<string,u
       const payload=await req.text();
       if(payload.length>1024)return json({},413);
       return json(await handler(db,JSON.parse(payload)));
-    }catch{return json({error:"요청을 처리할 수 없어요."},400)}
+    }catch(e){
+      const message=e instanceof Error?e.message:"";
+      const status=message==="forbidden"?403:message==="unsupported"?422:message==="rpc"?400:503;
+      return json({error:"요청을 처리할 수 없어요."},status)
+    }
   });
 }
 function client(token:string){

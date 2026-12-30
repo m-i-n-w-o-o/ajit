@@ -1,0 +1,69 @@
+Migration hashes and app contract match
+PASS: active session, forced asset loss, repeat refused, data identical
+PASS: current contract, anon denied, 10 partial schemas
+RLS tables 18
+policies 13
+PASS 236: role, license, duplicate, 3h escrow, buyout, wishes, mail and expiry
+PASS
+✔ duplicate and overlapping lifecycle events count once from first departure (1.783391ms)
+✔ each distribution item has a packaged image (10.172618ms)
+✔ ASC price, product and catalogue identifiers (1.384803ms)
+✔ leave, succession, disband, second precision and unblock (0.356526ms)
+✔ iOS callback exact allowlist, rejection, retry, cold/warm duplicates (1.029038ms)
+✔ first beta launch resets only Ajit caches, once (1.515095ms)
+✔ provider order and nickname policy (0.956392ms)
+✔ guide restricts privileged questions even with spacing (0.912687ms)
+✔ one ticket for a different valid tone only (0.393791ms)
+✔ schema defaults and direct write guard (2.624522ms)
+✔ classification, source flags, locked wings and box draws (5266.624073ms)
+✔ 40 sets, seven parts, mixed gender, independent trousers and legacy top (4.023477ms)
+✔ S crafting commits only full six-part costs (0.78584ms)
+✔ ten-minute boundary, first and subsequent fees, guide assets (4.044807ms)
+✔ plaza symmetry, inverse transform and clearance (0.464405ms)
+✔ plaza roofs, approaches and reserve rings leave pedestrian corridors (3.940624ms)
+✔ registration-only items never enter distribution, stats or set bonuses (5.452635ms)
+✔ exam loans the same city scooter independently of ownership; stunt needs a bike (4.618965ms)
+✔ 220 deployments keep existing features but cannot initiate 236 transactions (6.007323ms)
+✔ distinct GM errors and no raw upstream diagnostics (1.096567ms)
+✔ two animated rocket jets enabled only in flight (63.875631ms)
+✔ legacy beta true and unknown versions never send new operations (12.143906ms)
+✔ partial contract overrides beta and only explicit true enables a feature (1.013155ms)
+✔ schema drift stops repeats without suppressing unrelated RPCs or business errors (1.743002ms)
+✔ centred cross, partial contact, no overhang without support and persistence (10.20807ms)
+✔ original running bond still builds around the doorway (21.497622ms)
+✔ complete, unique registry and independent switches including empty pools (20.146534ms)
+✔ KST boundary, displacement through three priorities, full refund and no double charge (5.380849ms)
+✔ strictly higher challenge, defence, then loss and relocation (2.458698ms)
+✔ invalid and duplicate bids never reserve funds (1.073434ms)
+✔ three courses of floors share the same collision, placement and snap cells (738.016247ms)
+✔ a duplicate or unrelated cell cannot compensate for a gap on any floor (34.940302ms)
+✔ shortcuts and curved corners stay on public roads away from lots and obstacles (21.30026ms)
+✔ Capacitor iOS PKCE session handoff and cold launch (100.594421ms)
+✔ wallet gates, spread, nominal box EV including required exchange costs (15.413187ms)
+✔ mining and field yields, auction increment and TTL (0.906828ms)
+✔ license ring buffer, disqualification and expired reservations (1.615854ms)
+✔ Sunday 20 KST, unique top ten, both prize policies and separate duo cooldown (1.226609ms)
+✔ exam arc spacing, radius, bend and separation (46.265278ms)
+✔ shared deck vertices and stripe datums (19.351957ms)
+✔ arc progression, repeated contacts, no teleport (32.453053ms)
+✔ stunt frame continuity and 3D orientation (25.00749ms)
+✔ stunt nonlocal pairs and lane edge clearance (46.44994ms)
+✔ trestle beam boxes vs rideable deck surfaces (244.99417ms)
+✔ acceleration at apex, forward traversal and duo prize (3.59314ms)
+✔ Korean motorcycle test yard: four separate tasks, no overlapping lanes (96.07247ms)
+✔ practical exam: steer alternating sides, reject a straight run (9.804743ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9933.862249
+Migration hashes and app contract match
+dist/assets/main-DV6PrbLJ.css                            108.10 kB │ gzip:  25.88 kB
+dist/assets/main-CtDb5qz0.js                           1,180.56 kB │ gzip: 351.15 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 17.09s
+Check supabase/functions/gm-ai/index.ts
+Check supabase/functions/user-ai/index.ts

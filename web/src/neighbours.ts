@@ -20,7 +20,7 @@ export function welcome(id:string){
     button("닫기");localStorage.setItem(guide,"1");
   }
   if(localStorage.getItem(hide))return intro();
-  const {button,d}=panel("베타 테스트 안내","클린 리셋 온라인 베타 중 · 정식 출시 전 데이터 초기화 가능 · 버그 제보 환영");
+  const {button,d}=panel("베타 테스트 안내","온라인 베타 테스트 중이에요. 정식 출시 전에 데이터가 초기화될 수 있어요.\n버그 제보를 환영합니다!");
   d.onclose=()=>{d.remove();intro()};
   button("다시 보지 않기",()=>{localStorage.setItem(hide,"1");d.close()});button("확인");
 }
@@ -63,7 +63,7 @@ export function tag(root:T.Object3D,p:Person|undefined,show:boolean[]){
   const c=document.createElement("canvas");c.width=512;c.height=68*lines.length;
   const ctx=c.getContext("2d")!;
   ctx.textAlign="center";ctx.font="bold 49px sans-serif";ctx.lineWidth=10;ctx.strokeStyle="#322619";
-  lines.forEach((l,i)=>{ctx.fillStyle=["#fffbea","#c8ffd5","#ffdf99"][i];ctx.strokeText(l!,256,52+i*68,490);ctx.fillText(l!,256,52+i*68,490)});
+  lines.forEach((l,i)=>{ctx.fillStyle=p?["#fffbea","#c8ffd5","#ffdf99"][i]:"#afffe0";ctx.strokeText(l!,256,52+i*68,490);ctx.fillText(l!,256,52+i*68,490)});
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
   const sprite=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,toneMapped:false}));
   sprite.name="nameplate";sprite.position.y=p?2.36+.16*lines.length:1.72;sprite.scale.set(2.6,.34*lines.length,1);root.add(sprite);

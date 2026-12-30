@@ -1,3 +1,4 @@
+import {jetpack} from "./jetpack";
 import {Vehicle} from "./vehicle";
 import {staff} from "./regalia";
 import {Appearance} from "./appearance";
@@ -18,6 +19,12 @@ interface BuiltModel { group: THREE.Group; rig: Rig; appearance:Appearance }
 export class ChibiCharacter {
   readonly root = new THREE.Group();
   readonly visual = new THREE.Group();
+  private mech?:ReturnType<typeof jetpack>;
+  setOperator(on:boolean){
+    if(on&&!this.mech){this.mech=jetpack();this.root.add(this.mech.root)}
+    if(this.mech)this.mech.root.visible=on;
+    this.visual.visible=!on;
+  }
   readonly accessory = new THREE.Group();
   readonly hoe = new THREE.Group();
   private action: CharacterAction = "idle";
@@ -222,6 +229,7 @@ export class ChibiCharacter {
     }
     if (this.action !== "emote") this.emote = null;
     if (this.action === "sit") this.sitBlend = Math.min(1, this.sitBlend + dt * 7);
+    this.mech?.step(now/1000,distance,this.action,!!this.vehicle,age);
     this.current?.appearance.flap(now/1000,flying);
     this.current?.appearance.express(this.emote,age);
     if (this.hoe.children.length)

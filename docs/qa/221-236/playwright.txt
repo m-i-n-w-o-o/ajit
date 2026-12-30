@@ -1,0 +1,66 @@
+221 844 [[52, 547, 0], [547, 52, 0]]
+221 932 [[52, 610, 0], [610, 52, 0]]
+221 667 [[52, 427, 0], [427, 52, 0]]
+ready user True
+login {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+222 844 True
+222 932 True
+222 667 True
+223 844 [[192, 237], [608, 653], [52, 145.59375]]
+223 932 [[235, 280], [653, 698], [52, 155.1875]]
+223 667 [[192, 237], [431, 476], [52, 142]]
+fold false
+227 844 44
+227 932 44
+227 667 44
+shop [True, 0]
+228-low 잔액이 부족해요. 0 {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+228-low 844 True
+228-low 932 True
+228-low 667 True
+228-license 오토바이 면허를 먼저 취득하세요. 0 {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+228-license 844 True
+228-license 932 True
+228-license 667 True
+228-restrict 운영자 전용 장비예요. 0 {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+228-restrict 844 True
+228-restrict 932 True
+228-restrict 667 True
+earned {'money': '3018', 'hits': 90}
+228-success 구매 완료 · 민트 봄 러너 장착 18 {'money': '18', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:0': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1}}
+228-success 844 True
+228-success 932 True
+228-success 667 True
+restored [18, [400, 396, 398, 0]]
+ready admin True
+login {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+224 844 [87, 87, 0]
+224 932 [97, 97, 0]
+224 667 [105, 105, 0]
+225 844 True
+225 932 True
+225 667 True
+shop [True, 0]
+228-admin 구매 완료 · 시티 스쿠터 장착 0 {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:54': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1}}
+228-admin 844 True
+228-admin 932 True
+228-admin 667 True
+ready admin True
+login {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+229 844 True
+229 932 True
+229 667 True
+jet [0.9400000000000001, True, True]
+jet [1.84, True, True]
+jet [2.74, True, True]
+jet [3.04, True, True]
+jet [3.04, True, True]
+jet [3.04, True, True]
+operation plan
+operation apply
+grant [1, 100000] {'money': '100000', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+233 844 [[19, 138, False], [156, 138, False]]
+233 932 [[19, 138, False], [163, 138, False]]
+233 667 [[19, 138, False], [197, 138, False]]
+catalog 2
+console.error 0, pageerror 0

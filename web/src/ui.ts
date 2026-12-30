@@ -112,7 +112,7 @@ export class GameUI {
       <div id="emote-palette" class="emote-palette hidden">${emotes}</div>
 
       <section id="chat-dock" class="chat-dock" data-size="0" aria-label="실시간 채팅">
-        <div id="chat-controls"><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
+        <div id="chat-controls"><button id="fold-chat" aria-label="채팅 접기" aria-expanded="true">▾</button><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
         <button id="chat-light" aria-label="채팅 배경 밝기" aria-controls="chat-light-panel" aria-expanded="false">밝기</button>
         <div id="chat-light-panel" hidden><input type="range" id="chat-shade" aria-label="채팅 배경 불투명도" min="0" max="100"><output id="chat-percent"></output></div>
         <button id="chat-hide" aria-label="채팅 감추기">감추기</button>
@@ -229,6 +229,12 @@ export class GameUI {
       this.renderChat();
     };
     const chat=this.root.querySelector<HTMLElement>("#chat-dock")!;
+    const fold=chat.querySelector<HTMLButtonElement>("#fold-chat")!;
+    fold.onclick=()=>{
+      const folded=chat.classList.toggle("fold-chat");
+      fold.textContent=folded?"▸":"▾";fold.setAttribute("aria-expanded",String(!folded));
+      fold.setAttribute("aria-label",folded?"채팅 펼치기":"채팅 접기");
+    };
     const slider=chat.querySelector<HTMLInputElement>("#chat-shade")!;
     const light=chat.querySelector<HTMLButtonElement>("#chat-light")!;
     const panel=chat.querySelector<HTMLElement>("#chat-light-panel")!;

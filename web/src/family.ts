@@ -1,6 +1,7 @@
 import {countdown,departure,lockout} from "./membership";
 import {panel} from "./neighbours";
 import {town} from "./town";
+import {exchange,mailBadge,thumb} from "./exchange";
 import {db,remote,rpc} from "./online";
 import {indexIcon} from "./profile";
 import {fees} from "./classification";
@@ -304,6 +305,7 @@ export class Family {
       설정:row("region","서버 변경","상세 지역별 진행도 이어하기")+this.labels.map((v,i)=>btn("label"+i,'<span>'+v+' 표시</span><i class="switch" aria-hidden="true"></i>',this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
     };
     if(remote.active)panes.팸=row("online-fam","팸·부지","온라인 개설 · 월간 입찰")+row("online-deal","거래","거래 요청 확인")+row("online-auction","경매장");
+    if(remote.active)panes.우편함="";
     if(isAdmin())panes.운영자=row("assistant","대화형 AI","계획 확인 후 적용 · 미리보기")+row("commands","운영자 명령어","채팅 단축어");
     if(!Object.hasOwn(panes,tab))return;
     this.page("행동",tab==="프로필"?panes[tab]:'<h3>'+tab+'</h3>'+panes[tab]);
@@ -311,12 +313,14 @@ export class Family {
     const nav=document.createElement("nav");
     nav.innerHTML=Object.keys(panes).map((name,i)=>btn("idx-"+name,indexIcon(i,name===tab)+name,name===tab)).join("");
     this.dialog.append(nav);
+    const inbox=nav.querySelector<HTMLElement>('[data-fam="idx-우편함"]');
+    if(inbox)void mailBadge(inbox);
     if(tab==="운영자"&&isAdmin()){
       const host=this.dialog.querySelector("section")!;
       const search=document.createElement("input"),list=document.createElement("div");
-      search.placeholder="운영자 지급 · 이름 또는 ID";host.append(search,list);
+      list.className="rewards236";search.placeholder="운영자 지급 · 이름 또는 ID";host.append(search,list);
       const refresh=()=>{list.innerHTML=pool("admin",true).filter(i=>(i.name+" "+i.key).includes(search.value.trim()))
-        .map(i=>row("reward-"+i.key,escapeText(i.name),"지급 · "+i.category+" · "+i.key)).join("")};
+        .map(i=>btn("reward-"+i.key,'<img loading="lazy" alt="" src="'+thumb(i.key)+'"><strong>'+escapeText(i.name)+'</strong><small>'+escapeText(i.category)+'</small>')).join("")};
       search.oninput=refresh;refresh();
     }
     const host=this.dialog.querySelector("section")!;
@@ -596,6 +600,7 @@ export class Family {
     if(["join","create","buy"].includes(id)&&this.restricted())return;
     const s=this.state;
     this.remember();
+    if(id==="idx-우편함"){this.dialog.close();return exchange("우편함")}
     if(id.startsWith("idx-"))return this.menu(id.slice(4));
     if(/^(deposit|withdraw)-/.test(id)&&this.leader&&s.created){
       const i=Number(id.split("-")[1]),out=id.startsWith("withdraw");
@@ -619,6 +624,7 @@ export class Family {
       if(isAdmin()&&enabled(key,"admin")){this.dialog.close();this.hooks.grant(key)}
       return;
     }
+    if(id==="online-auction"){this.dialog.close();return exchange()}
     if(remote.active&&id.startsWith("online-")){this.dialog.close();return town(id==="online-fam"?"팸·부지":id==="online-deal"?"거래":"경매장")}
     if(id==="assistant"&&isAdmin()){this.dialog.close();return this.hooks.assistant()}
     if(id==="report"){this.dialog.close();return this.hooks.report()}

@@ -3,7 +3,7 @@ import {practical,practicalLength,practicalStep,practicalLine,coneStations,taskA
 import {available,db,remote,rpc} from "./online";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
-import {BIKES} from "./bikes";
+import {courseVehicle,BIKES} from "./bikes";
 import {advance,arenas,ENTRY_FEE,failed,fell,finish,journal,length,STUNT_PRIZE_MODE,tick,width,type Journal} from "./circuit";
 import type {ChibiCharacter} from "./character";
 import type {InputFrame} from "./input";
@@ -243,7 +243,7 @@ export class Circuit{
       const practice=document.createElement("button");
       practice.textContent="마을 연습 · 무료 (면허 미발급)";
       practice.onclick=()=>{d.close();void this.join(0,true)};d.append(practice);
-      start.textContent="2종 소형 시험 · 1,000원";
+      start.textContent="시험 보기 · 시티 스쿠터 대여 · 1,000원";
     }
     if(!available("race")){start.disabled=true;start.textContent="접수 · 서버 업데이트 대기"}
     start.onclick=()=>{d.close();void this.join(i)};
@@ -296,14 +296,15 @@ export class Circuit{
     if(this.running||this.pending||!this.h.allowed())return;
     const b=this.read(i),now=Date.now(),id=this.h.id;
     tick(b,now,!!i);
-    if(i&&!this.h.style())return this.h.tell("오토바이를 장착하세요.");
+    const vehicle=courseVehicle(!!i,this.h.style());
+    if(!vehicle.loan&&!vehicle.sku)return this.h.tell("오토바이를 장착하세요.");
     if(!practice){
       if(!available("race"))return this.h.tell(unavailable);
       if(remote.active){
         if(b.active)return;
         this.pending=true;
         try{
-          const session=await rpc("race_action",{op:"start",guest_id:i?this.h.guest():null,bike:i?["","i:54","i:393","i:394","i:395"][this.h.style()]:null});
+          const session=await rpc("race_action",{op:"start",guest_id:i?this.h.guest():null,bike:vehicle.sku});
           this.runId=session.token;this.stage=0;this.fault="";this.proof=Promise.resolve();
           if(i)this.h.token(this.runId);
           window.dispatchEvent(new Event("ajit:sync"));
@@ -318,8 +319,8 @@ export class Circuit{
       if(b.active||b.queue[0].id!==id){this.store(i,b);return this.h.tell("예약 완료 · 순서가 되면 알려 드려요.")}
       b.queue.shift();b.active=id;b.turn=0;b.expires=now+65000;this.store(i,b);
     }
-    this.practice=practice;this.active=i;this.yard.visible=this.official;this.started=Date.now();this.style=i?this.h.style():1;
-    this.duo=this.h.duo();this.t=this.speed=this.x=this.hits=this.recover=0;this.touching=false;
+    this.practice=practice;this.active=i;this.yard.visible=this.official;this.started=Date.now();this.style=vehicle.style;
+    this.duo=!!i&&this.h.duo();this.t=this.speed=this.x=this.hits=this.recover=0;this.touching=false;
     this.h.enter(this.style);this.hint.hidden=false;
     this.hint.textContent="60초 · 기권";orient(this.player.root,this.route[0]);
     this.hint.onclick=()=>this.end(false,"기권");
@@ -353,7 +354,7 @@ export class Circuit{
       }
       this.store(i,b);
     }
-    this.yard.visible=false;this.stars.visible=false;this.active=-1;this.hint.hidden=true;
+    this.yard.visible=false;this.stars.visible=false;this.active=-1;this.style=1;this.hint.hidden=true;
     this.player.root.quaternion.identity();this.h.exit(arenas[i].x,93);this.h.tell(reason);
   }
   update(p:T.Vector3,input:InputFrame,dt:number){

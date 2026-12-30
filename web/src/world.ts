@@ -399,7 +399,7 @@ export class AjitWorld {
       this.round(npc.position.x,npc.position.z,.42,npc);
     });
     if(isShop)return;
-    const labelSprite=this.makeLabel(label);group.add(labelSprite);
+    const labelSprite=this.makeLabel(label,false);group.add(labelSprite);
     const targetHeight=4.4;
     void loadModel("bank_plaza").then(model=>{
       if(!model)return;
@@ -443,13 +443,14 @@ export class AjitWorld {
     });
   }
 
-  private makeLabel(text: string): THREE.Sprite {
+  private makeLabel(text: string,npc=true): THREE.Sprite {
     const canvas = document.createElement("canvas");
     canvas.width = 320; canvas.height = 160;
     const ctx = canvas.getContext("2d")!;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#3d514a"; ctx.beginPath(); ctx.roundRect(16, 16, 288, 128, 34); ctx.fill();
+    if(!npc){ctx.fillStyle="#3d514a";ctx.beginPath();ctx.roundRect(16,16,288,128,34);ctx.fill()}
     ctx.font = "bold 58px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fffdf3";
+    if(npc){ctx.strokeStyle="#243d3a";ctx.lineWidth=10;ctx.lineJoin="round";ctx.strokeText(text,160,82);ctx.fillStyle="#afffe0"}
     ctx.fillText(text, 160, 82);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;

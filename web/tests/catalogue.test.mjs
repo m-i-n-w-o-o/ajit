@@ -58,11 +58,11 @@ test("S crafting commits only full six-part costs",()=>{
     for(const [k,n] of ingredients){assert.equal(n,3);assert.equal(inv[k]+delta[k],0)}
   }
 });
-test("five-minute boundary, first and subsequent fees, guide assets",()=>{
+test("ten-minute boundary, first and subsequent fees, guide assets",()=>{
   const a=new Absence();
-  assert.equal(BACKGROUND_TIMEOUT_MS,300000);
-  a.change("app",true,0);assert.equal(a.change("app",false,299000),"resume");
-  a.change("web",true,300000);assert.equal(a.change("web",false,600000),"expire");
+  assert.equal(BACKGROUND_TIMEOUT_MS,600000);
+  a.change("app",true,0);assert.equal(a.change("app",false,599999),"resume");
+  a.change("web",true,600000);assert.equal(a.change("web",false,1200000),"expire");
   assert.deepEqual(fees,{family:1000000,nickname:50000,paidFamily:11000,paidNickname:3300});
   assert.equal(items.find(i=>i.key==="rename").cost,1000000);
   assert.equal(items.find(i=>i.key==="family").cost,50000);

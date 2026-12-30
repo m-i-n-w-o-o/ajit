@@ -8,12 +8,12 @@ test("duplicate and overlapping lifecycle events count once from first departure
   const a=new Absence();
   assert.equal(a.change("web",true,0),"pause");
   assert.equal(a.change("web",true,100),undefined);
-  assert.equal(a.change("web",false,299999),"resume");
-  assert.equal(a.change("app",true,200000),"pause");
-  assert.equal(a.change("web",true,200080),undefined);
-  assert.equal(a.change("app",false,499999),undefined);
-  assert.equal(a.change("web",false,500000),"expire");
-  assert.equal(a.change("web",false,500001),undefined);
+  assert.equal(a.change("web",false,599999),"resume");
+  assert.equal(a.change("app",true,700000),"pause");
+  assert.equal(a.change("web",true,700080),undefined);
+  assert.equal(a.change("app",false,1299999),undefined);
+  assert.equal(a.change("web",false,1300000),"expire");
+  assert.equal(a.change("web",false,1300001),undefined);
   assert.ok(a.paused);
 });
 test("each distribution item has a packaged image",()=>{
