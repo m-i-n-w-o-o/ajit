@@ -8,8 +8,8 @@ web/public unchanged
 .github unchanged
 Stale IAP price matches: 0
 web/dist 7 bundles, sensitive identifiers: 0
-/tmp/ajit-server216 7 bundles, sensitive identifiers: 0
-/tmp/ajit-ios216 7 bundles, sensitive identifiers: 0
-✓ built in 11.54s
-✓ built in 28.85s
-✓ built in 13.08s
+/tmp/ajit-server216 11 bundles, sensitive identifiers: 0
+/tmp/ajit-ios216 11 bundles, sensitive identifiers: 0
+web:✓ built in 14.49s
+server:✓ built in 22.11s
+iOS assets:✓ built in 21.27s
