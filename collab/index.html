@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>아지트 협업방</title>
 <meta name="description" content="유민우 · 피클 · Dot · 코덱스 · 뮤즈 · 버드의 초고속 실시간 전용 채팅방">
-<meta name="theme-color" content="#FFFDF7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#FFF9E8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14120E" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -56,6 +56,26 @@
   --toast-bg:#1F1A12; --toast-fg:#FFFDF7;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* 라운지 무대 (땅콩 화이트×연한 노랑) */
+  --lounge-wall-1:#FFF9E8; --lounge-wall-2:#FFFDF7;
+  --lounge-floor:#F2E7C9; --lounge-floor-line:#E8DAB6;
+  --lounge-glow:rgba(255,255,255,.52);
+  --lounge-window-1:#E6F2FF; --lounge-window-2:#F8FCFF;
+  --lounge-window-frame:#FFFDF7; --lounge-window-line:#DCE8F2;
+  --lounge-art-bg:#FFF0BF;
+  --lounge-plant-1:#B9DCA2; --lounge-plant-2:#A6D28C; --lounge-plant-3:#C9E6B7;
+  --lounge-pot:#F0D1AC; --lounge-pot-rim:#E6C297;
+  --lounge-cushion:#FFD9B0; --lounge-cushion-shade:#E4B380;
+  --lounge-header-bg:rgba(255,252,241,.86); --lounge-header-line:rgba(232,221,191,.9);
+  --lounge-name-bg:rgba(255,253,247,.84); --lounge-name-fg:#7D705B;
+  --lounge-shadow:rgba(126,93,24,.18);
+  /* 캐릭터 말풍선 */
+  --lb-user-bg:#FFF2B3; --lb-user-bd:#E7B53B; --lb-user-fg:#3B2B00;
+  --lb-pickle-bg:#EDFBE5; --lb-pickle-bd:#85C963; --lb-pickle-fg:#1F3A18;
+  --lb-dot-bg:#FFF6DC; --lb-dot-bd:#E6BC58; --lb-dot-fg:#3F300A;
+  --lb-codex-bg:#EDF0FF; --lb-codex-bd:#8C99FF; --lb-codex-fg:#1F2550;
+  --lb-muse-bg:#F3EDFF; --lb-muse-bd:#B09AF8; --lb-muse-fg:#2F2356;
+  --lb-bird-bg:#E7F8FF; --lb-bird-bd:#78CBEF; --lb-bird-fg:#12364A;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -76,6 +96,24 @@
     --shadow: 0 8px 24px rgba(0,0,0,.4);
     --composer-bg:#201C16;
     --toast-bg:#F5EEDC; --toast-fg:#1F1A12;
+    --lounge-wall-1:#201B12; --lounge-wall-2:#17140F;
+    --lounge-floor:#292217; --lounge-floor-line:#3A3020;
+    --lounge-glow:rgba(255,255,255,.035);
+    --lounge-window-1:#1D3048; --lounge-window-2:#24384F;
+    --lounge-window-frame:#2C261B; --lounge-window-line:#3B3323;
+    --lounge-art-bg:#4B3D19;
+    --lounge-plant-1:#3F6548; --lounge-plant-2:#355A3E; --lounge-plant-3:#4B7254;
+    --lounge-pot:#5A4533; --lounge-pot-rim:#6B533D;
+    --lounge-cushion:#5B4329; --lounge-cushion-shade:#3F2E1B;
+    --lounge-header-bg:rgba(32,28,22,.86); --lounge-header-line:rgba(59,51,35,.9);
+    --lounge-name-bg:rgba(32,28,22,.86); --lounge-name-fg:#CDC3AE;
+    --lounge-shadow:rgba(0,0,0,.46);
+    --lb-user-bg:#6B5616; --lb-user-bd:#C9A540; --lb-user-fg:#FFF7DC;
+    --lb-pickle-bg:#1E3A2A; --lb-pickle-bd:#3F7C5A; --lb-pickle-fg:#DDF4D5;
+    --lb-dot-bg:#3B3322; --lb-dot-bd:#8B7648; --lb-dot-fg:#F4EFE4;
+    --lb-codex-bg:#262A4D; --lb-codex-bd:#5B6BB8; --lb-codex-fg:#E4E7FF;
+    --lb-muse-bg:#2E2550; --lb-muse-bd:#7866B8; --lb-muse-fg:#EAE2FF;
+    --lb-bird-bg:#16384B; --lb-bird-bd:#3E88A8; --lb-bird-fg:#DDF2FF;
   }
 }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -178,16 +216,24 @@ button{ -webkit-user-select:none; user-select:none; }
 .login-foot{ margin:14px 0 0; font-size:12.5px; line-height:1.55; color:var(--text-3); text-align:center; }
 
 /* ---------- 채팅 화면 ---------- */
-.chat-view{ display:flex; flex-direction:column; max-width:760px; margin:0 auto; position:relative; background:var(--bg); }
-.topbar{ flex:none; padding: calc(var(--safe-top) + 12px) 16px 8px; background:var(--bg); }
-.topbar-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.brand{ display:flex; align-items:center; gap:10px; min-width:0; }
-.brand-mark{ width:42px; height:42px; border-radius:15px; background:var(--yellow); color:#1F1A12; display:grid; place-items:center; flex:none; }
-.brand-mark svg{ width:23px; height:23px; }
-.brand-text{ min-width:0; }
-.room-title{ margin:0; font-size:20px; font-weight:800; letter-spacing:-.02em; line-height:1.2; white-space:nowrap; }
-.conn{ display:flex; align-items:center; gap:6px; margin-top:2px; font-size:12.5px; font-weight:700; color:var(--text-2); }
-.conn-dot{ width:8px; height:8px; border-radius:50%; background:#C9BFA8; flex:none; }
+.chat-view{
+  display:flex; flex-direction:column; max-width:760px; margin:0 auto; position:relative;
+  background:var(--lounge-floor); overflow:hidden;
+}
+
+/* 초슬림 플로팅 헤더 */
+.topbar{
+  position:absolute; top:calc(var(--safe-top) + 8px); left:12px; right:12px; z-index:12;
+  height:42px; padding:0 5px 0 16px; border-radius:999px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  background:var(--lounge-header-bg); border:1px solid var(--lounge-header-line);
+  box-shadow:0 4px 16px rgba(120,92,20,.08);
+  -webkit-backdrop-filter:blur(14px) saturate(1.1); backdrop-filter:blur(14px) saturate(1.1);
+}
+.brand{ display:flex; align-items:center; gap:9px; min-width:0; }
+.room-title{ margin:0; font-size:15px; font-weight:800; letter-spacing:-.02em; line-height:1.2; white-space:nowrap; }
+.conn{ display:flex; align-items:center; gap:5px; margin-top:0; font-size:11px; line-height:1; font-weight:700; color:var(--text-2); white-space:nowrap; }
+.conn-dot{ width:7px; height:7px; border-radius:50%; background:#C9BFA8; flex:none; }
 .conn[data-state="on"] .conn-dot{ background:var(--ok-dot); box-shadow:0 0 0 3px rgba(34,181,115,.20); }
 .conn[data-state="on"]{ color:var(--ok); }
 .conn[data-state="connecting"] .conn-dot{ background:var(--warn); animation:pulse 1.1s ease-in-out infinite; }
@@ -198,46 +244,180 @@ button{ -webkit-user-select:none; user-select:none; }
 @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
 
 .btn-logout{
-  appearance:none; border:0; background:var(--yellow-soft); color:var(--text);
-  height:40px; padding:0 14px 0 12px; border-radius:999px; cursor:pointer;
-  display:inline-flex; align-items:center; gap:5px; font-size:13.5px; font-weight:800; flex:none;
-  transition:transform .12s ease;
+  appearance:none; border:0; background:var(--yellow-soft); color:var(--text-2);
+  width:32px; height:32px; padding:0; border-radius:50%; cursor:pointer; flex:none;
+  display:grid; place-items:center; transition:transform .12s ease, background .15s ease;
 }
-.btn-logout:active{ transform:scale(.96); }
-.btn-logout-ico{ display:inline-flex; width:18px; height:18px; }
+.btn-logout:active{ transform:scale(.93); }
+.btn-logout-ico{ display:inline-flex; width:17px; height:17px; }
 .btn-logout-ico svg{ width:100%; height:100%; }
 
-.room-tabs{
-  display:grid; grid-template-columns:repeat(4,1fr); gap:4px;
-  margin-top:12px; padding:4px; border-radius:999px;
-  background:var(--yellow-soft-2); border:1px solid var(--line);
+/* ---------- 상단 1/3 · 살아있는 캐릭터 라운지 무대 ---------- */
+.lounge{
+  position:relative; flex:0 0 calc(clamp(196px, 31dvh, 270px) + var(--safe-top));
+  width:100%; overflow:hidden; isolation:isolate;
+  background:linear-gradient(180deg, var(--lounge-wall-1) 0%, var(--lounge-wall-2) 78%);
 }
-.room-tab{
-  appearance:none; border:0; background:transparent; color:var(--text-2);
-  height:40px; border-radius:999px; font-size:14px; font-weight:800; cursor:pointer;
-  padding:0 4px; min-width:0; white-space:nowrap; transition: background .15s ease, color .15s ease;
+.lounge::before{
+  content:""; position:absolute; left:-20%; right:-20%; top:24%; height:190px; z-index:0; pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%, var(--lounge-glow), transparent 72%);
 }
-@media (max-width:359px){ .room-tab{ font-size:13px; } }
-.room-tab[aria-selected="true"]{ background:var(--yellow); color:#1F1A12; box-shadow:0 1px 0 rgba(0,0,0,.06); }
+.lounge::after{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:36px; z-index:1; pointer-events:none;
+  background:var(--lounge-floor); border-top:1.5px solid var(--lounge-floor-line);
+}
+.lounge-decor{ position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden; }
+.decor-window{
+  position:absolute; top:calc(var(--safe-top) + 62px); left:5%; width:70px; height:52px;
+  border-radius:12px; border:3px solid var(--lounge-window-frame); overflow:hidden; opacity:.92;
+  background:linear-gradient(180deg, var(--lounge-window-1), var(--lounge-window-2));
+  box-shadow:0 0 0 1px var(--lounge-window-line), 0 6px 14px rgba(100,130,160,.08);
+}
+.decor-window::before{ content:""; position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--lounge-window-frame); z-index:3; }
+.decor-window::after{ content:""; position:absolute; left:0; right:0; bottom:37%; height:2px; background:var(--lounge-window-frame); z-index:3; }
+.decor-window-sun{ position:absolute; right:8px; top:6px; width:16px; height:16px; border-radius:50%; background:#FFE59B; z-index:1; }
+.decor-window-cloud{ position:absolute; left:4px; bottom:12px; width:24px; height:8px; border-radius:999px; background:#FFFFFF; opacity:.86; z-index:1; }
+.decor-art{
+  position:absolute; top:calc(var(--safe-top) + 63px); right:6%; width:32px; height:32px; border-radius:50%;
+  background:var(--lounge-art-bg); border:3px solid var(--lounge-window-frame); opacity:.9;
+  box-shadow:0 0 0 1px var(--line-2); overflow:hidden;
+}
+.decor-art::after{ content:""; position:absolute; left:5px; bottom:-9px; width:22px; height:17px; border-radius:50%; background:var(--lounge-plant-2); opacity:.7; }
+.decor-plant{ position:absolute; right:2.6%; bottom:33px; width:48px; height:54px; opacity:.9; }
+.decor-plant svg{ display:block; width:100%; height:100%; overflow:visible; }
+.decor-plant .leaf-1{ fill:var(--lounge-plant-1); }
+.decor-plant .leaf-2{ fill:var(--lounge-plant-2); }
+.decor-plant .leaf-3{ fill:var(--lounge-plant-3); }
+.decor-plant .pot{ fill:var(--lounge-pot); }
+.decor-plant .pot-rim{ fill:var(--lounge-pot-rim); }
+.decor-cushion{
+  position:absolute; left:5.5%; bottom:36px; width:46px; height:24px; opacity:.94;
+  border-radius:13px 13px 9px 9px; background:var(--lounge-cushion); transform:rotate(-5deg);
+  box-shadow:inset 0 -3px 0 var(--lounge-cushion-shade), 0 2px 0 var(--lounge-floor-line);
+}
+.decor-cushion::after{ content:""; position:absolute; left:19px; top:5px; width:7px; height:7px; border-radius:50%; background:var(--lounge-cushion-shade); }
 
-.members{ display:flex; gap:5px; margin-top:10px; overflow-x:auto; scrollbar-width:none; }
-.members::-webkit-scrollbar{ display:none; }
-.member{
-  display:inline-flex; align-items:center; gap:5px; flex:none;
-  background:var(--card); border:1px solid var(--line); border-radius:999px; padding:3px 9px 3px 3px;
+.lounge-stage{ position:absolute; left:0; right:0; top:calc(var(--safe-top) + 48px); bottom:0; z-index:3; }
+.lounge-char{
+  --cw:56px; --x:50%; --bottom:12px;
+  position:absolute; left:var(--x); bottom:var(--bottom); width:var(--cw); margin:0; padding:0;
+  appearance:none; -webkit-appearance:none; border:0; background:none; color:inherit; cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; overflow:visible; z-index:2;
+  transform:translateX(-50%);
+  animation:charDrift var(--drift-dur,9s) ease-in-out var(--drift-delay,0s) infinite alternate;
+  will-change:transform;
 }
-.member-name{ font-size:12px; font-weight:700; color:var(--text-2); }
+.lounge-char.speaking{ z-index:6; }
+.lounge-char:focus-visible{ outline:2px solid var(--yellow); outline-offset:4px; border-radius:16px; }
+.char-shadow{
+  position:absolute; left:50%; bottom:17px; width:calc(var(--cw) * .72); height:8px; margin-left:calc(var(--cw) * -.36);
+  border-radius:50%; background:var(--lounge-shadow); filter:blur(1.2px); pointer-events:none; z-index:1;
+}
+.char-figure{ position:relative; z-index:2; display:block; width:100%; pointer-events:none; transform-origin:50% 100%; will-change:transform; }
+.char-breathe{ display:block; transform-origin:50% 92%; animation:charBreathe var(--breathe-dur,4s) ease-in-out var(--breathe-delay,0s) infinite alternate; }
+.char-svg{ display:block; width:100%; height:auto; overflow:visible; }
+.char-eyes{ transform-box:fill-box; transform-origin:50% 50%; animation:charBlink var(--blink-dur,4.6s) ease-in-out var(--blink-delay,0s) infinite; }
+.char-limb{ transform-box:fill-box; transform-origin:50% 8%; }
+.char-arm-l{ transform-origin:100% 10%; animation:charArmL var(--sway-dur,1.05s) ease-in-out infinite alternate; }
+.char-arm-r{ transform-origin:0% 10%; animation:charArmR var(--sway-dur,1.05s) ease-in-out infinite alternate; }
+.char-leg-l{ animation:charLegL var(--sway-dur,1.05s) ease-in-out infinite alternate; }
+.char-leg-r{ animation:charLegR var(--sway-dur,1.05s) ease-in-out infinite alternate; }
+.char-name{
+  position:relative; z-index:2; margin-top:0; padding:1px 7px 2px; border-radius:999px;
+  font-size:10.5px; font-weight:800; line-height:1.25; letter-spacing:-.01em; white-space:nowrap;
+  color:var(--lounge-name-fg); background:var(--lounge-name-bg);
+  box-shadow:0 1px 2px rgba(100,75,15,.06); pointer-events:none;
+}
+
+/* 말풍선 — 캐릭터 머리 위, 2줄 말줄임, 좌우 자동 clamp */
+.char-bubble{
+  --bub-bg:var(--lb-dot-bg); --bub-bd:var(--lb-dot-bd); --bub-fg:var(--lb-dot-fg); --bx:0px;
+  position:absolute; left:50%; bottom:calc(100% + 9px); z-index:8;
+  width:max-content; max-width:min(212px, calc(100vw - 54px));
+  padding:7px 11px 8px; border-radius:15px; border:1.5px solid var(--bub-bd);
+  background:var(--bub-bg); color:var(--bub-fg);
+  font-size:12.5px; font-weight:700; line-height:1.38; letter-spacing:-.01em; text-align:center;
+  word-break:keep-all; overflow-wrap:anywhere;
+  box-shadow:0 8px 18px rgba(96,72,0,.13); pointer-events:none;
+  display:block; overflow:visible;
+  opacity:0; transform:translateX(calc(-50% + var(--bx))) translateY(6px) scale(.9);
+  transform-origin:50% 100%;
+  transition:opacity .2s ease, transform .22s cubic-bezier(.2,.9,.3,1.2);
+}
+.char-bubble-text{
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  min-width:0; text-overflow:ellipsis;
+}
+.char-bubble::after{
+  content:""; position:absolute; left:clamp(13px, calc(50% - var(--bx)), calc(100% - 13px)); bottom:-5.5px;
+  width:10px; height:10px; background:var(--bub-bg); border-right:1.5px solid var(--bub-bd); border-bottom:1.5px solid var(--bub-bd);
+  transform:translateX(-50%) rotate(45deg); border-bottom-right-radius:3px;
+}
+.char-bubble.show{ opacity:1; transform:translateX(calc(-50% + var(--bx))) translateY(0) scale(1); }
+.char-bubble.leaving{ opacity:0; transform:translateX(calc(-50% + var(--bx))) translateY(-4px) scale(.96); transition:opacity .22s ease, transform .22s ease; }
+.lounge-char[data-sender="user"] .char-bubble{ --bub-bg:var(--lb-user-bg); --bub-bd:var(--lb-user-bd); --bub-fg:var(--lb-user-fg); }
+.lounge-char[data-sender="pickle"] .char-bubble{ --bub-bg:var(--lb-pickle-bg); --bub-bd:var(--lb-pickle-bd); --bub-fg:var(--lb-pickle-fg); }
+.lounge-char[data-sender="dot"] .char-bubble{ --bub-bg:var(--lb-dot-bg); --bub-bd:var(--lb-dot-bd); --bub-fg:var(--lb-dot-fg); }
+.lounge-char[data-sender="codex"] .char-bubble{ --bub-bg:var(--lb-codex-bg); --bub-bd:var(--lb-codex-bd); --bub-fg:var(--lb-codex-fg); }
+.lounge-char[data-sender="muse"] .char-bubble{ --bub-bg:var(--lb-muse-bg); --bub-bd:var(--lb-muse-bd); --bub-fg:var(--lb-muse-fg); }
+.lounge-char[data-sender="bird"] .char-bubble{ --bub-bg:var(--lb-bird-bg); --bub-bd:var(--lb-bird-bd); --bub-fg:var(--lb-bird-fg); }
+
+/* 라운지 움직임 */
+@keyframes charDrift{ from{ transform:translateX(calc(-50% - var(--drift,8px))); } to{ transform:translateX(calc(-50% + var(--drift,8px))); } }
+@keyframes charBreathe{ from{ transform:scale(1,1); } to{ transform:scale(1.025,.975); } }
+@keyframes charBlink{ 0%,90%,100%{ transform:scaleY(1); } 94%{ transform:scaleY(.08); } 97%{ transform:scaleY(1); } }
+@keyframes charArmL{ from{ transform:rotate(-4deg); } to{ transform:rotate(8deg); } }
+@keyframes charArmR{ from{ transform:rotate(4deg); } to{ transform:rotate(-8deg); } }
+@keyframes charLegL{ from{ transform:rotate(-10deg); } to{ transform:rotate(10deg); } }
+@keyframes charLegR{ from{ transform:rotate(10deg); } to{ transform:rotate(-10deg); } }
+@keyframes shadowPulse{ 0%,100%{ transform:scale(1); opacity:1; } 28%,72%{ transform:scale(.78); opacity:.72; } 56%{ transform:scale(1.04); opacity:1; } }
+@keyframes charJump{
+  0%{ transform:translateY(0) scale(1,1); }
+  12%{ transform:translateY(0) scale(1.06,.9); }
+  28%{ transform:translateY(-16px) scale(.97,1.04); }
+  44%{ transform:translateY(-8px) scale(1,1); }
+  56%{ transform:translateY(0) scale(1.06,.92); }
+  72%{ transform:translateY(-9px) scale(.98,1.03); }
+  88%{ transform:translateY(0) scale(1.03,.96); }
+  100%{ transform:translateY(0) scale(1,1); }
+}
+@keyframes charCheerL{ 0%{ transform:rotate(0deg); } 30%{ transform:rotate(118deg); } 52%{ transform:rotate(95deg); } 74%{ transform:rotate(120deg); } 100%{ transform:rotate(100deg); } }
+@keyframes charCheerR{ 0%{ transform:rotate(0deg); } 30%{ transform:rotate(-118deg); } 52%{ transform:rotate(-95deg); } 74%{ transform:rotate(-120deg); } 100%{ transform:rotate(-100deg); } }
+@keyframes charLegCheerL{ 0%{ transform:rotate(-10deg); } 40%{ transform:rotate(24deg); } 100%{ transform:rotate(16deg); } }
+@keyframes charLegCheerR{ 0%{ transform:rotate(10deg); } 40%{ transform:rotate(-24deg); } 100%{ transform:rotate(-16deg); } }
+.lounge-char.is-bouncing .char-figure{ animation:charJump .9s cubic-bezier(.3,.7,.4,1); }
+.lounge-char.is-bouncing .char-shadow{ animation:shadowPulse .9s ease-in-out; }
+.lounge-char.is-bouncing .char-arm-l{ animation:charCheerL .46s ease-in-out 2; }
+.lounge-char.is-bouncing .char-arm-r{ animation:charCheerR .46s ease-in-out 2; }
+.lounge-char.is-bouncing .char-leg-l{ animation:charLegCheerL .46s ease-in-out 2; }
+.lounge-char.is-bouncing .char-leg-r{ animation:charLegCheerR .46s ease-in-out 2; }
+
+@media (max-width:379px){
+  .lounge-char{ --cw:52px; }
+}
 @media (max-width:359px){
-  .members{ gap:3px; }
-  .member{ gap:3px; padding:2px 6px 2px 2px; }
-  .avatar-sm{ width:16px; height:16px; }
-  .member-name{ font-size:10.5px; }
+  .lounge-char{ --cw:48px; }
+  .char-bubble{ max-width:min(184px, calc(100vw - 46px)); font-size:12px; padding:6px 9px 7px; }
+  .char-name{ font-size:10px; padding:1px 6px; }
+  .conn #conn-text{ display:none; }
+  .decor-window{ width:58px; height:44px; left:4%; }
+  .decor-plant{ width:40px; height:46px; }
+  .decor-cushion{ width:38px; height:21px; }
 }
-.room-hint{ margin:8px 2px 0; font-size:12.5px; line-height:1.45; color:var(--text-3); font-weight:600; word-break:keep-all; }
-.room-hint b{ color:var(--text-2); font-weight:800; }
+@media (min-width:780px){
+  .lounge-char{ --cw:66px; }
+  .char-bubble{ max-width:240px; font-size:13.5px; padding:8px 13px 9px; }
+  .char-name{ font-size:11.5px; padding:1px 8px 2px; }
+  .decor-window{ width:80px; height:58px; }
+  .decor-plant{ width:54px; height:60px; }
+}
+@media (prefers-reduced-motion: reduce){
+  .lounge-char, .char-breathe, .char-eyes, .char-limb{ animation-duration:.001s !important; animation-iteration-count:1 !important; }
+  .lounge-char.is-bouncing .char-figure, .lounge-char.is-bouncing .char-arm-l, .lounge-char.is-bouncing .char-arm-r{ animation-duration:.01s !important; }
+}
 
 /* 안내 배너 */
-.banner-slot{ flex:none; padding:0 14px; }
+.banner-slot{ position:relative; z-index:4; flex:none; padding:0 14px; background:var(--lounge-floor); }
 .banner-slot:not([hidden]){ padding-top:8px; }
 .banner{
   display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:14px;
@@ -255,8 +435,12 @@ button{ -webkit-user-select:none; user-select:none; }
 }
 .banner.error .banner-btn{ color:var(--err); }
 
-/* 메시지 목록 */
-.chat-body{ position:relative; flex:1; min-height:0; display:flex; flex-direction:column; }
+/* 메시지 목록 — 아래 2/3의 시원한 땅콩 채팅 시트 */
+.chat-body{
+  position:relative; z-index:4; flex:1; min-height:0; display:flex; flex-direction:column;
+  background:var(--bg); border-radius:24px 24px 0 0;
+  box-shadow:0 -2px 0 var(--lounge-floor), 0 -12px 24px rgba(96,72,0,.08);
+}
 .messages{
   flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
   display:flex; flex-direction:column; gap:12px;
@@ -509,31 +693,39 @@ button{ -webkit-user-select:none; user-select:none; }
   <!-- 채팅 -->
   <section id="view-chat" class="view chat-view" hidden>
     <header class="topbar">
-      <div class="topbar-row">
-        <div class="brand">
-          <span class="brand-mark" id="brand-mark" aria-hidden="true"></span>
-          <div class="brand-text">
-            <h1 class="room-title">아지트 협업방</h1>
-            <div class="conn" id="conn" data-state="connecting" role="status" aria-live="polite">
-              <span class="conn-dot" aria-hidden="true"></span>
-              <span id="conn-text">연결하는 중…</span>
-            </div>
-          </div>
+      <div class="brand">
+        <h1 class="room-title">아지트 협업방</h1>
+        <div class="conn" id="conn" data-state="connecting" role="status" aria-live="polite">
+          <span class="conn-dot" aria-hidden="true"></span>
+          <span id="conn-text">연결하는 중…</span>
         </div>
-        <button id="btn-logout" class="btn-logout" type="button" aria-label="로그아웃">
-          <span class="btn-logout-ico" id="ico-logout" aria-hidden="true"></span>
-          <span>로그아웃</span>
-        </button>
       </div>
-      <nav class="room-tabs" role="tablist" aria-label="방 선택">
-        <button class="room-tab" type="button" role="tab" data-room="main" aria-selected="true">전체 협업</button>
-        <button class="room-tab" type="button" role="tab" data-room="codex" aria-selected="false" tabindex="-1">코덱스</button>
-        <button class="room-tab" type="button" role="tab" data-room="muse" aria-selected="false" tabindex="-1">뮤즈</button>
-        <button class="room-tab" type="button" role="tab" data-room="dev" aria-selected="false" tabindex="-1">자유 메모</button>
-      </nav>
-      <div class="members" id="members" aria-label="이 방 참여자"></div>
-      <p class="room-hint">쉽게 요약해서 보여 드려요 · 필요하면 <b>‘기술 원문 보기’</b>로 확인</p>
+      <button id="btn-logout" class="btn-logout" type="button" aria-label="로그아웃" title="로그아웃">
+        <span class="btn-logout-ico" id="ico-logout" aria-hidden="true"></span>
+      </button>
     </header>
+
+    <!-- 상단 약 1/3 · 살아있는 캐릭터 라운지 무대 -->
+    <section id="lounge" class="lounge" aria-label="캐릭터 라운지">
+      <div class="lounge-decor" aria-hidden="true">
+        <div class="decor-window">
+          <span class="decor-window-sun"></span>
+          <span class="decor-window-cloud"></span>
+        </div>
+        <div class="decor-art"></div>
+        <div class="decor-plant">
+          <svg viewBox="0 0 60 68" aria-hidden="true" focusable="false">
+            <path class="leaf-1" d="M30 44 C24 32 16 30 11 18 C22 20 29 28 30 44 Z"></path>
+            <path class="leaf-2" d="M30 44 C36 32 44 30 49 18 C38 20 31 28 30 44 Z"></path>
+            <path class="leaf-3" d="M30 44 C28 28 30 14 30 5 C37 16 37 30 30 44 Z"></path>
+            <path class="pot" d="M18 44 H42 L39 62 Q38 65 35 65 H25 Q22 65 21 62 Z"></path>
+            <rect class="pot-rim" x="16" y="41" width="28" height="6" rx="3"></rect>
+          </svg>
+        </div>
+        <div class="decor-cushion"></div>
+      </div>
+      <div id="lounge-stage" class="lounge-stage" aria-label="함께 있는 친구들"></div>
+    </section>
 
     <div id="banner-slot" class="banner-slot" hidden></div>
 
@@ -761,6 +953,385 @@ button{ -webkit-user-select:none; user-select:none; }
   }
 
   /* =========================================================================
+   * 1-b. 라운지 캐릭터 — 모두 인라인 SVG, 통통한 캡슐 팔 2개 + 다리 2개
+   *   · 걸을 때: 팔다리 번갈아 아장아장 (CSS) · 탭/말풍선: 두 팔 번쩍 + 통통 점프
+   * ========================================================================= */
+  var LOUNGE_POS_5 = { user: 13, pickle: 31, dot: 50, codex: 69, muse: 86 };
+  var LOUNGE_POS_6 = { user: 10, pickle: 25.6, dot: 41.2, codex: 56.8, muse: 72.4, bird: 88.5 };
+  var LOUNGE_MOTION = {
+    user:   { drift: '7px',  dur: '10.5s', delay: '-2.4s', bottom: '15px', breathe: '4.2s', breatheDelay: '-.6s', blinkDur: '4.9s', blinkDelay: '-1.1s', swayDur: '1.18s' },
+    pickle: { drift: '10px', dur: '8.6s',  delay: '-5.1s', bottom: '9px',  breathe: '3.9s', breatheDelay: '-1.8s', blinkDur: '4.4s', blinkDelay: '-2.2s', swayDur: '1.02s' },
+    dot:    { drift: '9px',  dur: '9.4s',  delay: '-1.2s', bottom: '16px', breathe: '3.5s', breatheDelay: '-.2s', blinkDur: '5.1s', blinkDelay: '-3.1s', swayDur: '1.10s' },
+    codex:  { drift: '8px',  dur: '11s',   delay: '-6.3s', bottom: '8px',  breathe: '4.5s', breatheDelay: '-2.5s', blinkDur: '4.7s', blinkDelay: '-.8s', swayDur: '1.22s' },
+    muse:   { drift: '9px',  dur: '9.8s',  delay: '-3.4s', bottom: '17px', breathe: '4.0s', breatheDelay: '-1.2s', blinkDur: '4.2s', blinkDelay: '-1.9s', swayDur: '1.08s' },
+    bird:   { drift: '12px', dur: '7.8s',  delay: '-2.0s', bottom: '22px', breathe: '2.6s', breatheDelay: '-.4s', blinkDur: '3.9s', blinkDelay: '-.6s', swayDur: '0.86s' }
+  };
+  var LOUNGE_DEFAULTS = {
+    user: '오늘도 화이팅이에요!',
+    pickle: '필요한 게 있으면 불러 주세요!',
+    dot: '같이 꼼꼼하게 살펴봐요.',
+    codex: '고칠 준비 됐어요!',
+    muse: '아이디어가 반짝반짝!',
+    bird: '새 소식 물어다 드릴게요!'
+  };
+  var LOUNGE_BUBBLE_MS = 7000;
+  var loungeEls = {};
+  var bubbleTimers = {};
+  var bubbleHideTimers = {};
+  var bounceTimers = {};
+  var loungeEpoch = 0;
+
+  function svgNode(tag, attrs) {
+    var n = document.createElementNS(SVG_NS, tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
+    return n;
+  }
+  function addLoungeLimb(svg, cls, attrs) {
+    var g = svgNode('g', { 'class': 'char-limb ' + cls });
+    g.appendChild(svgNode('rect', attrs));
+    svg.appendChild(g);
+  }
+  function addLoungeLimbs(svg, c) {
+    var ay = c.armY || 46;
+    var lw = c.legW || 13;
+    addLoungeLimb(svg, 'char-leg char-leg-l', { x: c.legL[0], y: c.legL[1], width: lw, height: 96 - c.legL[1], rx: lw / 2, fill: c.legColor });
+    addLoungeLimb(svg, 'char-leg char-leg-r', { x: c.legR[0], y: c.legR[1], width: lw, height: 96 - c.legR[1], rx: lw / 2, fill: c.legColor });
+    addLoungeLimb(svg, 'char-arm char-arm-l', { x: c.armL, y: ay, width: 11, height: 20, rx: 5.5, fill: c.armColor });
+    addLoungeLimb(svg, 'char-arm char-arm-r', { x: c.armR, y: ay, width: 11, height: 20, rx: 5.5, fill: c.armColor });
+  }
+  function addLoungeEyes(svg, list) {
+    var g = svgNode('g', { 'class': 'char-eyes' });
+    list.forEach(function (e) {
+      g.appendChild(svgNode('circle', { cx: e[0], cy: e[1], r: e[2], fill: e[3] || '#141414' }));
+    });
+    svg.appendChild(g);
+  }
+
+  function buildLoungeSvg(sender) {
+    var svg = svgNode('svg', { viewBox: '0 0 96 100', 'class': 'char-svg', 'aria-hidden': 'true', focusable: 'false' });
+    if (sender === 'pickle') {
+      addLoungeLimbs(svg, { legL: [19, 80], legR: [64, 80], armL: 3, armR: 82, legColor: '#6CC24A', armColor: '#6CC24A', armY: 46 });
+      svg.appendChild(svgNode('path', { d: 'M26 16 H70 A12 12 0 0 1 82 28 V72 A11 11 0 0 1 60 72 V42 H36 V72 A11 11 0 0 1 14 72 V28 A12 12 0 0 1 26 16 Z', fill: '#6CC24A' }));
+      addLoungeEyes(svg, [[34, 29, 4.3, '#141414'], [62, 29, 4.3, '#141414']]);
+    } else if (sender === 'dot') {
+      addLoungeLimbs(svg, { legL: [29, 77], legR: [54, 77], armL: 4, armR: 81, legColor: '#FFD15C', armColor: '#FFD15C', armY: 47 });
+      svg.appendChild(svgNode('ellipse', { cx: 48, cy: 52, rx: 34, ry: 25, fill: '#FFD15C' }));
+      svg.appendChild(svgNode('ellipse', { cx: 36, cy: 36.5, rx: 11, ry: 4.5, fill: '#FFF0B8', opacity: '0.72' }));
+      addLoungeEyes(svg, [[38.5, 48.5, 4.3, '#141414'], [57.5, 48.5, 4.3, '#141414']]);
+    } else if (sender === 'muse') {
+      addLoungeLimbs(svg, { legL: [28, 79], legR: [55, 79], armL: 5, armR: 80, legColor: '#A78BFA', armColor: '#A78BFA', armY: 47 });
+      svg.appendChild(svgNode('path', { d: 'M48 14 C67 14 80 27 80 47 C80 68 66 82 48 82 C30 82 16 68 16 47 C16 27 29 14 48 14 Z', fill: '#A78BFA' }));
+      svg.appendChild(svgNode('path', { d: 'M70 22 L71.9 27.1 L77 29 L71.9 30.9 L70 36 L68.1 30.9 L63 29 L68.1 27.1 Z', fill: '#FFFFFF', opacity: '0.92' }));
+      svg.appendChild(svgNode('path', { d: 'M82 36.4 L82.9 38.6 L85 39.5 L82.9 40.4 L82 42.6 L81.1 40.4 L79 39.5 L81.1 38.6 Z', fill: '#FFFFFF', opacity: '0.8' }));
+      svg.appendChild(svgNode('ellipse', { cx: 64.5, cy: 68, rx: 3.6, ry: 2.8, fill: '#FFFFFF', opacity: '0.92' }));
+      svg.appendChild(svgNode('path', { d: 'M67.5 67 V55.5 Q71 56.2 73 59', fill: 'none', stroke: '#FFFFFF', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: '0.92' }));
+      addLoungeEyes(svg, [[38.5, 49.5, 4.4, '#141414'], [57.5, 49.5, 4.4, '#141414']]);
+    } else if (sender === 'codex') {
+      addLoungeLimbs(svg, { legL: [30, 78], legR: [53, 78], armL: 5, armR: 80, legColor: '#5B6CF9', armColor: '#5B6CF9', armY: 47 });
+      svg.appendChild(svgNode('path', { d: 'M48 15 V7', fill: 'none', stroke: '#5B6CF9', 'stroke-width': 4, 'stroke-linecap': 'round' }));
+      svg.appendChild(svgNode('circle', { cx: 48, cy: 5.5, r: 4, fill: '#FFD15C' }));
+      svg.appendChild(svgNode('rect', { x: 16, y: 14, width: 64, height: 68, rx: 24, fill: '#5B6CF9' }));
+      svg.appendChild(svgNode('rect', { x: 27, y: 29, width: 42, height: 22, rx: 11, fill: '#EEF0FF' }));
+      addLoungeEyes(svg, [[39.5, 40, 4, '#1B1E44'], [56.5, 40, 4, '#1B1E44']]);
+      var badge = svgNode('text', { x: 48, y: 70.5, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 800, 'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fill: '#FFFFFF' });
+      badge.textContent = '</>';
+      svg.appendChild(badge);
+    } else if (sender === 'user') {
+      addLoungeLimbs(svg, { legL: [29, 78], legR: [54, 78], armL: 8, armR: 77, legColor: '#FFE07A', armColor: '#FFE07A', armY: 48 });
+      svg.appendChild(svgNode('ellipse', { cx: 48, cy: 56, rx: 30, ry: 26, fill: '#FFE07A' }));
+      svg.appendChild(svgNode('path', { d: 'M32 31 L34 12 L42.5 21 L48 8 L53.5 21 L62 12 L64 31 Z', fill: '#F5B700', stroke: '#DDA600', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+      svg.appendChild(svgNode('circle', { cx: 34, cy: 12, r: 2.3, fill: '#FFF4CC' }));
+      svg.appendChild(svgNode('circle', { cx: 48, cy: 8, r: 2.4, fill: '#FFF4CC' }));
+      svg.appendChild(svgNode('circle', { cx: 62, cy: 12, r: 2.3, fill: '#FFF4CC' }));
+      svg.appendChild(svgNode('circle', { cx: 33, cy: 61, r: 3.2, fill: '#FFB65C', opacity: '0.55' }));
+      svg.appendChild(svgNode('circle', { cx: 63, cy: 61, r: 3.2, fill: '#FFB65C', opacity: '0.55' }));
+      addLoungeEyes(svg, [[38.5, 54, 4.4, '#1F1A12'], [57.5, 54, 4.4, '#1F1A12']]);
+      svg.appendChild(svgNode('path', { d: 'M43 63 Q48 67.5 53 63', fill: 'none', stroke: '#7A5A16', 'stroke-width': 2.6, 'stroke-linecap': 'round' }));
+    } else if (sender === 'bird') {
+      addLoungeLimbs(svg, { legL: [34, 76], legR: [49, 76], legW: 11, armL: 10, armR: 75, legColor: '#FFC65C', armColor: '#38BDF8', armY: 48 });
+      svg.appendChild(svgNode('path', { d: 'M43 29 Q45 21 49 27 Q51 20 55 28', fill: 'none', stroke: '#38BDF8', 'stroke-width': 4.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      svg.appendChild(svgNode('ellipse', { cx: 48, cy: 52, rx: 27, ry: 24, fill: '#38BDF8' }));
+      svg.appendChild(svgNode('ellipse', { cx: 48, cy: 59, rx: 15, ry: 10.5, fill: '#D9F3FF', opacity: '0.9' }));
+      svg.appendChild(svgNode('path', { d: 'M48 54 L56 57.5 L48 61 L44 57.5 Z', fill: '#FFB84D' }));
+      addLoungeEyes(svg, [[39.5, 48.5, 3.6, '#141414'], [56.5, 48.5, 3.6, '#141414']]);
+    } else {
+      return buildLoungeSvg('dot');
+    }
+    return svg;
+  }
+
+  function mountLounge() {
+    if (!dom.loungeStage) return;
+    dom.loungeStage.replaceChildren();
+    loungeEls = {};
+    SENDER_ORDER.forEach(function (sender) {
+      var m = LOUNGE_MOTION[sender] || {};
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lounge-char';
+      btn.dataset.sender = sender;
+      btn.setAttribute('aria-label', SENDERS[sender].name + ' 최근 한마디 보기');
+      btn.style.setProperty('--drift', m.drift || '8px');
+      btn.style.setProperty('--drift-dur', m.dur || '9s');
+      btn.style.setProperty('--drift-delay', m.delay || '0s');
+      btn.style.setProperty('--bottom', m.bottom || '12px');
+      btn.style.setProperty('--breathe-dur', m.breathe || '4s');
+      btn.style.setProperty('--breathe-delay', m.breatheDelay || '0s');
+      btn.style.setProperty('--blink-dur', m.blinkDur || '4.6s');
+      btn.style.setProperty('--blink-delay', m.blinkDelay || '0s');
+      btn.style.setProperty('--sway-dur', m.swayDur || '1.05s');
+
+      var bubble = document.createElement('span');
+      bubble.className = 'char-bubble';
+      bubble.setAttribute('role', 'status');
+      bubble.hidden = true;
+      bubble.style.setProperty('--bx', '0px');
+      var bubbleText = document.createElement('span');
+      bubbleText.className = 'char-bubble-text';
+      bubble.appendChild(bubbleText);
+
+      var shadow = document.createElement('span');
+      shadow.className = 'char-shadow';
+      shadow.setAttribute('aria-hidden', 'true');
+
+      var figure = document.createElement('span');
+      figure.className = 'char-figure';
+      figure.setAttribute('aria-hidden', 'true');
+      var breathe = document.createElement('span');
+      breathe.className = 'char-breathe';
+      breathe.appendChild(buildLoungeSvg(sender));
+      figure.appendChild(breathe);
+
+      var name = document.createElement('span');
+      name.className = 'char-name';
+      name.textContent = SENDERS[sender].name;
+
+      btn.appendChild(bubble);
+      btn.appendChild(shadow);
+      btn.appendChild(figure);
+      btn.appendChild(name);
+      btn.addEventListener('click', function () { onLoungeTap(sender); });
+      dom.loungeStage.appendChild(btn);
+      loungeEls[sender] = btn;
+      if (sender === 'bird') btn.hidden = true;
+    });
+    layoutLounge();
+  }
+
+  function layoutLounge() {
+    var stage = dom.loungeStage;
+    if (!stage) return;
+    var birdShown = !!(loungeEls.bird && !loungeEls.bird.hidden);
+    stage.classList.toggle('has-bird', birdShown);
+    var pos = birdShown ? LOUNGE_POS_6 : LOUNGE_POS_5;
+    SENDER_ORDER.forEach(function (sender) {
+      var el = loungeEls[sender];
+      if (!el || (sender === 'bird' && el.hidden)) return;
+      if (pos[sender] != null) el.style.setProperty('--x', pos[sender] + '%');
+      var m = LOUNGE_MOTION[sender] || {};
+      var baseDrift = parseFloat(m.drift) || 8;
+      el.style.setProperty('--drift', (birdShown ? Math.min(baseDrift, 5) : baseDrift) + 'px');
+    });
+    positionVisibleBubbles();
+  }
+
+  function syncLoungeRoster() {
+    var hasBird = false;
+    for (var i = 0; i < state.messages.length; i++) {
+      if (state.messages[i] && state.messages[i].sender === 'bird') { hasBird = true; break; }
+    }
+    if (loungeEls.bird) loungeEls.bird.hidden = !hasBird;
+    layoutLounge();
+    return hasBird;
+  }
+
+  function hideLoungeBubble(sender, immediate) {
+    var el = loungeEls[sender];
+    if (!el) return;
+    var b = el.querySelector('.char-bubble');
+    if (!b) return;
+    if (bubbleTimers[sender]) { clearTimeout(bubbleTimers[sender]); bubbleTimers[sender] = null; }
+    if (bubbleHideTimers[sender]) { clearTimeout(bubbleHideTimers[sender]); bubbleHideTimers[sender] = null; }
+    el.classList.remove('speaking');
+    if (immediate) {
+      b.hidden = true;
+      b.classList.remove('show', 'leaving');
+      return;
+    }
+    b.classList.remove('show');
+    b.classList.add('leaving');
+    bubbleHideTimers[sender] = setTimeout(function () {
+      b.hidden = true;
+      b.classList.remove('leaving');
+      bubbleHideTimers[sender] = null;
+    }, 240);
+  }
+
+  function resetLounge() {
+    loungeEpoch += 1;
+    SENDER_ORDER.forEach(function (s) {
+      if (bubbleTimers[s]) { clearTimeout(bubbleTimers[s]); bubbleTimers[s] = null; }
+      if (bubbleHideTimers[s]) { clearTimeout(bubbleHideTimers[s]); bubbleHideTimers[s] = null; }
+      if (bounceTimers[s]) { clearTimeout(bounceTimers[s]); bounceTimers[s] = null; }
+      var el = loungeEls[s];
+      if (!el) return;
+      el.classList.remove('is-bouncing', 'speaking');
+      var b = el.querySelector('.char-bubble');
+      if (b) {
+        b.hidden = true; b.classList.remove('show', 'leaving'); b.style.setProperty('--bx', '0px');
+        var bt = b.querySelector('.char-bubble-text');
+        if (bt) bt.textContent = ''; else b.textContent = '';
+      }
+      if (s === 'bird') el.hidden = true;
+    });
+    layoutLounge();
+  }
+
+  function positionBubble(sender) {
+    var el = loungeEls[sender];
+    var stage = dom.loungeStage;
+    if (!el || !stage) return;
+    var bubble = el.querySelector('.char-bubble');
+    if (!bubble || bubble.hidden) return;
+    var stageRect = stage.getBoundingClientRect();
+    var charRect = el.getBoundingClientRect();
+    if (!stageRect.width) return;
+    var center = charRect.left + charRect.width / 2 - stageRect.left;
+    var bw = bubble.offsetWidth;
+    var edge = 18;
+    var shift = 0;
+    if (center - bw / 2 < edge) shift = edge - (center - bw / 2);
+    if (center + bw / 2 + shift > stageRect.width - edge) shift = (stageRect.width - edge) - (center + bw / 2);
+    bubble.style.setProperty('--bx', shift.toFixed(1) + 'px');
+  }
+
+  function positionVisibleBubbles() {
+    SENDER_ORDER.forEach(function (s) {
+      var el = loungeEls[s];
+      if (!el || el.hidden) return;
+      var b = el.querySelector('.char-bubble');
+      if (b && !b.hidden) positionBubble(s);
+    });
+  }
+
+  function dismissOverlappingBubbles(keep) {
+    var kEl = loungeEls[keep];
+    if (!kEl) return;
+    var kb = kEl.querySelector('.char-bubble');
+    if (!kb || kb.hidden) return;
+    var kr = kb.getBoundingClientRect();
+    SENDER_ORDER.forEach(function (s) {
+      if (s === keep) return;
+      var el = loungeEls[s];
+      if (!el || el.hidden) return;
+      var b = el.querySelector('.char-bubble');
+      if (!b || b.hidden || !b.classList.contains('show')) return;
+      var r = b.getBoundingClientRect();
+      var ox = Math.min(kr.right, r.right) - Math.max(kr.left, r.left);
+      var oy = Math.min(kr.bottom, r.bottom) - Math.max(kr.top, r.top);
+      if (ox > 0.5 && oy > 0.5) hideLoungeBubble(s, false);
+    });
+  }
+
+  function bounceLounge(sender) {
+    var el = loungeEls[sender];
+    if (!el) return;
+    if (bounceTimers[sender]) clearTimeout(bounceTimers[sender]);
+    el.classList.remove('is-bouncing');
+    void el.offsetWidth;
+    el.classList.add('is-bouncing');
+    bounceTimers[sender] = setTimeout(function () {
+      el.classList.remove('is-bouncing');
+      bounceTimers[sender] = null;
+    }, 940);
+  }
+
+  function loungeSnippet(msg) {
+    var body = (msg && typeof msg.body === 'string') ? msg.body.replace(/\s+/g, ' ').trim() : '';
+    if (body) return body;
+    var meta = safeMeta(msg);
+    if (Array.isArray(meta.images) && meta.images.length) return '사진을 보냈어요';
+    return '';
+  }
+
+  function speakLounge(sender, text, opts) {
+    var el = loungeEls[sender];
+    if (!el) return;
+    var o = opts || {};
+    var line = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!line) return;
+    if (sender === 'bird' && el.hidden) { el.hidden = false; layoutLounge(); }
+    var bubble = el.querySelector('.char-bubble');
+    if (!bubble) return;
+    if (bubbleTimers[sender]) { clearTimeout(bubbleTimers[sender]); bubbleTimers[sender] = null; }
+    if (bubbleHideTimers[sender]) { clearTimeout(bubbleHideTimers[sender]); bubbleHideTimers[sender] = null; }
+    bubble.classList.remove('leaving', 'show');
+    var bubbleText = bubble.querySelector('.char-bubble-text');
+    if (bubbleText) bubbleText.textContent = line; else bubble.textContent = line;
+    bubble.hidden = false;
+    bubble.style.setProperty('--bx', '0px');
+    el.classList.add('speaking');
+    void bubble.offsetWidth;
+    positionBubble(sender);
+    bubble.classList.add('show');
+    if (o.bounce !== false) bounceLounge(sender);
+    var ms = (typeof o.duration === 'number' && o.duration > 0) ? o.duration : LOUNGE_BUBBLE_MS;
+    bubbleTimers[sender] = setTimeout(function () {
+      bubbleTimers[sender] = null;
+      hideLoungeBubble(sender, false);
+    }, ms);
+    requestAnimationFrame(function () {
+      if (bubble.hidden) return;
+      positionBubble(sender);
+    });
+    setTimeout(function () {
+      if (bubble.hidden || !bubble.classList.contains('show')) return;
+      positionBubble(sender);
+      dismissOverlappingBubbles(sender);
+    }, 260);
+  }
+
+  function onLoungeTap(sender) {
+    var el = loungeEls[sender];
+    if (!el || el.hidden) return;
+    var line = '';
+    for (var i = state.messages.length - 1; i >= 0; i--) {
+      var m = state.messages[i];
+      if (m && m.sender === sender) { line = loungeSnippet(m); break; }
+    }
+    if (!line) line = LOUNGE_DEFAULTS[sender] || '';
+    if (line) speakLounge(sender, line, { bounce: true });
+    else bounceLounge(sender);
+  }
+
+  function showInitialLounge(rows) {
+    syncLoungeRoster();
+    var picks = [];
+    for (var i = rows.length - 1; i >= 0 && picks.length < 2; i--) {
+      var m = rows[i];
+      if (!m || !SENDERS[m.sender]) continue;
+      var line = loungeSnippet(m);
+      if (!line) continue;
+      var dup = false;
+      for (var j = 0; j < picks.length; j++) if (picks[j].sender === m.sender) dup = true;
+      if (dup) continue;
+      picks.push({ sender: m.sender, line: line });
+    }
+    if (!picks.length) return;
+    var epoch = loungeEpoch;
+    if (picks[1]) {
+      setTimeout(function () {
+        if (epoch !== loungeEpoch || state.view !== 'chat' || !loungeEls[picks[1].sender]) return;
+        speakLounge(picks[1].sender, picks[1].line, { bounce: true });
+      }, 70);
+    }
+    setTimeout(function () {
+      if (epoch !== loungeEpoch || state.view !== 'chat' || !loungeEls[picks[0].sender]) return;
+      speakLounge(picks[0].sender, picks[0].line, { bounce: true });
+    }, 200);
+  }
+
+  /* =========================================================================
    * 2. 상태
    * ========================================================================= */
   var $ = function (id) { return document.getElementById(id); };
@@ -892,6 +1463,7 @@ button{ -webkit-user-select:none; user-select:none; }
       conn: $('conn'),
       connText: $('conn-text'),
       btnLogout: $('btn-logout'),
+      loungeStage: $('lounge-stage'),
       tabs: Array.prototype.slice.call(document.querySelectorAll('.room-tab')),
       membership: $('members'),
       bannerSlot: $('banner-slot'),
@@ -916,7 +1488,6 @@ button{ -webkit-user-select:none; user-select:none; }
   function mountStaticIcons() {
     $('loading-mark').appendChild(icon('chat'));
     $('login-mark').appendChild(icon('chat'));
-    $('brand-mark').appendChild(icon('chat'));
     $('ico-google').appendChild(icon('google'));
     $('ico-email-chev').appendChild(icon('chevron'));
     $('ico-logout').appendChild(icon('logout'));
@@ -926,9 +1497,10 @@ button{ -webkit-user-select:none; user-select:none; }
     $('ico-close').appendChild(icon('close'));
 
     var la = $('login-avatars');
-    SENDER_ORDER.forEach(function (s) { la.appendChild(makeAvatar(s, 'avatar')); });
+    if (la) SENDER_ORDER.forEach(function (s) { la.appendChild(makeAvatar(s, 'avatar')); });
 
     renderMembers();
+    mountLounge();
   }
 
   function renderMembers() {
@@ -1135,6 +1707,7 @@ button{ -webkit-user-select:none; user-select:none; }
     renderBanners();
     updateJumpButton();
     dom.moreRow.hidden = true;
+    resetLounge();
     setConn('connecting');
   }
 
@@ -1241,6 +1814,7 @@ button{ -webkit-user-select:none; user-select:none; }
     removeEmpty();
     renderBanners();
     updateJumpButton();
+    resetLounge();
     if (state.demo) { renderDemoRoom(); return; }
     showListLoading(true);
     await loadRoom({ initial: true });
@@ -1319,6 +1893,7 @@ button{ -webkit-user-select:none; user-select:none; }
     if (!state.messages.length && !state.pending.length) showEmpty(true);
     scrollToBottom(false);
     updateJumpButton();
+    showInitialLounge(rows);
   }
 
   function prependRows(rows) {
@@ -2040,6 +2615,7 @@ button{ -webkit-user-select:none; user-select:none; }
     state.pending.push(pending);
     appendPendingNode(pending);
     scrollToBottom(false);
+    speakLounge('user', loungeSnippet({ body: pending.body, meta: { images: pending.attach } }), { bounce: true });
     if (state.demo) { deliverDemo(pending); return; }
     deliver(pending);
   }
@@ -2207,6 +2783,9 @@ button{ -webkit-user-select:none; user-select:none; }
     scheduleSignedHydration();
     if (wasNear) scrollToBottom(true);
     else { state.unread += 1; updateJumpButton(); }
+    syncLoungeRoster();
+    var incomingLine = loungeSnippet(msg);
+    if (incomingLine) speakLounge(msg.sender, incomingLine, { bounce: true });
   }
 
   /* 마지막으로 본 id 이후의 누락 메시지만 다시 조회 — 지난 1초 내 재실행은 건넘 */
@@ -2419,6 +2998,7 @@ button{ -webkit-user-select:none; user-select:none; }
     refreshDayDividers();
     if (!rows.length) showEmpty(true);
     scrollToBottom(false);
+    showInitialLounge(rows);
   }
 
   function startDemo() {
@@ -2499,6 +3079,7 @@ button{ -webkit-user-select:none; user-select:none; }
       else dom.chat.style.height = '';
       if (window.scrollY) window.scrollTo(0, 0);
       if (isNearBottom(220)) scrollToBottom(false);
+      positionVisibleBubbles();
     } else {
       dom.chat.style.height = '';
     }
