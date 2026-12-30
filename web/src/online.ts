@@ -1,3 +1,7 @@
+import {Capacitor} from "@capacitor/core";
+import {App} from "@capacitor/app";
+import {Browser} from "@capacitor/browser";
+import {cancelled,iosReturn,oauthReturn} from "./oauth";
 import {createClient} from "@supabase/supabase-js";
 import {channel} from "./beta";
 import type {AuthAdapter,Provider,Profile} from "./session";
@@ -6,8 +10,44 @@ import {wardrobe,configureRole} from "./wardrobe";
 const endpoint="https://oxgqdzzwwjbybburqxkf.supabase.co";
 const key="sb_publishable_dK7LB2Z-Ym7NAK6aEgBmXw_mTPIUEDa";
 const request:typeof fetch=(url,init)=>fetch(url,{...init,signal:init?.signal??AbortSignal.timeout(10000)});
-export const db=createClient(endpoint,key,{global:{fetch:request},auth:{flowType:"pkce",detectSessionInUrl:true}});
-export const remote={ready:false,id:"",admin:false,providers:{} as Record<string,boolean>,get active(){return !!this.id&&this.ready}};
+const ios=Capacitor.getPlatform()==="ios";
+export const db=createClient(endpoint,key,{global:{fetch:request},auth:{flowType:"pkce",detectSessionInUrl:!ios}});
+export const remote={family:"",ready:false,id:"",admin:false,providers:{} as Record<string,boolean>,get active(){return !!this.id&&this.ready}};
+let pendingError="";
+export function loginMessage(){const text=pendingError;pendingError="";return text}
+function notify(text:string){
+  pendingError=text;
+  window.dispatchEvent(new Event("ajit:login-error"));
+}
+const exchange=oauthReturn(async code=>{
+  const {data,error}=await db.auth.exchangeCodeForSession(code);
+  return !!data.session&&!error;
+});
+let browsing=false;
+const pendingKey="ajit.oauth.pending";
+async function returned({url}:{url:string}){
+  if(!localStorage.getItem(pendingKey))return;
+  const status=await exchange(url);
+  if(!status)return;
+  browsing=false;localStorage.removeItem(pendingKey);
+  await Browser.close().catch(()=>{});
+  if(status==="ok")location.reload();
+  else notify(status);
+}
+async function listen(){
+  await App.addListener("appUrlOpen",returned);
+  await Browser.addListener("browserFinished",()=>{
+    if(browsing){browsing=false;notify(cancelled)}
+  });
+  const launch=await App.getLaunchUrl();
+  if(launch)await returned(launch);
+}
+async function onlineIdentity(id:string){
+  const {data}=await db.rpc("beta_ready");
+  remote.ready=data===true;
+  if(!remote.ready)throw Error("인증되었어요. 마을 서버 준비 중에는 로컬 미리보기를 이용해 주세요.");
+  console.info("아지트 온라인");return remember(id);
+}
 const back=location.origin+location.pathname;
 const expiry="다시 로그인해 주세요.";
 export async function rpc(name:string,args:Record<string,unknown>={}){
@@ -21,39 +61,43 @@ const remember=(id:string)=>{
 };
 export const auth:AuthAdapter={
   async current(){
+    if(ios)await listen();
+    else if(new URLSearchParams(location.search).has("error")||location.hash.includes("error="))notify(cancelled);
     try{
-      const [settings,check]=await Promise.all([
-        request(endpoint+"/auth/v1/settings",{headers:{apikey:key},signal:AbortSignal.timeout(4200)}).then(r=>r.json()),
-        request(endpoint+"/rest/v1/rpc/beta_ready",{method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(4200)})
-      ]);
-      remote.providers=settings.external;
-      remote.ready=check.ok&&await check.json()===true;
-    }catch{remote.ready=false}
-    console.info("아지트",remote.ready?"온라인":"로컬 프리뷰");
-    if(!remote.ready)return previewAuth.current();
+      const settings=await request(endpoint+"/auth/v1/settings",{headers:{apikey:key},signal:AbortSignal.timeout(4200)});
+      if(settings.ok)remote.providers=(await settings.json()).external;
+    }catch{/* Offline preview remains available. */}
     const {data}=await db.auth.getSession();
-    if(data.session)return remember(data.session.user.id);
-    return null;
+    if(data.session){
+      try{return await onlineIdentity(data.session.user.id)}
+      catch(e){notify((e as Error).message)}
+    }
+    console.info("아지트 로컬 프리뷰");
+    return previewAuth.current();
   },
   async signIn(provider:Provider,email="",password=""){
     if(provider!=="email"){
-      if(!remote.ready||!remote.providers[provider]||provider==="naver")throw Error(({kakao:"카카오",google:"Google",naver:"네이버",apple:"Apple"})[provider]+" 로그인은 연결 준비 중이에요. 이메일 또는 다른 방법으로 시작해 주세요.");
-      const {data,error}=await db.auth.signInWithOAuth({provider,options:{redirectTo:back,skipBrowserRedirect:true}});
+      if(!remote.providers[provider]||provider==="naver")throw Error(({kakao:"카카오",google:"Google",naver:"네이버",apple:"Apple"})[provider]+" 로그인은 연결 준비 중이에요. 이메일 또는 다른 방법으로 시작해 주세요.");
+      const {data,error}=await db.auth.signInWithOAuth({provider,options:{redirectTo:ios?iosReturn:back,skipBrowserRedirect:true}});
       if(error)throw Error("로그인 연결을 다시 시도해 주세요.");
-      window.top!.location.href=data.url;return "";
+      if(ios){
+        localStorage.setItem(pendingKey,"1");browsing=true;
+        try{await Browser.open({url:data.url})}
+        catch{browsing=false;localStorage.removeItem(pendingKey);throw Error("브라우저를 열지 못했어요. 다시 시도해 주세요.")}
+      }else window.top!.location.href=data.url;
+      return "";
     }
     if(!remote.providers.email)throw Error("이메일 인증 연결을 확인해 주세요.");
     const result=await db.auth.signInWithPassword({email,password});
     if(result.error?.code==="invalid_credentials"){
       const signup=await db.auth.signUp({email,password,options:{emailRedirectTo:back}});
       if(!signup.data.session)throw Error("신규 가입은 인증 메일을 확인하고, 기존 회원은 비밀번호를 확인해 주세요.");
-      if(remote.ready)return remember(signup.data.session.user.id);
+      return onlineIdentity(signup.data.session.user.id);
     }else if(result.error)throw Error("인증 메일 또는 비밀번호를 확인해 주세요.");
-    if(!remote.ready)throw Error("인증되었어요. 마을 서버 준비 중에는 로컬 미리보기를 이용해 주세요.");
-    return remember(result.data.session!.user.id);
+    return onlineIdentity(result.data.session!.user.id);
   },
   async signOut(){
-    await db.auth.signOut({scope:"local"});
+    localStorage.removeItem(pendingKey);await db.auth.signOut({scope:"local"});
     remote.id="";remote.admin=false;configureRole(false);await previewAuth.signOut();
   }
 };
@@ -108,6 +152,6 @@ export function liveBus(onMessage:(payload:any)=>void){
 export function chatBus(receive:(v:any)=>void){
   const bus=db.channel("messages."+channel);
   bus.on("postgres_changes",{event:"INSERT",schema:"public",table:"channel_messages",filter:"channel=eq."+channel},({new:v})=>{
-    if(v.sender!==remote.id)receive({room:v.room,text:v.body,name:v.name,to:v.recipient});
+    if(v.sender!==remote.id)receive({family:v.family,room:v.room,text:v.body,name:v.name,to:v.recipient});
   }).subscribe();
 }

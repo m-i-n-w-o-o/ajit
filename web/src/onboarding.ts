@@ -1,3 +1,4 @@
+import {loginMessage} from "./online";
 import {chooseRegion} from "./regions";
 import {previewAuth,readState,saveState,nicknameError,savedRegion,type Progress,type Profile} from "./session";
 import {auth,db,remote,rpc,loadProfile,register,forgot} from "./online";
@@ -37,7 +38,7 @@ export class Onboarding{
           <button>계속</button><button type="button" id="forgot">비밀번호 찾기</button></form>
         </details>
       </section>
-      <button id="preview213" hidden>서버 준비 중 · 로컬 미리보기</button>
+      <button id="preview213" hidden>로컬 미리보기</button>
       <form class="beta-card studio213">
         <h1>캐릭터 만들기</h1>
         <label for="nickname-input">닉네임</label>
@@ -49,6 +50,9 @@ export class Onboarding{
       <div id="arrival-error" role="alert"></div>`;
     document.querySelector("#game-shell")!.append(this.root);
     document.querySelector<HTMLElement>("#overlay")!.inert=true;
+    window.addEventListener("ajit:login-error",()=>{
+      if(this.root.dataset.stage==="login"){this.root.inert=false;this.error(loginMessage())}
+    });
     const terms=this.get<HTMLInputElement>("#terms"),mail=this.get<HTMLInputElement>("#mail213 input"),pw=this.get<HTMLInputElement>("[type=password]");
     const agree=()=>{if(terms.checked)return true;this.error("이용약관·개인정보처리방침에 동의해 주세요.");return false};
     terms.onchange=()=>this.error("");
@@ -136,7 +140,7 @@ export class Onboarding{
     }catch(e){this.root.dataset.stage="login";this.error(e)}
   }
   private async resume(){
-    if(!this.id){this.root.dataset.stage="login";return}
+    if(!this.id){this.root.dataset.stage="login";this.error(loginMessage());return}
     const profile=await loadProfile(this.id);
     if(profile){saveState(this.id,{profile});this.enter(profile);return}
     this.get("#preview213").hidden=true;

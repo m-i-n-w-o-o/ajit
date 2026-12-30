@@ -1,0 +1,72 @@
+✔ duplicate and overlapping lifecycle events count once from first departure (4.482417ms)
+✔ each distribution item has a packaged image (29.112762ms)
+✔ ASC price, product and catalogue identifiers (3.646266ms)
+✔ leave, succession, disband, second precision and unblock (32.14293ms)
+✔ iOS callback exact allowlist, rejection, retry, cold/warm duplicates (2.390068ms)
+✔ first beta launch resets only Ajit caches, once (3.750101ms)
+✔ provider order and nickname policy (2.008812ms)
+✔ guide restricts privileged questions even with spacing (3.385794ms)
+✔ one ticket for a different valid tone only (0.611833ms)
+✔ schema defaults and direct write guard (6.283799ms)
+✔ classification, source flags, locked wings and box draws (11985.262283ms)
+✔ 40 sets, seven parts, mixed gender, independent trousers and legacy top (80.197638ms)
+✔ S crafting commits only full six-part costs (3.410425ms)
+✔ five-minute boundary, first and subsequent fees, guide assets (3.044698ms)
+✔ plaza symmetry, inverse transform and clearance (5.276894ms)
+✔ plaza roofs, approaches and reserve rings leave pedestrian corridors (84.508468ms)
+✔ centred cross, partial contact, no overhang without support and persistence (13.605442ms)
+✔ original running bond still builds around the doorway (169.124778ms)
+✔ complete, unique registry and independent switches including empty pools (109.83474ms)
+✔ KST boundary, displacement through three priorities, full refund and no double charge (15.242345ms)
+✔ strictly higher challenge, defence, then loss and relocation (1.929935ms)
+✔ invalid and duplicate bids never reserve funds (17.027475ms)
+✔ three courses of floors share the same collision, placement and snap cells (956.407885ms)
+✔ a duplicate or unrelated cell cannot compensate for a gap on any floor (929.618625ms)
+✔ shortcuts and curved corners stay on public roads away from lots and obstacles (403.309335ms)
+(node:70514) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Capacitor iOS PKCE session handoff and cold launch (580.972067ms)
+1 13000 13750 0.9454545454545454
+2 31000 32000 0.96875
+3 35000 37060 0.9444144630329195
+4 57050 57730 0.9882210289277672
+5 65800 66900 0.9835575485799701
+{ ev: 47.3242, hourly: 9938.081999999999, field: 191.42857142857144 }
+✔ wallet gates, spread, nominal box EV including required exchange costs (92.451767ms)
+✔ mining and field yields, auction increment and TTL (4.668636ms)
+✔ license ring buffer, disqualification and expired reservations (6.19621ms)
+✔ Sunday 20 KST, unique top ten, both prize policies and separate duo cooldown (4.935872ms)
+{
+  examLength: 46.381733552923265,
+  spacing: 0.1360168139381983,
+  bend: 2.164774828187585,
+  k: 0.2777777777778121,
+  min: 3.0308777330429395
+}
+{ mode: 'center', hits: 0, maxRatio: 1.0000000000000764 }
+{ mode: 'safe', hits: 0, maxRatio: 1.1332839967175237 }
+{ mode: 'touch', hits: 3, maxRatio: 1.0000000000000009 }
+{
+  length: 65.91708165719554,
+  samples: 412,
+  maxTurn: 1.9200164983616874,
+  maxError: 0.0000012074182697257333,
+  maxSlope: 19.60181972988043
+}
+{ pairs: 79800, bad: 0, edge: 1.4827485228910167 }
+{ ground: 26, bad: 0, low: -1.1102230246251565e-16 }
+✔ exam arc spacing, radius, bend and separation (104.764588ms)
+✔ shared deck vertices and stripe datums (36.328486ms)
+✔ arc progression, repeated contacts, no teleport (36.577446ms)
+✔ stunt frame continuity and 3D orientation (7.430126ms)
+✔ stunt nonlocal pairs and lane edge clearance (98.682191ms)
+✔ trestle beam boxes vs rideable deck surfaces (437.298834ms)
+✔ acceleration at apex, forward traversal and duo prize (6.543744ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29960.348028

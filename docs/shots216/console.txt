@@ -1,0 +1,25 @@
+warning [.WebGL-0xac4001f3400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+네이버 로그인은 연결 준비 중이에요. 이메일 또는 다른 방법으로 시작해 주세요.
+warning [.WebGL-0xac4001f3400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0xac4001f3400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[['면허 시험장', 7], ['88열차', 10]]
+providers 0
+로컬 프리뷰 · 로그아웃
+[True, '팸을 해체하고 탈퇴할까요?']
+[True, '산책팸']
+['팸명 변경권 · 인앱 11,000원 (준비 중)', '닉네임 변경권 · 인앱 3,300원 (준비 중)', '암벽 로프 · 2,000원\u3000보유 0', '', '', '']
+warning [.WebGL-0xac4166ad200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this mess
+[None, '팸을 탈퇴한 뒤 12시간 동안은 다른 팸에 가입하거나 새 팸을 만들 수 없어요. 남은 시간 11:59:59', False]
+팸을 탈퇴한 뒤 12시간 동안은 다른 팸에 가입하거나 새 팸을 만들 수 없어요. 남은 시간 11:59:58
+[False, False]
+['우선', ['다음'], None]
+{'warning': 4, 'error': 0}
+portrait 390 {'warning': 4, 'error': 0}
+front 844 {'warning': 4, 'error': 0}
+side 844 {'warning': 4, 'error': 0}
+top 844 {'warning': 4, 'error': 0}
+front 844 {'warning': 4, 'error': 0}
+side 844 {'warning': 4, 'error': 0}
+top 844 {'warning': 4, 'error': 0}
+[{'i': 0, 'frames': 500, 'min': 1, 'message': '오토바이 면허 합격!', 'fee': 1000}, {'i': 1, 'frames': 154, 'min': -0.9986785721730309, 'message': '88열차 완주!', 'fee': 1000}]
+Total {'warning': 4, 'error': 0}

@@ -1,0 +1,77 @@
+set role authenticated []
+blocked 사용할 수 없는 닉네임이에요.
+select register_player('마을주민 [{"register_player":""}]
+select my_profile() [{"my_profile":{"id":"10000000-0000-0000-0000-000000000001","xp":0,"bank":[],"pack":[],"role":"user","items":[
+blocked permission denied for table profiles
+blocked permission denied for table profiles
+blocked permission denied for table profiles
+blocked permission denied for table profiles
+blocked 잔액 또는 변경권을 확인하세요.
+select player_action('mine') [{"player_action":{"id":"10000000-0000-0000-0000-000000000001","xp":1,"bank":[],"pack":[{"kind":"stone","amoun
+blocked 다음 채굴을 기다려 주세요.
+reset role []
+update profiles set money=60 []
+set role authenticated []
+select skin_ticket(null) [{"skin_ticket":""}]
+select skin_ticket(3) [{"skin_ticket":""}]
+select money,tickets,appeara [{"money":30000,"tickets":0,"appearance":{"face":1,"hair":2,"skin":3,"basic":0,"gender":"male"}}]
+insufficient new row for relation "profiles" violates check constraint "profiles_money_check"
+set test.uid='20000000-0000- []
+select register_player('운영자' [{"register_player":""}]
+select role,money from profi [{"role":"admin","money":0}]
+blocked permission denied for function adjust_item
+set test.uid='10000000-0000- []
+select bank_move(false) [{"bank_move":""}]
+select bank_move(true,bank-> [{"bank_move":""}]
+set test.uid='20000000-0000- []
+select consume_ai() [{"consume_ai":true}]
+select consume_ai() [{"consume_ai":false}]
+select gm_task('plan',null,' [{"gm_task":{"fn":"grantMoney","planId":"1","summary":"grantMoney · {\"amount\": 100000, \"userId\": \"운영자\"}"
+select gm_task('apply',1,'{} [{"gm_task":{"applied":true}}]
+blocked stale
+select gm_task('undo',1,'{}' [{"gm_task":{"applied":false}}]
+select gm_task('plan',null,' [{"gm_task":{"fn":"grantMoney","planId":"2","summary":"grantMoney · {\"amount\": 100000, \"userId\": \"운영자\"}"
+select gm_task('apply',2,'{} [{"gm_task":{"applied":true}}]
+select market_action('family [{"market_action":""}]
+select market_action('plot', [{"market_action":""}]
+select gm_task('plan',null,' [{"gm_task":{"fn":"closeAuction","planId":"3","summary":"closeAuction · {}"}}]
+select gm_task('apply',3,'{} [{"gm_task":{"applied":true}}]
+select winning_bid from plot [{"winning_bid":10000}]
+select race_action('start') [{"race_action":{"id":"20000000-0000-0000-0000-000000000002","xp":0,"bank":[],"pack":[],"role":"admin","items"
+blocked 주행 시간을 확인하세요.
+select race_action('cancel') [{"race_action":{"id":"20000000-0000-0000-0000-000000000002","xp":0,"bank":[],"pack":[],"role":"admin","items"
+select market_action('invite [{"market_action":""}]
+select market_action('approv [{"market_action":""}]
+set test.uid='10000000-0000- []
+blocked forbidden
+select market_action('approv [{"market_action":""}]
+select status from deals [{"status":"done"}]
+select family_action('join', [{"family_action":{"id":"91e14e3c-3241-4d01-b6a0-c064b20e344c","name":"마을팸","build":false,"count":2,"leader":f
+set test.uid='20000000-0000- []
+blocked 멤버가 바뀌었어요. 다시 확인하세요.
+select family_action('leave' [{"family_action":{"id":null,"name":null,"build":null,"count":0,"leader":null,"remaining":43200000}}]
+blocked 팸 탈퇴 후 12시간 동안 가입하거나 생성할 수 없어요.
+reset role []
+update profiles set money=20 []
+set role authenticated []
+blocked 팸 탈퇴 후 12시간 동안 가입하거나 생성할 수 없어요.
+blocked permission denied for table profiles
+select family_status() [{"family_status":{"id":null,"name":null,"build":null,"count":0,"leader":null,"remaining":43199988}}]
+set test.uid='10000000-0000- []
+select family_status() [{"family_status":{"id":"91e14e3c-3241-4d01-b6a0-c064b20e344c","name":"마을팸","build":true,"count":1,"leader":tr
+blocked 멤버가 바뀌었어요. 다시 확인하세요.
+select family_action('dissol [{"family_action":{"id":null,"name":null,"build":null,"count":0,"leader":null,"remaining":43200000}}]
+select winning_bid,family_id [{"winning_bid":0,"family_id":null}]
+reset role []
+update profiles set family_l []
+set test.uid='20000000-0000- []
+set role authenticated []
+select market_action('family [{"market_action":""}]
+select family_status() [{"family_status":{"id":"04bdd8ea-3a81-40be-bc63-95c6ce3a5ea2","name":"새팸","build":true,"count":1,"leader":tru
+reset role []
+update auth.users set raw_ap []
+delete from auth.identities []
+set role authenticated []
+select google_admin() [{"google_admin":true}]
+set test.uid='10000000-0000- []
+PASS

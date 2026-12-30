@@ -62,3 +62,5 @@ dialog.beta-dialog{width:min(425px,85vw);max-height:88dvh;overflow:auto;backgrou
 .town-action{display:flex;gap:8px;margin:8px auto}
 .town-action input{width:45%}
 .beta-dialog section select{max-width:100%}
+#fam button.leave-family {color:#854835;background:#f5ded0;border:1px solid #dfbdab;justify-content:center;border-radius:14px;padding:10px;margin:8px 0;width:100%}
+.family-delay{display:block;background:#f6edda;color:#634533;border-radius:14px;padding:10px;font:600 14px/1.5 sans-serif;font-variant-numeric:tabular-nums}

@@ -301,7 +301,7 @@ export class GameUI {
   get isPublic(){return this.room==="전체"}
   private get recipient(){return this.root.querySelector<HTMLInputElement>("#recipient")!.value.trim()}
   setFamily(id:string,name:string,store:string){
-    this.family=id;
+    this.family=remote.active?remote.family:id||name;
     this.setText("#family-name",name);this.setText("#store-name",store);this.renderChat();
   }
   addChat(name: string, text: string, own = false): void {

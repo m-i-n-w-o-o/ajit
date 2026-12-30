@@ -31,7 +31,11 @@ export const points=(grade:string)=>[1,2,3,4,5,7,0][grades.indexOf(grade)]??0;
 export const statNames=["이동속도","채굴 속도","행운","방어"];
 export const statSlots=[0,2,3,1];
 export const profileSlots=[3,10,1,0,2,11];
-export const fees={family:1000000,nickname:50000,paidFamily:10000,paidNickname:3000};
+export const renameProducts={
+  nickname:{id:"kr.ajit.app.rename.nickname",asc:"6854075726"},
+  family:{id:"kr.ajit.app.rename.family",asc:"6854076707"}
+} as const;
+export const fees={family:1000000,nickname:50000,paidFamily:11000,paidNickname:3300};
 export function option(i:typeof data.items[number]){
   const stat=({신발:0,곡괭이:1,모자:2,옷:3} as Record<string,number>)[i.category];
   const text=stat===undefined?i.option.split(" · 풀세트")[0]:statNames[stat]+" +"+points(i.grade);

@@ -4,15 +4,11 @@ export const STUNT_PRIZE_MODE:"split"|"winner"="split";
 export const DUO_STUNT_REWARD=50000,DUO_STUNT_COOLDOWN_SEC=3600,DUO_STUNT_REQUIRE_BIKE="superbike",DUO_STUNT_REQUIRE_PASSENGERS=1;
 export const ENTRY_FEE=1000,TURN_MS=15000;
 export const arenas=[{name:"오토바이 면허 시험장",x:-87,z:89},{name:"88열차 묘기장",x:87,z:89}];
-export const radius=5,lead=14,length=lead+2*Math.PI*radius+12,width=1.8;
-export const course=[[0,0],[0,4],[-3,7],[-3,9],[3,13],[3,16],[-3,16],[-3,21],[2,25],[2,29]];
-export function loop(t:number){
-  const pitch=Math.min(2*Math.PI,Math.max(0,(t-lead)/radius));
-  return {pitch,y:radius*(1-Math.cos(pitch)),z:-t+pitch*radius-radius*Math.sin(pitch)};
-}
+import {stuntFrameAt,width} from "./tracks.ts";
+export {radius,lead,length,width,course,loop} from "./tracks.ts";
 export function advance(t:number,speed:number,bike:Bike,gas:number,dt:number){
-  const angle=loop(t).pitch;
-  const accel=gas*bike.accel*LOOP_ACCEL_MULTIPLIER-15*Math.sin(angle)-3*(1-Math.cos(angle))-1;
+  const f=stuntFrameAt(t);
+  const accel=gas*bike.accel*LOOP_ACCEL_MULTIPLIER-15*f.t.y-3*(1-f.n.y)-1;
   return Math.max(-10,Math.min(bike.maxSpeed*1.65,speed+dt*accel));
 }
 export const failed=(hits:number,ms:number)=>hits>=3||ms>=60000;

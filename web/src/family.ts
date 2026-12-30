@@ -1,3 +1,5 @@
+import {countdown,departure,lockout} from "./membership";
+import {panel} from "./neighbours";
 import {town} from "./town";
 import {db,remote,rpc} from "./online";
 import {indexIcon} from "./profile";
@@ -34,7 +36,7 @@ export const stores:Store[]=[
 
 type Coupon={id:string;issued:number;used:boolean};
 export interface FamilyState {
-  ownerName?:string;levels?:Record<string,number>;
+  memberKeys?:Record<string,string>;ownerName?:string;levels?:Record<string,number>;
   decor?:import("./decor").Layout[];
   storedDecor?:number[];created?:boolean;warehouse?:number[];gridVersion?:number;settled?:number;net?:number;
   canBuild?:Record<string,boolean>;familyNameChangeCount?:number;
@@ -56,8 +58,21 @@ export class Family {
   private joined?:FamilyState;
   get state(){return this.joined??this.personal}
   set state(v:FamilyState){this.personal=v}
-  get leader(){return !this.joined}
-  get canBuild(){return this.leader||this.joined?.canBuild?.[this.nickname]===true}
+  private server?:{id:string|null;leader:boolean;count:number;build:boolean;name:string;remaining:number};
+  private nextJoin=0;
+  private revision=0;
+  private get leftKey(){return "ajit.left."+localStorage.getItem("ajit.phase1.session")}
+  private remaining=()=>{
+    if(remote.active)return this.nextJoin-performance.now();
+    const left=localStorage.getItem(this.leftKey);
+    return left?Number(left)+lockout-Date.now():0;
+  };
+  private restricted(){
+    if(this.remaining()<=0)return false;
+    this.menu("팸");return true;
+  }
+  get leader(){return remote.active?!!this.server?.leader:!this.joined}
+  get canBuild(){return remote.active?!!this.server?.build:this.leader||this.joined?.canBuild?.[this.nickname]===true}
   labels=["닉네임","팸명","업체명"]
   shown:boolean[]=JSON.parse(localStorage.getItem("ajit.names")??"[true,true,true]")
   rename(free=false){
@@ -81,7 +96,7 @@ export class Family {
     const old=this.nickname;
     const update=(f:FamilyState)=>{
       for(const list of [f.members,f.requests])if(list.includes(old))list[list.indexOf(old)]=name;
-      for(const dict of [f.canBuild,f.levels])if(dict&&old in dict){Object.assign(dict,{[name]:dict[old]});delete dict[old]}
+      for(const dict of [f.canBuild,f.levels,f.memberKeys])if(dict&&old in dict){Object.assign(dict,{[name]:dict[old]});delete dict[old]}
     };
     this.nickname=this.personal.ownerName=name;update(this.personal);
     localStorage.setItem(this.key,JSON.stringify(this.personal));
@@ -150,7 +165,10 @@ export class Family {
       const refresh=()=>void this.onlinePlots().catch(()=>{});
       queueMicrotask(refresh);
       window.addEventListener("ajit:sync",refresh);
-      db.channel("beta.plots").on("postgres_changes",{event:"*",schema:"public",table:"plots"},refresh).subscribe();
+      db.channel("beta.plots")
+        .on("postgres_changes",{event:"*",schema:"public",table:"plots"},refresh)
+        .on("postgres_changes",{event:"*",schema:"public",table:"family_members"},refresh).subscribe();
+      window.addEventListener("online",refresh);
       window.setInterval(()=>void rpc("market_action",{op:"refresh"}).catch(()=>{}),60000);
     }else{window.setInterval(check,15000);queueMicrotask(check)}
     window.addEventListener("storage",e=>{
@@ -162,12 +180,16 @@ export class Family {
     });
   }
   private async onlinePlots(){
+    const epoch=++this.revision;
     const [lots,own]=await Promise.all([
       db.from("plots").select("plot_no,family_id,building_data,families(name,owner_id)"),
-      db.from("families").select("name").eq("owner_id",remote.id).maybeSingle()
+      rpc("family_status")
     ]);
-    if(!lots.data||own.error)return;
-    if(own.data){this.personal.created=true;this.personal.base=own.data.name}
+    if(!lots.data||!own||epoch!==this.revision)return;
+    const changed=this.server?.id!==own.id||this.server?.leader!==own.leader;
+    this.server=own;remote.family=own.id??"";
+    this.nextJoin=performance.now()+own.remaining;
+    this.personal.created=!!own.id;this.personal.base=own.name??this.nickname+"팸";
     let mine="";
     for(const p of this.plots){
       const row=lots.data.find(v=>v.plot_no===p.number);
@@ -176,7 +198,7 @@ export class Family {
       const brick=["red","yellow","blue","marble","glass","crystal"].indexOf(spec?.brick);
       const key=this.region+p.id;
       if(!fam&&brick<0){localStorage.removeItem(key);continue}
-      const self=fam?.owner_id===remote.id;
+      const self=!!own.id&&row?.family_id===own.id;
       const owner=self?this.key:"ajit.phase1.fam.server."+p.id;
       const state:FamilyState=self?this.personal:{
         ticket:false,plot:p.id,base:fam?.name??"",trade:false,storeId:"",consentStatus:"off",
@@ -191,6 +213,9 @@ export class Family {
     }
     if(this.personal.plot&&!mine){this.personal.cells=[];this.personal.wall=""}
     this.personal.plot=mine;
+    if(changed&&this.dialog.open){
+      for(const tab of ["프로필","팸"])if(this.dialog.querySelector('[data-fam="idx-'+tab+'"][aria-pressed=true]'))this.menu(tab);
+    }
     localStorage.setItem(this.key,JSON.stringify(this.personal));
     this.occupancy();this.hooks.sync();
   }
@@ -207,7 +232,7 @@ export class Family {
     this.joined=undefined;
     for(const p of this.plots){
       p.ownerId=localStorage.getItem(this.region+p.id);
-      if(!this.personal.created&&!this.personal.plot&&p.ownerId&&p.ownerId!==this.key){
+      if(!remote.active&&!this.personal.created&&!this.personal.plot&&p.ownerId&&p.ownerId!==this.key){
         const other=this.snapshot(p);
         if(other?.members.includes(this.nickname))this.joined=other;
       }
@@ -224,6 +249,7 @@ export class Family {
   }
   // Local preview only. Resolve the owner from the channel, not the caller.
   canEnter(plotId:string){
+    if(remote.active)return !!this.server?.id&&this.personal.plot===plotId&&this.complete;
     const owner=localStorage.getItem(this.region+plotId);
     if(!owner?.startsWith("ajit.phase1.fam."))return false;
     try{
@@ -297,8 +323,71 @@ export class Family {
     if(tab==="프로필")this.hooks.profile(host);
     else host.classList.add("menu-cards");
     if(tab==="설정"){this.hooks.settings(host);host.append(sound.controls())}
+    if(tab==="팸"||tab==="프로필"){
+      if(remote.active?this.server?.id:this.state.created){
+        const leave=document.createElement("button");
+        leave.className="leave-family";leave.textContent="팸 탈퇴";leave.onclick=()=>this.confirmLeave();
+        host.append(leave);
+      }else countdown(host,this.remaining);
+    }
     const logout=document.createElement("button");logout.className="beta-logout";
     logout.textContent=(remote.active?"온라인":"로컬 프리뷰")+" · 로그아웃";logout.onclick=this.hooks.logout;host.append(logout);
+  }
+  private confirmLeave(){
+    const remaining=remote.active?(this.server?.count??1)-1:this.state.members.length;
+    const action=departure(this.leader,remaining),target=this.server?.id;
+    const title=action==="dissolve"?"팸을 해체하고 탈퇴할까요?":"정말 팸을 탈퇴할까요?";
+    const note=action==="dissolve"?"부지와 시설이 해체됩니다. ":this.leader?"가장 먼저 가입한 멤버에게 팸장을 위임합니다. ":"";
+    const {d,p,button}=panel(title,note+"탈퇴 후 12시간 동안 다른 팸에 가입하거나 새 팸을 만들 수 없어요.");
+    button("취소");
+    const yes=button("탈퇴",async()=>{
+      if(yes.disabled)return;
+      yes.disabled=true;
+      try{
+        if(remote.active){
+          const result=await rpc("family_action",{op:action,target});
+          this.revision++;this.server=result;remote.family="";
+          this.nextJoin=performance.now()+result.remaining;
+        }else{
+          this.leaveLocal(action);
+          localStorage.setItem(this.leftKey,String(Date.now()));
+        }
+        const clean:FamilyState={ownerName:this.nickname,gridVersion:2,ticket:false,plot:"",base:this.nickname+"팸",
+          trade:false,storeId:"",consentStatus:"off",approval:false,requests:[],members:[],wall:"",coupons:{}};
+        this.personal=clean;this.joined=undefined;
+        localStorage.setItem(this.key,JSON.stringify(clean));
+        this.occupancy();this.hooks.sync();d.close();this.menu("팸");
+        if(remote.active)window.dispatchEvent(new Event("ajit:sync"));
+      }catch(e){p.textContent=(e as Error).message;yes.disabled=false}
+    });
+  }
+  private leaveLocal(action:string){
+    const key=this.joined?this.plot?.ownerId:this.key;
+    const owner:FamilyState=JSON.parse(localStorage.getItem(key??"")??"null");
+    if(!key||!owner?.created||departure(this.leader,owner.members.length)!==action)throw Error("멤버가 바뀌었어요. 다시 확인하세요.");
+    if(!this.leader){
+      owner.members=owner.members.filter(n=>n!==this.nickname);
+      delete owner.canBuild?.[this.nickname];delete owner.memberKeys?.[this.nickname];delete owner.levels?.[this.nickname];
+      localStorage.setItem(key,JSON.stringify(owner));return;
+    }
+    const book=this.book(),next=owner.members.shift();
+    const heir=next&&(owner.memberKeys?.[next]??"ajit.phase1.fam.successor."+this.region+next);
+    if(heir){
+      owner.ownerName=next;delete owner.levels?.[this.nickname];
+      owner.net=book.net[heir]??0;
+      localStorage.setItem(heir,JSON.stringify(owner));
+    }
+    for(const [id,lease] of Object.entries(book.leases))if(lease.owner===key){
+      if(heir){lease.owner=heir;localStorage.setItem(this.region+id,heir)}
+      else {delete book.leases[id];localStorage.removeItem(this.region+id)}
+    }
+    delete book.changes[key];delete book.net[key];
+    for(const bid of book.bids)if(bid.owner===key){
+      if(heir)bid.owner=heir;
+      else this.hooks.credit(bid.choices.reduce((sum,c)=>sum+c.price,0));
+    }
+    book.bids=book.bids.filter(b=>b.owner!==key);
+    localStorage.setItem(this.region+"ledger",JSON.stringify(book));
   }
   private duplicate(name:string){
     for(let i=0;i<localStorage.length;i++){
@@ -450,6 +539,7 @@ export class Family {
       '<article>부동산 공용 금고 · '+won(fund.balance)+' · 행사 70% / 소각 30% · 낙찰 '+fund.history.length+'건</article>'+btn("manage","팸 관리")+(isAdmin()?btn("settle","[운영자] 경매 마감"):""));
   }
   buy(confirmed=false){
+    if(this.restricted())return;
     if(remote.active){void town("팸·부지");return}
     if(!enabled("family","shop"))return;
     if(!this.state.created&&!this.state.ticket&&!confirmed&&!window.confirm("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
@@ -503,6 +593,7 @@ export class Family {
     if(name&&!this.state.created)this.state.base=name.slice(0,16);
   }
   private async click(id:string,source:HTMLButtonElement){
+    if(["join","create","buy"].includes(id)&&this.restricted())return;
     const s=this.state;
     this.remember();
     if(id.startsWith("idx-"))return this.menu(id.slice(4));
@@ -519,6 +610,7 @@ export class Family {
       if(!p?.ownerId||this.personal.created||this.joined)return;
       const owner=this.snapshot(p);
       if(!owner||owner.requests.includes(this.nickname)||owner.members.includes(this.nickname))return;
+      (owner.memberKeys??={})[this.nickname]=this.key;
       (owner.approval?owner.requests:owner.members).push(this.nickname);
       localStorage.setItem(p.ownerId,JSON.stringify(owner));this.occupancy();this.hooks.sync();return this.manage();
     }
@@ -569,7 +661,14 @@ export class Family {
       else if(id==="request")(s.approval?s.requests:s.members).push("이웃"+(s.requests.length+s.members.length+1));
       else{
         const [name]=s.requests.splice(Number(id.replace(/\D/g,"")),1);
-        if(name&&id.startsWith("yes"))s.members.push(name);
+        if(name&&id.startsWith("yes")){
+          const member=s.memberKeys?.[name];
+          const session=member?.split(".").at(-2);
+          if(session&&Number(localStorage.getItem("ajit.left."+session)??-lockout)+lockout>Date.now()){
+            s.requests.unshift(name);return alert("탈퇴 후 재가입 대기 중인 멤버입니다.");
+          }
+          s.members.push(name);
+        }
       }
       this.save();return this.settings();
     }

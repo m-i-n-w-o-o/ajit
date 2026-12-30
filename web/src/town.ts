@@ -1,3 +1,4 @@
+import {countdown} from "./membership";
 import {db,remote,rpc} from "./online";
 import {byKey} from "./itemDistribution";
 import {panel} from "./neighbours";
@@ -35,15 +36,34 @@ export async function town(tab:string,peer="",refresh=true){
     const items=me.items.filter((i:{item_id:string})=>byKey.has(i.item_id));
     for(const v of items)pick.add(new Option(name(v.item_id)+" × "+v.qty,v.item_id));
     if(tab==="팸·부지"){
-      const {data}=await db.from("families").select("id,name").eq("owner_id",remote.id).maybeSingle();
+      const data=await rpc("family_status"),end=performance.now()+data.remaining;
+
       const field=document.createElement("input");host.append(field);
-      if(data){
+      if(data.id&&!data.leader){
+        field.remove();line(data.name+" · 팸장만 입찰할 수 있어요.");
+      }else if(data.id){
         field.placeholder="부지 번호 1~50";field.type="number";field.min="1";field.max="50";
         line(data.name+" · 신청 순서대로 3지망까지 예치합니다.");
         row("입찰","plot",null,()=>field.value,10000);
       }else{
         field.placeholder="팸 이름";field.maxLength=16;
         row("팸 개설 · 50,000원","family",null,()=>field.value);
+        const families=await db.from("families").select("id,name").order("name");
+        for(const fam of families.data??[]){
+          const join=button(fam.name+" 가입",async()=>{
+            join.disabled=true;
+            try{
+              await rpc("family_action",{op:"join",target:fam.id});
+              d.close();window.dispatchEvent(new Event("ajit:sync"));
+            }catch(e){p.textContent=(e as Error).message;join.disabled=false}
+          });
+          host.append(join);
+        }
+      }
+      if(!data.id&&end>performance.now()){
+        const controls=host.querySelectorAll<HTMLButtonElement|HTMLInputElement>("input,button");
+        controls.forEach(b=>b.disabled=true);
+        countdown(host,()=>end-performance.now(),()=>controls.forEach(b=>b.disabled=false));
       }
       const {data:plots}=await db.from("plots").select("plot_no,winning_bid,families(name)").not("family_id","is",null);
       for(const lot of plots??[])line(lot.plot_no+"번 · "+(lot.families as any)?.name+" · "+won(lot.winning_bid));

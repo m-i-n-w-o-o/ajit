@@ -1,66 +1,102 @@
+import {license,stunt,at,point,ribbon,guard,stripe,deck,surface,trestles,steer,examLength,runIn,lead,half,thickness,type V,type Frame,type Section} from "./tracks";
 import {db,remote,rpc} from "./online";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import {BIKES} from "./bikes";
-import {advance,arenas,course,ENTRY_FEE,failed,fell,finish,journal,length,loop,STUNT_PRIZE_MODE,tick,width,type Journal} from "./circuit";
+import {advance,arenas,ENTRY_FEE,failed,fell,finish,journal,length,STUNT_PRIZE_MODE,tick,width,type Journal} from "./circuit";
 import type {ChibiCharacter} from "./character";
 import type {InputFrame} from "./input";
 
 type Hooks={id:string;name:()=>string;pay:(delta:number)=>boolean;license:()=>void;style:()=>number;duo:()=>boolean;
   enter:(style:number)=>void;exit:(x:number,z:number)=>void;tell:(message:string)=>void;allowed:()=>boolean};
 
+const vec=(v:V)=>new T.Vector3(v.x,v.y,v.z);
+const basis=(x:V,y:V,z:V)=>new T.Matrix4().makeBasis(vec(x),vec(y),vec(z));
+function orient(o:T.Object3D,f:Frame){
+  o.quaternion.setFromRotationMatrix(basis(f.r,f.n,f.t));
+}
 function build(scene:T.Scene,i:number){
-  const {x,z}=arenas[i],group=new T.Group();group.position.set(x,.06,z);scene.add(group);
-  const path=i?Array.from({length:161},(_,j)=>{const p=loop(length*j/160);return new T.Vector3(0,p.y,p.z)}):course.map(([x,d])=>new T.Vector3(x,0,-d));
-  const mat=(color:string)=>new T.MeshStandardMaterial({color,roughness:.8,side:T.DoubleSide});
+  const {x,z}=arenas[i],group=new T.Group(),path=i?stunt:license;
+  group.name=i?"88열차":"면허 시험장";
+  group.position.set(x,i?thickness:.06,z);scene.add(group);
+  const end=path.at(-1)!.s;
+  const mat=(color:string)=>new T.MeshStandardMaterial({color,roughness:.8});
   const asphalt=mat("#535e68"),paint=mat(i?"#f39546":"#ffed99"),post=mat("#355552");
-  function bar(w:number,h:number,d:number,m:T.Material,p:T.Vector3){
-    const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.copy(p);group.add(o);return o
+  const chalk=mat("#fffbee"),gold=mat("#ffd166");
+  const batches=new Map<T.Material,T.BufferGeometry[]>();
+  function add(m:T.Material,g:T.BufferGeometry){
+    const list=batches.get(m)??[];list.push(g);batches.set(m,list);
   }
-  // Shared mitres keep the test lane continuous at each bend.
-  if(!i){
-    const edges=path.map((p,n)=>{
-      const normal=(k:number)=>path[k+1].clone().sub(path[k]).normalize().cross(new T.Vector3(0,1,0));
-      const a=normal(Math.max(0,n-1)),b=normal(Math.min(n,path.length-2));
-      const side=a.clone().add(b).multiplyScalar(.92/(1+a.dot(b)));
-      return [p.clone().sub(side),p.clone().add(side)];
-    });
-    for(let n=1;n<edges.length;n++){
-      const points=[...edges[n-1],...edges[n]];
-      const road=new T.BufferGeometry().setFromPoints(points);
-      road.setIndex([0,1,2,1,3,2]);road.computeVertexNormals();
-      group.add(new T.Mesh(road,asphalt));
-      for(const j of [0,1]){
-        const a=points[j],b=points[j+2],mid=a.clone().lerp(b,.5);mid.y=.035;
-        const line=bar(.10,.07,a.distanceTo(b),paint,mid);line.lookAt(b.x,mid.y,b.z);
+  function strip(m:T.Material,profile:Section[],samples=path){
+    const {vertices,indices}=ribbon(samples,profile);
+    const g=new T.BufferGeometry();
+    g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+    g.setIndex(indices);g.computeVertexNormals();add(m,g);
+  }
+  if(!i)strip(post,[[-half-.07,-.018],[half+.07,-.018]]);
+  strip(asphalt,i?deck:surface);
+  for(const side of [-1,1])strip(paint,i?guard(side):stripe(side));
+  function beam(a:V,b:V,size:number,m=post){
+    const axis=vec(b).sub(a),len=axis.length();axis.normalize();
+    const right=new T.Vector3().crossVectors(Math.abs(axis.y)>.98?new T.Vector3(0,0,1):new T.Vector3(0,1,0),axis).normalize();
+    const top=axis.clone().cross(right);
+    const g=new T.BoxGeometry(size,size,len);
+    g.deleteAttribute("uv");g.applyMatrix4(basis(right,top,axis).setPosition(vec(a).lerp(b,.5)));
+    const pos=g.getAttribute("position");
+    for(let k=0;k<pos.count;k++)pos.setY(k,Math.max(-group.position.y,pos.getY(k)));
+    add(m,g);
+  }
+  if(i)for(const b of trestles())beam(b.a,b.b,b.size);
+  function label(f:Frame,text:string,height:number,span:number,h:number,side=0){
+    const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;
+    const ctx=canvas.getContext("2d")!;ctx.fillStyle="#243e39";ctx.fillRect(0,0,512,128);
+    ctx.fillStyle="#fef5cc";ctx.font="bold 94px sans-serif";ctx.textAlign="center";ctx.fillText(text,256,98,470);
+    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
+    const panel=new T.Mesh(new T.PlaneGeometry(span,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+    panel.position.copy(point(f,side,height)).addScaledVector(vec(f.t),-.105);
+    panel.quaternion.setFromRotationMatrix(basis(vec(f.r).negate(),f.n,vec(f.t).negate()));
+    group.add(panel);
+  }
+  function line(s:number,checked:boolean){
+    const n=checked?10:1,d=checked?.2:.35;
+    for(let j=0;j<(checked?2:1);j++){
+      const lo=Math.min(s,end-(checked?2:1)*d)+j*d;
+      for(let k=0;k<n;k++){
+        strip((j+k)%2?post:chalk,[[-half+k*width/n,.016],[-half+(k+1)*width/n,.016]],[at(path,lo),at(path,lo+d)]);
       }
     }
   }
-  for(let n=1;i&&n<path.length;n++){
-    const a=path[n-1],b=path[n],mid=a.clone().lerp(b,.5),v=b.clone().sub(a),size=v.length();
-    const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,-1),v.normalize());
-    if(i)q.setFromAxisAngle(new T.Vector3(1,0,0),loop(length*(n-.5)/160).pitch);
-    const half=i?width/2:.92;
-    const place=(dx:number,dy:number)=>new T.Vector3(dx,dy,0).applyQuaternion(q).add(mid);
-    bar(half*2,.12,size+.003,asphalt,place(0,-.06)).quaternion.copy(q);
-    for(const s of [-1,1])bar(.1,.08,size+.004,paint,place(s*half,.03)).quaternion.copy(q);
+  function gate(s:number,text:string){
+    const f=at(path,s),h=i?4.5:3.15;
+    for(const side of [-1,1])beam(point(f,side*1.3,-group.position.y),point(f,side*1.3,h),.17);
+    beam(point(f,-1.48,h),point(f,1.48,h),.2);
+    label(f,text,h,2.72,.68);
   }
-  for(const s of [-1,1])bar(.15,4,.15,post,new T.Vector3(-5+2*s,2,0));
+  gate(i?1.2:end*.01,"START");gate(end,"FINISH");
+  line(i?0:end*.01,!!i);line(end,true);
+  function arrow(s:number){
+    // Trace the paint along the surface, including the vertical ramp profile.
+    const shape=[[-.55,-.16],[0,-.16],[0,-.43],[.55,0],[0,.43],[0,.16],[-.55,.16]];
+    const g=new T.BufferGeometry().setFromPoints(shape.map(([d,x])=>vec(point(at(path,s+d),x,.012))));
+    g.setIndex([0,1,5,0,5,6,2,3,4]);g.computeVertexNormals();add(i?gold:chalk,g);
+  }
+  if(i){
+    for(const s of [2.3,4.95,7.6,10.25,runIn+2.5,runIn+5.4])arrow(s);
+    for(const [s,text] of [[runIn,"↑ 가속"],[lead,"LOOP →"]] as const){
+      const f=at(path,s);
+      beam(point(f,1.92,-f.p.y-group.position.y),point(f,1.92,1.15),.09);
+      label(f,text,1.14,1.7,.48,1.92);
+    }
+    for(const side of [-1,1])beam(point(at(path,runIn-.12),side*.64,.03),point(at(path,runIn+.4),0,.03),.06,gold);
+  }else for(let s=2;s<end-1;s+=s<8?3:5.9)arrow(s);
+  for(const s of [-1,1])beam({x:-5+2*s,y:-group.position.y,z:0},{x:-5+2*s,y:4,z:0},.15);
   const c=document.createElement("canvas");c.width=768;c.height=400;
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;
   const board=new T.Mesh(new T.PlaneGeometry(6.4,3.33),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,toneMapped:false}));
   board.position.set(-5,3.3,0);group.add(board);
-  if(i)for(const s of [-1,1]){
-    const rail=new T.Mesh(new T.TorusGeometry(5.16,.12,6,64),paint);
-    rail.rotation.y=Math.PI/2;rail.position.set(s*1.02,5,-14);group.add(rail);
-    bar(.18,5,.18,post,new T.Vector3(s*1.02,2.5,-14));
-  }
-  // Batch the two rails and road so segment count doesn't determine draw calls.
-  for(const material of [asphalt,paint,post]){
-    const parts=group.children.filter((o):o is T.Mesh=>o instanceof T.Mesh&&o.material===material);
-    const merged=mergeGeometries(parts.map(o=>{o.updateMatrix();return o.geometry.applyMatrix4(o.matrix)}));
-    for(const o of parts){group.remove(o);o.geometry.dispose()}
-    group.add(new T.Mesh(merged,material));
+  for(const [material,parts] of batches){
+    group.add(new T.Mesh(mergeGeometries(parts),material));
+    for(const g of parts)g.dispose();
   }
   let prev="";
   return {board,paint:(b:Journal)=>{
@@ -77,7 +113,7 @@ export class Circuit{
   private last=0;
   private active=-1;
   private started=0;
-  private t=0;private x=0;private yaw=0;private speed=0;private hits=0;private mark=1;
+  private t=0;private x=0;private touching=false;private speed=0;private hits=0;
   private recover=0;private duo=false;private style=1;
   private scope:string;
   get stunned(){return this.stars.visible}
@@ -109,7 +145,7 @@ export class Circuit{
     const b=this.read(i),d=document.createElement("dialog");d.className="gm-plan";
     d.innerHTML="<h3></h3><p></p><pre></pre><button>닫기</button> <button>1,000원 · 접수 / 예약</button>";
     d.querySelector("h3")!.textContent=arenas[i].name;
-    d.querySelector("p")!.textContent=i?"앞으로 가속 · 좌우 균형 유지 · 최단 시간 순 · 일요일 20시 10만원 "+STUNT_PRIZE_MODE:"60초 안에 노란 선을 따라 운전하세요. 경계선 3회 접촉 시 탈락합니다.";
+    d.querySelector("p")!.textContent=i?"앞으로 가속 · 좌우 균형 유지 · 최단 시간 순 · 일요일 20시 10만원 "+STUNT_PRIZE_MODE:"START에서 가속해 화살표를 따라 FINISH를 통과하세요. 경계선 3회 접촉 또는 60초 경과 시 탈락합니다.";
     d.querySelector("pre")!.textContent="대기열  "+(b.queue.map(p=>p.name).join(" → ")||"없음")+"\n"+(i?"주간 순위":"최근 합격자")+"\n"+b.records.map((r,n)=>(i?n+1+"위 ":"")+r.name+" · "+(r.ms/1000).toFixed(2)+"초 "+new Date(r.at).toLocaleString("ko-KR")).join("\n");
     const [close,start]=d.querySelectorAll("button");close.onclick=()=>d.close();
     start.onclick=()=>{d.close();this.join(i)};
@@ -150,9 +186,9 @@ export class Circuit{
     if(b.active||b.queue[0].id!==id){this.store(i,b);return this.h.tell("예약 완료 · 순서가 되면 알려 드려요.")}
     b.queue.shift();b.active=id;b.turn=0;b.expires=now+65000;this.store(i,b);
     this.active=i;this.started=now;this.style=i?this.h.style():1;
-    this.duo=this.h.duo();this.t=this.speed=this.x=this.hits=this.yaw=this.recover=0;this.mark=1;
+    this.duo=this.h.duo();this.t=this.speed=this.x=this.hits=this.recover=0;this.touching=false;
     this.h.enter(this.style);this.hint.hidden=false;
-    this.hint.textContent="60초 · 기권";this.player.root.rotation.set(0,Math.PI,0);
+    this.hint.textContent="60초 · 기권";orient(this.player.root,(i?stunt:license)[0]);
     this.hint.onclick=()=>this.end(false,"기권");
   }
   poll(p:T.Vector3){
@@ -187,17 +223,17 @@ export class Circuit{
       this.store(i,b);
     }
     this.stars.visible=false;this.active=-1;this.hint.hidden=true;
-    this.player.root.rotation.set(0,0,0);this.h.exit(arenas[i].x,93);this.h.tell(reason);
+    this.player.root.quaternion.identity();this.h.exit(arenas[i].x,93);this.h.tell(reason);
   }
   update(p:T.Vector3,input:InputFrame,dt:number){
-    const i=this.active,now=Date.now(),ms=now-this.started,a=arenas[i];
+    const i=this.active,now=Date.now(),ms=now-this.started;
     const gas=-input.moveZ,bike=BIKES[this.style-1];
     this.duo&&=this.h.duo();
     this.hint.textContent=this.recover?"추락 · 회복 중":(i?Math.floor(100*this.t/length)+"%":this.hits+"/3회")+" · "+Math.ceil((60000-ms)/1000)+"초 · 기권";
     if(failed(this.hits,ms)){this.end(false,"시간 초과");return 0}
     if(this.recover){
-      p.y=Math.max(.04,p.y-10*dt);p.x+=Math.sign(this.x)*dt;
-      this.player.root.rotation.set(0,Math.PI,0);
+      p.y=Math.max(.04,p.y-10*dt);p.x-=Math.sign(this.x)*dt;
+      this.player.root.quaternion.identity();
       if(p.y<=.04){this.stars.visible=true;this.stars.position.copy(p).y+=2.4;this.stars.rotation.y=now*.007;
         if(now>=this.recover)this.end(false,"추락 · 다음에 다시 도전하세요")}
       return 0;
@@ -206,29 +242,28 @@ export class Circuit{
       this.speed=advance(this.t,this.speed,bike,gas,dt);this.t=Math.max(0,this.t+this.speed*dt);
       if(!this.t)this.speed=Math.max(0,this.speed);
       this.x+=input.moveX*dt*4;
-      const pose=loop(this.t);
-      p.set(a.x+this.x,.06+pose.y,a.z+pose.z);
-      this.player.root.rotation.set(pose.pitch,Math.PI,0,"XYZ");
-      if(fell(this.x)){this.recover=now+1800+p.y*100;this.player.mount(undefined);return 0}
-      if(this.t>=length)this.end(true,"88열차 완주!");
     }else{
-      this.speed=T.MathUtils.clamp(this.speed+dt*(gas?gas*5:-this.speed*6),-2.5,6);
-      this.yaw+=input.moveX*dt*2.7;
-      p.x+=Math.sin(this.yaw)*this.speed*dt;p.z-=Math.cos(this.yaw)*this.speed*dt;
-      this.player.root.rotation.y=Math.PI-this.yaw;
-      const [x,z]=course[this.mark],prev=course[this.mark-1];
-      const target=new T.Vector3(a.x+x,.06,a.z-z),from=new T.Vector3(a.x+prev[0],.06,a.z-prev[1]);
-      const closest=new T.Line3(from,target).closestPointToPoint(p,true,new T.Vector3());
-      if(p.distanceTo(closest)>.65){
-        p.copy(closest);this.speed=0;this.yaw=Math.atan2(x-prev[0],z-prev[1]);
-        if(++this.hits>=3)this.end(false,"경계선 3회 · 탈락");return 0;
+      const v=T.MathUtils.clamp(this.speed+dt*(gas?gas*5:-this.speed*6),-2.5,6);
+      const next=steer(this.x,this.touching,v,input.moveX,dt);
+      this.t=Math.max(0,this.t+next.ds);this.x=next.x;this.speed=next.speed;this.touching=next.contact;
+      if(next.hit){
+        this.hits++;this.hint.textContent=this.hits+"/3회 · 경계선 접촉";
+        this.hint.animate([{transform:"translateX(-5px)",background:"#c66445"},{transform:"translateX(5px)"},{transform:"translateX(0)"}],300);
       }
-      if(p.distanceTo(target)<.54&&++this.mark===course.length)this.end(true,"오토바이 면허 합격!");
     }
+    const f=at(i?stunt:license,this.t);
+    p.copy(point(f,this.x)).add(this.boards[i].board.parent!.position);
+    orient(this.player.root,f);
+    if(i&&fell(this.x)){this.recover=now+1800+p.y*100;this.player.mount(undefined);return 0}
+    if(this.hits>=3)this.end(false,"경계선 3회 · 탈락");
+    else if(this.t>=(i?length:examLength))this.end(true,i?"88열차 완주!":"오토바이 면허 합격!");
     return Math.abs(this.speed)*dt;
   }
   camera(c:T.PerspectiveCamera,p:T.Vector3){
-    c.position.copy(p).add(this.active?new T.Vector3(10,4,4):new T.Vector3(0,7,4));
-    c.lookAt(p);c.updateMatrixWorld();
+    const f=at(this.active?stunt:license,this.t);
+    const eye=this.active?new T.Vector3(14,5,5):new T.Vector3(0,7,0).addScaledVector(vec(f.t),-4);
+    c.position.copy(p).add(eye);
+    const z=eye.normalize(),x=new T.Vector3(z.z,0,-z.x).normalize();
+    c.quaternion.setFromRotationMatrix(basis(x,z.clone().cross(x),z));c.updateMatrixWorld();
   }
 }
