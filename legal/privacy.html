@@ -1,0 +1,378 @@
+<!doctype html>
+<!--
+  아지트 - 우리 동네 3D — 개인정보처리방침 초안 v1.0 (2026-12-30 작성 · 로컬 초안 · 미배포)
+  Google OAuth 「앱 게시」 심사 필수 항목 포함: 수집 항목 · 이용 목적 · 보유/파기 · 제3자 제공/처리 위탁(국외 이전) ·
+  이용자 권리 · 만 14세 미만 기준 · 개인정보 보호책임자 · Google 사용자 데이터 안내
+  [남은 자리표시자] 2026년 12월 30일 (시행일) · 신고 완료 (번호 확인 후 기재) (통신판매업 신고번호)
+  [확인된 실제 사업자 정보] 이솝 · 유민우 · 173-03-02817 · 경기도 수원시 권선구 호매실로 165번길 70, 1513동 404호 · nemb_ryu@naver.com
+  [확정 반영 · PRD_v3.md] GPS 미사용(시·군·구 채널 수동 선택) · Supabase ajit-prod 서울 ap-northeast-2 ·
+  @아지트 유저 AI(Google Gemini API · 확률·수익 질문 차단) · 인앱결제 2종 · 클린 리셋 온라인 베타
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf6ee">
+<meta name="description" content="아지트 - 우리 동네 3D 개인정보처리방침 — 수집 항목, 이용 목적, 보유·파기, 처리 위탁 및 국외 이전(Supabase 서울 리전, Google Gemini API 최소 전송), 이용자 권리, 만 14세 미만 기준, 개인정보 보호책임자.">
+<title>개인정보처리방침 · 아지트 - 우리 동네 3D</title>
+<style>
+:root{
+  --bg:#faf6ee; --card:#fffdf8; --card2:#fff9ef; --line:#e7dfd0; --line-soft:#f1eadc;
+  --ink:#2b2d28; --sub:#5e6157; --muted:#8f8c7e;
+  --green:#2d4a44; --green-dark:#203733; --green-soft:#e7efea;
+  --terra:#c9543a; --terra-dark:#a5402b; --terra-soft:#fbebe4;
+  --radius:22px;
+  --shadow:0 2px 0 rgba(45,74,68,.04), 0 12px 26px rgba(45,74,68,.07);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:15px;line-height:1.72;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{width:100%;max-width:760px;margin:0 auto;padding:0 18px}
+.top{position:sticky;top:0;z-index:10;background:rgba(250,246,238,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--green-dark)}
+.brand svg{flex:none}
+.brand-name{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.brand-sub{font-size:11px;font-weight:700;color:var(--terra-dark);margin-top:4px;letter-spacing:.02em}
+.nav{display:flex;gap:6px;flex-wrap:wrap}
+.nav a{display:inline-block;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--sub);text-decoration:none;font-size:12.5px;font-weight:700;line-height:1.5}
+.nav a[aria-current="page"]{background:var(--green);border-color:var(--green);color:#fff}
+.hero{margin:20px 0 14px;padding:26px 22px;background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow)}
+.hero h1{margin:0;font-size:25px;line-height:1.3;letter-spacing:-.02em;color:var(--green-dark)}
+.hero p{margin:8px 0 0;color:var(--sub);font-size:13.5px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.meta span{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--green-soft);color:var(--green-dark);font-size:11.5px;font-weight:700}
+.meta span.terra{background:var(--terra-soft);color:var(--terra-dark)}
+.toc{margin:0 0 12px;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.toc h2{margin:0 0 8px;font-size:13px;color:var(--green-dark);letter-spacing:.01em}
+.toc ol{columns:2;column-gap:22px;margin:0;padding-left:20px;font-size:12.5px;line-height:1.9}
+.toc a{color:var(--sub);text-decoration:none}
+.toc a:hover{color:var(--green);text-decoration:underline}
+@media (max-width:480px){.toc ol{columns:1}}
+section.card{margin:12px 0;padding:20px 20px 18px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+section.card h2{margin:0 0 10px;font-size:16.5px;line-height:1.45;color:var(--green-dark);letter-spacing:-.01em;display:flex;gap:8px;align-items:baseline}
+section.card h2 .num{font-size:12px;font-weight:800;color:var(--terra);letter-spacing:.04em;flex:none}
+section.card h3{margin:16px 0 6px;font-size:14px;color:var(--ink)}
+p{margin:8px 0}
+ul,ol{margin:8px 0;padding-left:20px}
+li{margin:4px 0}
+a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.lead{color:var(--sub)}
+.small{font-size:12.5px;color:var(--muted)}
+.note{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--green-soft);color:var(--green-dark);font-size:13px;line-height:1.65}
+.note.warn{background:var(--terra-soft);color:var(--terra-dark)}
+.note strong{font-weight:800}
+.tbl-wrap{margin:10px 0 4px;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:580px;font-size:13px;line-height:1.6}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top}
+th{background:#f6f1e6;color:var(--green-dark);font-weight:800;font-size:12px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td b{font-weight:700}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0 0}
+.kv div{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card2)}
+.kv dt{font-size:11.5px;color:var(--muted);font-weight:700}
+.kv dd{margin:2px 0 0;font-weight:700;color:var(--ink);font-size:14px;word-break:break-word}
+.foot{margin:26px 0 40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.7}
+.foot a{color:var(--sub)}
+.foot .fnav{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px;font-weight:700}
+@media (max-width:420px){.hero{padding:22px 16px}section.card{padding:18px 15px 16px}.hero h1{font-size:22px}}
+@media print{.top{position:static}body{background:#fff}section.card,.hero,.toc{border-color:#ddd;box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="index.html" aria-label="아지트 법적 안내">
+      <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+        <path d="M5 19 L20 6 L35 19" fill="none" stroke="#2d4a44" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="8" y="17" width="24" height="17" rx="6" fill="#2d4a44"/>
+        <circle cx="14" cy="24" r="2.1" fill="#faf6ee"/><circle cx="20" cy="24" r="2.1" fill="#faf6ee"/><circle cx="26" cy="24" r="2.1" fill="#faf6ee"/>
+        <rect x="17.3" y="28.5" width="5.4" height="5.5" rx="1.6" fill="#faf6ee"/>
+      </svg>
+      <span>
+        <span class="brand-name">아지트</span>
+        <span class="brand-sub">우리 동네 3D</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="법적 문서">
+      <a href="terms.html">이용약관</a>
+      <a href="privacy.html" aria-current="page">개인정보처리방침</a>
+      <a href="support.html">고객지원</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>개인정보처리방침</h1>
+    <p>아지트 - 우리 동네 3D는 어떤 정보를 왜 모으고, 어떻게 지키고, 언제 파기하는지 투명하게 안내합니다. 아지트는 기기 위치(GPS)를 쓰지 않습니다.</p>
+    <div class="meta">
+      <span>시행일 2026년 12월 30일</span>
+      <span>공고일 2026. 12. 30</span>
+      <span class="terra">초안 v1.0</span>
+    </div>
+  </section>
+
+  <nav class="toc" aria-label="목차">
+    <h2>목차</h2>
+    <ol>
+      <li><a href="#operator">운영자 정보</a></li>
+      <li><a href="#article-1">총칙</a></li>
+      <li><a href="#article-2">수집 항목과 방법</a></li>
+      <li><a href="#article-3">이용 목적</a></li>
+      <li><a href="#article-4">보유 기간과 파기</a></li>
+      <li><a href="#location">위치정보 안내</a></li>
+      <li><a href="#article-6">제3자 제공·위탁·국외 이전</a></li>
+      <li><a href="#ai">@아지트 AI 안내</a></li>
+      <li><a href="#article-8">기기 저장소·자동 수집</a></li>
+      <li><a href="#article-9">이용자 권리</a></li>
+      <li><a href="#article-10">만 14세 미만</a></li>
+      <li><a href="#article-11">안전성 확보 조치</a></li>
+      <li><a href="#google">Google 사용자 데이터</a></li>
+      <li><a href="#article-13">보호책임자·문의</a></li>
+      <li><a href="#article-14">고지의 의무</a></li>
+      <li><a href="#article-15">시행일</a></li>
+    </ol>
+  </nav>
+
+  <section class="card" id="operator">
+    <h2><span class="num">01</span>운영자 정보</h2>
+    <div class="kv">
+      <div><dt>서비스명</dt><dd>아지트 - 우리 동네 3D</dd></div>
+      <div><dt>운영자</dt><dd>이솝</dd></div>
+      <div><dt>대표자</dt><dd>유민우</dd></div>
+      <div><dt>사업자등록번호</dt><dd>173-03-02817</dd></div>
+      <div><dt>주소</dt><dd>경기도 수원시 권선구 호매실로 165번길 70, 1513동 404호</dd></div>
+      <div><dt>문의 이메일</dt><dd><a href="mailto:nemb_ryu@naver.com">nemb_ryu@naver.com</a></dd></div>
+      <div><dt>통신판매업 신고번호</dt><dd>신고 완료 (번호 확인 후 기재)</dd></div>
+    </div>
+  </section>
+
+  <section class="card" id="article-1">
+    <h2><span class="num">02</span>총칙</h2>
+    <p>이 개인정보처리방침은 「개인정보 보호법」, 「정보통신망 이용촉진 및 정보보호 등에 관한 법률」, 「전자상거래 등에서의 소비자보호에 관한 법률」 등 관련 법령에 따라 이솝(이하 “운영자”)이 제공하는 3D 게임 “아지트 - 우리 동네 3D”(이하 “서비스”)가 이용자의 개인정보를 어떻게 수집·이용·보관·파기하는지 안내합니다.</p>
+    <p>이 방침은 서비스 앱(iOS·Android, 패키지명 kr.ajit.app)과 관련 웹 페이지에 적용됩니다. 내용이 바뀌면 시행 7일 전(중요한 변경은 30일 전)에 앱 공지와 이 페이지로 알려 드립니다.</p>
+  </section>
+
+  <section class="card" id="article-2">
+    <h2><span class="num">03</span>수집하는 개인정보 항목과 수집 방법</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>구분</th><th>수집 항목</th><th>수집 시점 · 방법</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>계정 · 프로필</b></td>
+            <td>이메일 주소, 소셜 로그인 식별자(카카오·Google·Apple 중 이용자가 선택한 수단, 추후 네이버 추가), 닉네임, 성별, 캐릭터 외형 설정값(헤어·피부·표정·기본 옷), 운영자 여부(권한 구분)</td>
+            <td>회원가입·로그인, 첫 캐릭터 설정 시 이용자가 직접 입력하거나 로그인 제공자로부터 제공받아 수집</td>
+          </tr>
+          <tr>
+            <td><b>게임 진행 데이터</b></td>
+            <td>보유 가상 원화, 아이템·인벤토리, 착용 장비, 팸 소속·팸명·팸 창고, 부지·건물(벽돌 배치·외벽 문양), 경매 입찰, 1:1 거래, 오토바이 면허 기록, 88열차 묘기장 순위 기록, 채널(시·군·구)별 진행도, 게임 속 캐릭터 좌표</td>
+            <td>게임 플레이 중 서버에서 생성·저장</td>
+          </tr>
+          <tr>
+            <td><b>커뮤니티 활동</b></td>
+            <td>채널(전체) 채팅·팸 채팅·귓속말 메시지, 캐릭터 위 말풍선 내용, 신고·차단 내역, 닉네임·팸명 변경 이력</td>
+            <td>서비스 이용 중 이용자가 직접 작성·신고·차단할 때 수집</td>
+          </tr>
+          <tr>
+            <td><b>@아지트 AI 이용 기록</b></td>
+            <td>질문 내용과 답변 내용, 질문 시각, 이용 횟수 제한을 위한 계정 식별자</td>
+            <td>채팅창에 @아지트로 질문하거나 마을 로봇 도우미를 누를 때 저장</td>
+          </tr>
+          <tr>
+            <td><b>인앱결제 정보</b></td>
+            <td>구매 상품 종류·가격·결제 일시, Apple 거래 영수증 및 검증 결과(거래 ID·영수증 식별자), 상품 지급·사용 이력</td>
+            <td>인앱결제 구매·환불 시 Apple이 제공한 영수증을 서버에서 검증하며 수집</td>
+          </tr>
+          <tr>
+            <td><b>기기 · 서비스 이용 기록</b></td>
+            <td>기기 종류·운영체제, 앱 버전, 접속 일시·IP 주소, 오류 로그·비정상 이용 기록</td>
+            <td>앱 실행·접속, 오류 발생 시 자동 수집</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note"><strong>수집하지 않는 정보</strong> — 기기 위치(GPS), 주민등록번호, 결제 카드·계좌 정보(결제 수단은 Apple이 처리), 주소록·연락처, 사진·카메라·마이크, 건강 데이터. 서비스는 <b>기기 위치 권한을 요청하지 않습니다.</b></div>
+    <p class="small">카카오 로그인은 이메일을 제공하지 않을 수 있으며, 이 경우 카카오 계정 식별자와 동의한 닉네임만 받습니다. Apple 로그인 시 이메일 가리기(릴레이 주소)를 선택할 수 있습니다.</p>
+  </section>
+
+  <section class="card" id="article-3">
+    <h2><span class="num">04</span>개인정보의 수집·이용 목적</h2>
+    <ul>
+      <li>회원 식별·로그인·계정 관리, 닉네임 중복 확인과 사칭 차단</li>
+      <li>3D 게임과 월드·경제 기능 제공(채굴·건축·팸·부지 경매·거래·순위·면허·묘기장)</li>
+      <li>인앱결제 처리, Apple 영수증 검증, 상품 지급, 환불·청약철회 대응</li>
+      <li>커뮤니티 운영, 신고·차단 처리, 이용 제한 등 제재</li>
+      <li>부정 이용 방지(핵·매크로·다중 계정·거래·경매 어뷰징, 서버 검증)</li>
+      <li>@아지트 AI 답변 생성(획득처·플레이 방법 안내), 이용 횟수 제한, 악용 방지</li>
+      <li>공지 전달, 고객지원·문의 대응, 오류 분석과 서비스 개선</li>
+    </ul>
+    <p class="small">이용 목적이 바뀌면 관련 법령에 따라 필요한 절차(사전 고지·동의)를 거칩니다.</p>
+  </section>
+
+  <section class="card" id="article-4">
+    <h2><span class="num">05</span>개인정보의 보유 및 이용 기간, 파기</h2>
+    <ul>
+      <li><b>원칙</b> — 회원 탈퇴 또는 삭제 요청 시 지체 없이, 늦어도 <b>30일 이내</b>에 파기하거나 익명화합니다.</li>
+      <li><b>탈퇴 시 처리</b> — 이메일·소셜 로그인 식별자·닉네임·캐릭터 외형·게임 진행 데이터·인벤토리·부지·건물은 파기합니다. 채팅·건물 문양 등 다른 회원과 공유된 내용은 “탈퇴한 회원”으로 익명화하거나 삭제하며, 원하시면 전부 삭제합니다.</li>
+      <li><b>파기 방법</b> — 전자적 파일은 복구·재생이 불가능한 방법으로 영구 삭제합니다.</li>
+    </ul>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>법령상 보관 정보</th><th>근거</th><th>보관 기간</th></tr></thead>
+        <tbody>
+          <tr><td>계약 또는 청약철회 등에 관한 기록(인앱결제·환불)</td><td>「전자상거래 등에서의 소비자보호에 관한 법률」</td><td>5년</td></tr>
+          <tr><td>대금결제 및 재화 등의 공급에 관한 기록</td><td>「전자상거래 등에서의 소비자보호에 관한 법률」</td><td>5년</td></tr>
+          <tr><td>소비자 불만 또는 분쟁처리 기록</td><td>「전자상거래 등에서의 소비자보호에 관한 법률」</td><td>3년</td></tr>
+          <tr><td>표시·광고에 관한 기록</td><td>「전자상거래 등에서의 소비자보호에 관한 법률」</td><td>6개월</td></tr>
+          <tr><td>접속기록(개인정보 취급자 접속기록 등)</td><td>「개인정보의 안전성 확보조치 기준」</td><td>1년 이상</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">법령상 보관하는 정보는 닉네임·이메일 등 식별 정보와 분리하거나 익명화해 보관하며, 기간이 끝나면 지체 없이 파기합니다.</p>
+  </section>
+
+  <section class="card" id="location">
+    <h2><span class="num">06</span>위치정보에 관한 안내 (기기 위치 미사용)</h2>
+    <ul>
+      <li><b>기기 위치(GPS)를 수집하지 않습니다.</b> 서비스는 위치 권한을 요청하지 않으며, 기기의 현재 위치나 이동 경로를 확인하지 않습니다.</li>
+      <li><b>채널은 직접 선택합니다.</b> 회원은 가입할 때 시·도 → 시·군·구에서 플레이할 채널을 직접 고릅니다. 이때 저장되는 것은 회원이 고른 지역(채널) 정보뿐이며, 실제 거주지나 현재 위치를 확인해 저장하는 것이 아닙니다.</li>
+      <li><b>게임 속 좌표</b> — 캐릭터의 좌표는 게임 월드 안에서의 위치일 뿐 실제 위치와 무관합니다.</li>
+      <li>다른 지역 채널을 방문할 때도 실제 위치를 요청·확인하지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="article-6">
+    <h2><span class="num">07</span>개인정보의 제3자 제공 및 처리 위탁 · 국외 이전</h2>
+    <p><b>제3자 제공</b> — 운영자는 원칙적으로 개인정보를 제3자에게 제공하지 않습니다. 다만 서비스의 본질상 닉네임·팸명·순위·건물·채팅 내용은 다른 회원에게 표시되며, 법원의 영장 등 법령에 따른 적법한 요청이 있는 경우는 예외로 합니다. 개인정보를 광고·판매 목적으로 제3자에게 제공하지 않습니다.</p>
+    <p><b>처리 위탁과 국외 이전</b> — 서비스 제공에 필요한 범위에서 아래와 같이 업무를 위탁하며, 「개인정보 보호법」 제28조의8에 따라 국외 이전 내용을 아래와 같이 알려 드립니다. 위탁 계약에 개인정보 보호 의무를 명시하고 관리·감독합니다.</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>수탁사 (국가)</th><th>업무 · 이전 목적</th><th>이전 항목</th><th>시점·방법</th><th>보유 기간</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>Supabase Inc.</b><br>(미국 법인 · 데이터는 대한민국 서울 <b>ap-northeast-2</b> 리전에 저장)</td>
+            <td>회원 인증, 데이터베이스, 파일 저장 등 서비스 데이터 보관</td>
+            <td>계정·프로필, 게임 진행 데이터, 커뮤니티 내용, 인앱결제 검증 기록 등 서비스 데이터</td>
+            <td>서비스 이용 시점에 정보통신망을 통해 전송(서울 리전 저장)</td>
+            <td>회원 탈퇴 또는 위탁 계약 종료 시까지</td>
+          </tr>
+          <tr>
+            <td><b>Google LLC</b><br>(미국)</td>
+            <td>@아지트 AI 답변 생성을 위한 Google Gemini API 호출</td>
+            <td><b>질문 텍스트</b>와 답변에 필요한 게임 안 공개 안내 정보(이메일·닉네임 등 계정 식별 정보는 전송하지 않음)</td>
+            <td>질문을 입력한 시점에 정보통신망을 통해 전송</td>
+            <td>요청 처리 시까지(Google의 Gemini API 약관에 따름)</td>
+          </tr>
+          <tr>
+            <td><b>Apple Inc.</b><br>(미국)</td>
+            <td>App Store 인앱결제 처리, 앱 배포, 영수증 검증</td>
+            <td>결제·영수증 정보(거래 ID, 상품 ID, 금액, 일시)</td>
+            <td>결제·영수증 검증 시점에 정보통신망을 통해 전송</td>
+            <td>거래 및 분쟁 대응 기간</td>
+          </tr>
+          <tr>
+            <td><b>소셜 로그인 제공자</b><br>카카오(주) · Google LLC · Apple Inc. (추후 네이버(주))</td>
+            <td>로그인 인증</td>
+            <td>이메일 주소, 계정 식별자, 동의한 프로필 정보</td>
+            <td>로그인 시점에 정보통신망을 통해 전송</td>
+            <td>로그인 연동 기간</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">국외 이전을 원하지 않으면 서비스 이용(로그인·게임·인앱결제)을 중단하고 탈퇴할 수 있습니다. 다만 로그인·게임·결제에 필수적인 이전을 거부하면 해당 기능을 이용할 수 없습니다. 이전 일시·방법은 위 표와 같이 서비스 이용 시점에 정보통신망으로 즉시 이전됩니다.</p>
+  </section>
+
+  <section class="card" id="ai">
+    <h2><span class="num">08</span>@아지트 AI(유저 AI)에 관한 안내</h2>
+    <ul>
+      <li>채팅창에 <b>@아지트</b>와 함께 질문하거나 마을 로봇 도우미를 누르면, 답변 생성을 위해 <b>질문 내용이 Google Gemini API로 전송</b>됩니다. 이때 이메일·닉네임 등 계정 식별 정보는 전송하지 않습니다.</li>
+      <li>질문과 답변은 서비스 안에 기록되며, 답변 품질 개선, 이용 횟수 제한, 악용 방지 목적으로만 사용합니다. 운영자도 서비스 점검을 위해 기록을 확인할 수 있습니다.</li>
+      <li>확률·가중치·기댓값, 시간당 수익·효율 계산, 내부 수치·코드, 운영자 기능에 관한 질문은 답변하지 않습니다.</li>
+      <li>채팅창에 입력하는 질문은 채널·팸 채팅의 다른 회원에게도 보일 수 있으므로, 질문에 개인정보를 적지 마세요.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="article-8">
+    <h2><span class="num">09</span>기기 저장소 · 자동 수집 장치</h2>
+    <ul>
+      <li>앱은 쿠키 대신 기기 저장소에 로그인 세션과 설정값(음악 선택·음량 등)을 저장합니다.</li>
+      <li>현재 광고나 분석을 위한 행태정보 수집 도구를 사용하지 않습니다. 추후 도입하면 사전에 고지하고 동의를 받습니다.</li>
+      <li>이 안내 페이지는 별도의 쿠키를 사용하지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="article-9">
+    <h2><span class="num">10</span>이용자의 권리와 행사 방법</h2>
+    <p>이용자는 언제든지 자신의 개인정보에 대해 열람·정정·삭제·처리 정지를 요구하거나 동의를 철회할 수 있습니다.</p>
+    <ul>
+      <li><b>앱에서</b> — ☰ → 「내 프로필」에서 닉네임·캐릭터 외형 변경, 계정 삭제(회원 탈퇴)</li>
+      <li><b>계정 및 데이터 삭제</b> — 앱 안에서 직접 삭제하거나 <a href="support.html">고객지원 페이지</a>의 방법으로 이메일(<a href="mailto:nemb_ryu@naver.com">nemb_ryu@naver.com</a>) 요청</li>
+      <li><b>대리인</b> — 법정대리인 등 대리인을 통해 요청할 수 있으며, 이 경우 본인 확인 서류를 요청할 수 있습니다.</li>
+      <li><b>처리 기한</b> — 권리 행사는 무료이며, 요청을 받은 날부터 <b>10일 이내</b>에 처리 결과를 알려 드립니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="article-10">
+    <h2><span class="num">11</span>만 14세 미만 아동의 개인정보</h2>
+    <p>서비스는 <b>만 14세 이상</b>을 대상으로 하며, 만 14세 미만 아동의 회원가입을 받지 않습니다. 만 14세 미만으로 확인되면 이용을 즉시 중지하고 계정과 데이터를 파기합니다. 법정대리인이 아동 명의의 계정 확인이나 삭제를 요청하려면 <a href="mailto:nemb_ryu@naver.com">nemb_ryu@naver.com</a>으로 연락해 주세요.</p>
+  </section>
+
+  <section class="card" id="article-11">
+    <h2><span class="num">12</span>안전성 확보 조치</h2>
+    <ul>
+      <li><b>관리적 조치</b> — 개인정보를 취급하는 담당자 최소화, 정기 점검, 내부 관리 방안 수립</li>
+      <li><b>기술적 조치</b> — 전송 구간 암호화(HTTPS/TLS), 비밀번호를 저장하지 않는 소셜 로그인(OAuth), 서버 데이터베이스의 행 수준 접근 제어(RLS)로 본인·팸원·운영자 권한 분리, 게임 상태의 서버 검증, API 키·비밀값의 서버 전용 보관, 접근 권한 최소화</li>
+      <li><b>물리적 조치</b> — 클라우드 사업자 데이터센터의 보안 정책에 따름</li>
+    </ul>
+  </section>
+
+  <section class="card" id="google">
+    <h2><span class="num">13</span>Google 사용자 데이터 관련 안내</h2>
+    <ul>
+      <li>Google 로그인(Google OAuth)으로 받는 정보는 이메일 주소, Google 계정 식별자, 동의한 기본 프로필 정보(이름·프로필 사진)입니다.</li>
+      <li>이 정보는 회원 식별·로그인과 계정 관리 목적으로만 사용하며, 제3자에게 판매·양도하거나 광고·데이터 판매 목적으로 사용하지 않습니다.</li>
+      <li>아지트의 Google API 사용은 Google API 서비스 사용자 데이터 정책을 준수합니다.</li>
+      <li>Google 계정 연동을 원하지 않으면 다른 로그인 수단(카카오·Apple·이메일)을 이용하거나 <a href="support.html">계정 삭제</a>로 연동을 해제할 수 있습니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="article-13">
+    <h2><span class="num">14</span>개인정보 보호책임자 및 문의</h2>
+    <div class="kv">
+      <div><dt>개인정보 보호책임자</dt><dd>유민우</dd></div>
+      <div><dt>문의 이메일</dt><dd><a href="mailto:nemb_ryu@naver.com">nemb_ryu@naver.com</a></dd></div>
+    </div>
+    <p class="small">문의를 받은 날부터 10일 이내에 답변드립니다.</p>
+    <h3>권익 침해 구제 기관</h3>
+    <ul>
+      <li>개인정보침해신고센터 — 국번 없이 118 · <a href="https://privacy.korea.kr" rel="noopener">privacy.korea.kr</a></li>
+      <li>개인정보분쟁조정위원회 — 1833-6972 · <a href="https://www.kopico.go.kr" rel="noopener">kopico.go.kr</a></li>
+      <li>대검찰청 사이버수사과 — 1301 · 경찰청 사이버수사국 — 182</li>
+    </ul>
+  </section>
+
+  <section class="card" id="article-14">
+    <h2><span class="num">15</span>고지의 의무</h2>
+    <p>이 방침의 내용을 추가·삭제·수정할 때는 시행 7일 전에, 수집 항목·이용 목적·제3자 제공·국외 이전 등 중요한 변경은 시행 30일 전에 앱 공지사항과 이 페이지에서 알려 드립니다. 이전 버전의 방침은 요청 시 제공합니다.</p>
+  </section>
+
+  <section class="card" id="article-15">
+    <h2><span class="num">16</span>시행일</h2>
+    <p>이 개인정보처리방침은 <b>2026년 12월 30일</b>부터 시행합니다.</p>
+  </section>
+
+  <footer class="foot">
+    <div class="fnav">
+      <a href="privacy.html">개인정보처리방침</a>
+      <a href="terms.html">이용약관</a>
+      <a href="support.html">고객지원 · 계정 및 데이터 삭제</a>
+    </div>
+    아지트 - 우리 동네 3D · 운영자 이솝 · 문의 <a href="mailto:nemb_ryu@naver.com">nemb_ryu@naver.com</a><br>
+    개인정보처리방침 초안 v1.0 · 공고일 2026. 12. 30 · 시행일 2026년 12월 30일
+  </footer>
+</main>
+</body>
+</html>
