@@ -1,3 +1,4 @@
+import type {Bike} from "./bikes";
 import * as T from "three";
 import type { CharacterAction, EmoteName } from "./character";
 
@@ -116,11 +117,12 @@ export class Rig {
   }
 
   // Two-link IK in the vehicle frame. Keep knees forward and elbows out.
-  ride(angle:number,radius:number,passenger=false){
+  ride(angle:number,radius:number,passenger=false,bike?:Bike){
     this.reset();
     this.shiftHip((passenger?.855:.785)-this.hipHeight);
-    this.turn("Spine",.12);
-    this.turn("Neck",-.1);
+    const lean=(bike?.seatPose??.12)*(passenger?.55:1);
+    const [x,y,z]=bike?.handGripOffset??[.26,1.045,.29];
+    this.turn("Spine",lean);this.turn("Neck",-lean*.75);
     const frame=this.model.parent!;
     frame.updateWorldMatrix(true,true);
     const inv=frame.matrixWorld.clone().invert();
@@ -137,8 +139,8 @@ export class Rig {
         const [a,b,c]=limbs.map(l=>this.joint(side+l).bone);
         const start=position(a),mid=position(b),end=position(c);
         // A passenger wraps both elbows outside the driver's waist.
-        if(passenger&&limbs[0]==="Arm"){
-          const scale=clamp(start.distanceTo(goal)*1.09/(start.distanceTo(mid)+mid.distanceTo(end)),1,1.95);
+        if(passenger||bike){
+          const scale=clamp(start.distanceTo(goal)*(passenger?1.09:1.001)/(start.distanceTo(mid)+mid.distanceTo(end)),1,1.95);
           b.position.multiplyScalar(scale);c.position.multiplyScalar(scale);
           a.updateMatrixWorld(true);mid.copy(position(b));end.copy(position(c));
         }
@@ -155,8 +157,8 @@ export class Rig {
         orient(b,position(c).sub(joint),goal.sub(joint));
         c.quaternion.copy(b.getWorldQuaternion(new T.Quaternion()).invert().multiply(rest));
       };
-      reach(["UpLeg","Leg","Foot"],new T.Vector3(s*(passenger?.24:.175),.465+s*radius*Math.cos(angle),.075+s*radius*Math.sin(angle)),new T.Vector3(.14*s,0,1));
-      reach(["Arm","ForeArm","Hand"],passenger?new T.Vector3(s*.2,.96,.665):new T.Vector3(s*.26,1.045,.29),passenger?new T.Vector3(s,-.32,0):new T.Vector3(s*.55,-1,0));
+      reach(["UpLeg","Leg","Foot"],new T.Vector3(s*(passenger?.24:.175),.465+s*radius*Math.cos(angle),(passenger?.27:bike?.footPos??.075)+s*radius*Math.sin(angle)),new T.Vector3(.14*s,0,1));
+      reach(["Arm","ForeArm","Hand"],passenger?new T.Vector3(s*.2,.96,.665+lean*.15):new T.Vector3(s*x,y,z),passenger?new T.Vector3(s,-.32,0):new T.Vector3(s*.55,-1,0));
     }
   }
 

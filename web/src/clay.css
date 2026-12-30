@@ -157,3 +157,18 @@
 #chat-percent{color:#fff;font:700 10px system-ui;text-shadow:0 1px 3px #291909,0 0 2px #27160a}
 #chat-dock #chat-hide,#chat-dock #chat-show{white-space:nowrap}
 #brick-tray header [data-op=turn]{padding:2px 7px;white-space:nowrap}
+body #overlay #chat-dock:not(.folded),body #overlay #chat-dock.text-only{height:clamp(96px,var(--dock-h,100px),65dvh);max-height:65dvh;box-sizing:border-box}
+body #overlay #chat-dock #chat-dock-log{min-height:0;flex:1;height:auto;max-height:none}
+#overlay #chat-dock #chat-dock-handle{cursor:ns-resize;touch-action:none}
+body #overlay #chat-dock.folded #chat-show{display:flex;gap:5px;justify-content:center;order:2}
+#chat-show button{background:#f7efde;border:0;border-radius:13px;color:#433523;padding:5px 12px}
+body #overlay #chat-dock.text-only{width:min(370px,45vw);pointer-events:none;box-shadow:none}
+body #overlay #chat-dock.text-only #chat-dock-log{display:flex;background:none;border:none;backdrop-filter:none;text-shadow:0 1px 3px #241b11,0 0 2px #241b11;pointer-events:none}
+#overlay #chat-dock.text-only #chat-dock-log *{pointer-events:none}
+body dialog.gm-plan{background:#faf4e7;color:#342f26;width:min(460px,85vw);max-height:88dvh;overflow:auto;border:5px solid #fffbf4;border-radius:20px;padding:18px;box-shadow:var(--soft-edge);font:600 14px/1.45 system-ui}
+.gm-plan pre{font:inherit;background:white;border-radius:12px;padding:10px;white-space:pre-wrap}
+.gm-plan h3{margin:0 0 10px}
+.gm-plan input,.gm-plan select{background:white;color:#304134;display:block;margin-bottom:8px;box-sizing:border-box;width:100%;border:1px solid #cec5ae;border-radius:9px;padding:9px}
+.gm-plan button,#race-hint{background:#43593c;color:white;border:2px solid #fffaef;border-radius:15px;padding:9px 14px;font-weight:750}
+#race-hint{position:fixed;z-index:80;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);box-shadow:0 3px 7px #35271055}
+#overlay.racing :is(.side-menu,.action-cluster,#chat-dock,#emote-button,#mini-map,#ride,#jump,#sit-button,#enter-build,#interaction-hint){display:none}

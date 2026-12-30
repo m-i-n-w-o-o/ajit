@@ -1,4 +1,4 @@
-import {facing,rotate,clearance} from "./frontage";
+import {facing,rotate,clearance,seats,sites,pads,gardenRows,gardenX} from "./frontage";
 import {rings} from "./navigation";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {gate,estate,lettering,type Service} from "./plaza";
@@ -19,7 +19,7 @@ const BRICKS_PER_MATERIAL = 16_000;
 const SEAT_TOP = 0.685;
 const FACILITY_FLOOR = 0.22;
 interface Surface { x: number; z: number; hx?: number; hz?: number; r?: number; top: number }
-export interface Bench { x: number; z: number; seatY: number; facing: number }
+export interface Bench { seats?:Bench[]; x: number; z: number; seatY: number; facing: number }
 
 export class AjitWorld {
   readonly plots: Plot[] = [];
@@ -138,7 +138,7 @@ export class AjitWorld {
   nearestBench(position:THREE.Vector3,maxDistance=2.35):Bench|null{
     let best:Bench|null=null,distance=maxDistance;
     for(const b of this.benches){
-      const d=Math.hypot(Math.max(0,Math.abs(position.x-b.x)-1.25),position.z-b.z);
+      const d=Math.hypot(position.x-b.x,Math.max(0,Math.abs(position.z-b.z)-1.25));
       if(d<distance){distance=d;best=b}
     }
     return best;
@@ -149,6 +149,8 @@ export class AjitWorld {
     this.buildRoadsAndPlaza();
     this.buildFacilities();
     this.buildPlots();
+    // The race controllers move riders directly. Pedestrians stay behind the spectator line.
+    for(const x of [-87,87])this.block(x,74,14,31);
     this.buildClimbRocks();
     this.buildMiningNodes();
     this.buildTrees();
@@ -301,22 +303,22 @@ export class AjitWorld {
       const ring=new THREE.Mesh(new THREE.CylinderGeometry(7-i*.6,7.1-i*.6,.16,64),this.mat(i===1?"#c8bcaa":"#ede6d8"));
       ring.position.y=.12+i*.16;ring.receiveShadow=true;this.scene.add(ring);
     }
-    for(const sign of [-1,1])for(const z of [-32,-12,20,33]){
-      const x=sign*30;
-      this.block(x,z,2,4);this.block(x,z+3,3,.9,SEAT_TOP);this.round(x-sign*1.6,z,.13);
-      this.addRectSurface(x,z+3,1.45,.36,SEAT_TOP);
-      this.benches.push({x,z:z+3,seatY:SEAT_TOP,facing:0});
+    for(const sign of [-1,1])for(const z of gardenRows){
+      const x=sign*gardenX,seat=z+5,lamp=z-4;
+      this.block(x,z,2,4);this.block(x,seat,.9,3,SEAT_TOP);this.round(x,lamp,.14);
+      this.addRectSurface(x,seat,.36,1.45,SEAT_TOP);
+      this.benches.push({x,z:seat,seatY:SEAT_TOP,facing:facing(x,seat),seats:seats(x,seat,facing(x,seat),3,SEAT_TOP)});
       this.addBox("planter",x,.41,z,2,.8,4,"#eadfc9");
       for(const dz of [-1,0,1]){
         const hedge=new THREE.Mesh(new THREE.IcosahedronGeometry(.93,2),this.mat(dz?"#79a040":"#90b83a"));
         hedge.position.set(x,1.12,z+dz);hedge.castShadow=true;this.scene.add(hedge);
       }
       const pole=new THREE.Mesh(new THREE.CylinderGeometry(.064,.112,4,10),this.mat("#344345"));
-      pole.position.set(x-sign*1.6,2,z);pole.castShadow=true;this.scene.add(pole);
-      this.addBox("lantern",pole.position.x,4,z,.38,.58,.38,"#fff0be");
-      this.addBox("shade",pole.position.x,4.33,z,.55,.11,.55,"#324044");
-      for(const dx of [-1,1])this.addBox("cast iron",x+dx,.32,z+3,.14,.55,.75,"#37413e");
-      for(let j=0;j<5;j++)this.addBox("oak slat",x,j<3?.61:.82+(j-3)*.21,z+3+(j<3?j*.23-.23:-.31),2.9,.15,j<3?.208:.11,"#ae6836");
+      pole.position.set(x,2,lamp);pole.castShadow=true;this.scene.add(pole);
+      this.addBox("lantern",x,4,lamp,.38,.58,.38,"#fff0be");
+      this.addBox("shade",x,4.33,lamp,.55,.11,.55,"#324044");
+      for(const dz of [-1,1])this.addBox("cast iron",x,.32,seat+dz,.75,.55,.14,"#37413e");
+      for(let j=0;j<5;j++)this.addBox("oak slat",x+sign*(j<3?.23-j*.23:.31),j<3?.61:.82+(j-3)*.21,seat,j<3?.208:.11,.15,2.9,"#ae6836");
     }
   }
 
@@ -334,7 +336,6 @@ export class AjitWorld {
     for(const s of [-1,1]){
       this.block(centerX+s*7.3,centerZ,.35,11.4);
       this.block(centerX+s*4.91,centerZ+5.29,4.8,.3);
-      this.block(centerX+s*3.19,centerZ+6.46,1.22,1.22);
     }
     // Shop doorway stays open so the player can walk in; the bank entrance remains closed.
     if(!isShop)this.block(centerX,centerZ,15,12);
@@ -344,50 +345,17 @@ export class AjitWorld {
     slab.receiveShadow = true;
     group.add(slab);
 
-    // Procedural fallback shell (hidden once the Tripo GLB building is ready).
+    // One shell only. A second low wall used to poke through the rear trim.
     const shell = new THREE.Group();
     group.add(shell);
-    const wallMat = this.mat("#f4e6cd");
-    const back = new THREE.Mesh(new THREE.BoxGeometry(15, 2.4, 0.35), wallMat);
-    back.position.set(0, 1.32, -5.7); back.castShadow = true; shell.add(back); this.fadeables.push(back); this.walls.push(back);
-    for (const x of [-7.3, 7.3]) {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 11.3), wallMat);
-      side.position.set(x, 1.32, 0); side.castShadow = true; shell.add(side); this.fadeables.push(side); this.walls.push(side);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 3.1, 10), this.mat("#7a5b43"));
-      post.position.set(x, 1.6, 5.15); post.castShadow = true; shell.add(post);
-    }
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(7, 1.05, 1.35), this.mat(color));
-    counter.position.set(0, 0.75, -2.1); counter.castShadow = true; shell.add(counter); this.fadeables.push(counter); this.walls.push(counter);
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.26, 0.18), this.mat("#758d78"));
-    trim.position.set(0, 2.62, -5.5); shell.add(trim);
-
     const fixture = (sx: number, sy: number, sz: number, x: number, y: number, z: number, tint: string) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), this.mat(tint));
       mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; shell.add(mesh);
     };
-    fixture(15.2, 0.18, 0.48, 0, 2.55, -5.7, "#765641");
-    for (const x of [-6.9, -3.5, 0, 3.5, 6.9]) fixture(0.16, 2.35, 0.16, x, 1.4, -5.46, "#8b694d");
-    for (const y of [0.72, 1.48, 2.18]) fixture(10.5, 0.12, 0.75, -1.5, y, -4.95, "#986e49");
-    fixture(7.35, 0.16, 1.55, 0, 1.32, -2.1, "#d4b38a");
-    fixture(1.5, 1.4, 1.05, 5.5, 0.95, -4.55, "#667b7a");
-    fixture(1.16, 1.04, 0.08, 5.5, 0.95, -3.99, "#849795");
-    fixture(0.16, 0.35, 0.14, 5.86, 0.96, -3.91, "#d1b27e");
-    for (const x of [-7.25, 7.25]) fixture(0.28, 0.2, 11.5, x, 2.55, 0, "#765641");
-    const wood=centerX<0?"#97552e":"#426565";
-    for(const side of [-1,1]){
-      const glass=new THREE.Mesh(new THREE.BoxGeometry(4.55,2.48,.07),new THREE.MeshStandardMaterial({color:"#94dbed",transparent:true,opacity:.25,depthWrite:false}));
-      glass.position.set(side*4.91,1.51,5.29); shell.add(glass);
-      fixture(4.7,.46,.24,side*4.91,.43,5.29,wood);
-      fixture(4.7,.17,.24,side*4.91,2.81,5.29,wood);
-      for(const x of [2.59,4.9,7.21]) fixture(.105,2.68,.14,side*x,1.5,5.29,wood);
-      fixture(4.8,.14,1.45,side*4.91,2.99,5.39,"#f7e7c3");
-      for(let i=0;i<6;i++)fixture(.36,.045,1.46,side*(2.8+i*.8),3.08,5.39,wood);
-      fixture(1.22,.82,1.22,side*3.19,.54,6.46,"#ce8354");
-      for(let j=0;j<4;j++){
-        const leaf=new THREE.Mesh(new THREE.SphereGeometry(.52,12,9),this.mat(j%2?"#629435":"#90b741"));
-        leaf.position.set(side*3.19+Math.cos(j*1.6)*.26,1.19+j*.11,6.46+Math.sin(j*1.6)*.23);shell.add(leaf);
-      }
-    }
+    const wood=isShop?"#97552e":"#426565";
+    fixture(7,1.02,1.35,0,.73,-2.1,color);
+    fixture(7.35,.16,1.55,0,1.32,-2.1,"#d4b38a");
+    for(const y of [.72,1.48,2.18])fixture(10.5,.12,.75,-1.5,y,-4.95,"#986e49");
     for(let i=0;i<17;i++)for(const y of [.8,1.56]){
       const h=.27+.09*(i%4);
       fixture(.41,h,.39,-6.3+i*.55,y+h/2,-4.9,["#bd673b","#d7a047","#4b7976","#604735"][i%4]);
@@ -397,32 +365,30 @@ export class AjitWorld {
     fixture(.21,.34,.23,1.96,1.51,-2,"#383838");
 
     this.scene.add(group);
-    if(isShop){
-      // Solid store envelope. Keep the central five metres open below the lintel.
-      const cream="#f1dfbe",green="#637d5c";
-      fixture(15,4,.42,0,2.18,-5.73,cream);
-      for(const s of [-1,1]){
-        fixture(.42,4,11.5,s*7.29,2.18,-.1,cream);
-        fixture(5,4,.34,s*5,2.18,5.18,cream);
-        fixture(4.2,1.72,.12,s*4.95,1.64,5.4,"#98bdbe");
-        for(const x of [2.8,4.95,7.1])fixture(.14,1.92,.18,s*x,1.64,5.5,wood);
-        for(const y of [.68,2.6])fixture(4.44,.16,.18,s*4.95,y,5.5,wood);
-        for(const z of [-5.6,-2,2,5.16])fixture(.24,4,.26,7.46*s,2.18,z,wood);
-        for(const y of [.55,3.8])fixture(.22,.42,11.7,7.5*s,y,-.16,wood);
-        fixture(.24,3.05,.46,s*2.58,1.7,5.35,wood);
-      }
-      fixture(15,1.25,.46,0,3.6,5.18,cream);
-      for(const y of [.56,3.82])fixture(15,.38,.22,0,y,-5.99,wood);
-      for(const x of [-7.3,-3.7,0,3.7,7.3])fixture(.25,4,.24,x,2.18,-5.95,wood);
-      fixture(15.9,.32,12.85,0,4.17,-.12,wood);
-      fixture(16.1,.34,13,0,4.46,-.12,green);
-      fixture(15.45,.18,12.35,0,4.68,-.12,"#9cad79");
-      for(let i=0;i<31;i++)fixture(.17,.12,12.34,i*.5-7.5,4.78,-.12,green);
-      const sign=lettering(label,4.45,1.1,"#40593d");sign.position.set(0,3.64,5.58);group.add(sign);
-      const ramp=new THREE.Mesh(new THREE.BoxGeometry(5,.12,1.03),this.mat("#d7caba"));
-      ramp.position.set(0,.07,6.49);ramp.rotation.x=Math.atan(.18);group.add(ramp);
-      shell.traverse(m=>{if(m instanceof THREE.Mesh&&!this.fadeables.includes(m))this.fadeables.push(m)});
+    const cream="#f1dfbe",green=isShop?"#637d5c":"#456d71";
+    fixture(15,3.8,.42,0,2.12,-5.73,cream);
+    for(const s of [-1,1]){
+      fixture(.42,3.8,10.53,s*7.29,2.12,-.255,cream);
+      fixture(5,3.8,.34,s*5,2.12,5.18,cream);
+      fixture(4.2,1.72,.12,s*4.95,1.64,5.45,"#98bdbe");
+      for(const x of [2.8,4.95,7.1])fixture(.14,1.76,.14,s*x,1.64,5.62,wood);
+      for(const y of [.68,2.6])fixture(4.44,.16,.14,s*4.95,y,5.62,wood);
+      for(const z of [-5.6,-2,2,5.16])fixture(.17,3.8,.26,7.875*s,2.12,z,wood);
+      for(const y of [.55,3.8])fixture(.22,.34,11.7,7.65*s,y,-.16,wood);
+      fixture(.24,2.8,.28,s*2.57,1.62,5.54,wood);
+      for(let i=0;i<12;i++)fixture(.4,.16,1.04,s*(2.75+i*.4),2.85,5.98,i%2?wood:"#f7e7c3");
     }
+    fixture(5,1,.34,0,3.52,5.18,cream);
+    for(const y of [.56,3.77])fixture(15,.38,.22,0,y,-6.09,wood);
+    for(const x of [-7.3,-3.7,0,3.7,7.3])fixture(.25,3.8,.18,x,2.12,-6.33,wood);
+    fixture(15.9,.32,12.85,0,4.18,-.12,wood);
+    fixture(16.1,.34,13,0,4.51,-.12,green);
+    fixture(15.45,.18,12.35,0,4.77,-.12,"#9cad79");
+    for(let i=0;i<31;i++)fixture(.17,.12,12.24,i*.5-7.5,4.92,-.12,green);
+    const sign=lettering(label,4.45,1.1,"#40593d");sign.position.set(0,3.46,5.58);shell.add(sign);
+    const ramp=new THREE.Mesh(new THREE.BoxGeometry(5,.12,1.03),this.mat("#d7caba"));
+    ramp.position.set(0,.07,6.49);ramp.rotation.x=Math.atan(.18);group.add(ramp);
+    shell.traverse(m=>{if(m instanceof THREE.Mesh)this.fadeables.push(m)});
     void attendant(isShop).then(character=>{
       const npc=character.root;
       const p=group.localToWorld(new THREE.Vector3(isShop?-1.65:1.65,0,7.95));
@@ -517,7 +483,7 @@ export class AjitWorld {
       if(m instanceof THREE.Mesh)this.fadeables.push(m);
     });
     for(const side of [-1,1])this.block(side*7.15,-24,9.7,6.1);
-    this.block(-21,-13,11,8.6);this.orient(office,this.obstacles.length-1);
+    this.block(office.position.x,office.position.z,11,8.6);this.orient(office,this.obstacles.length-1);
     void attendant(false).then(character=>{
       const npc=character.root;
       npc.name="estate-agent";
@@ -526,10 +492,10 @@ export class AjitWorld {
       this.staff.push({service:"estate",npc,character});this.scene.add(npc);
       this.round(npc.position.x,npc.position.z,.42,npc);
     });
-    this.addFacility("resource-shop-open", -22, 12, "#ad8968", "상점");
-    this.addFacility("plaza-bank-open", 22, 12, "#779186", "은행");
+    this.addFacility("resource-shop-open", ...sites.shop, "#ad8968", "상점");
+    this.addFacility("plaza-bank-open", ...sites.bank, "#779186", "은행");
     for(const [service,title,name,x,z,paint] of [
-      ["auction","경매장","이든",21,-13,"#685675"],["furniture","나무결 가구","소담",-31,28,"#995c3b"]
+      ["auction","경매장","이든",...sites.auction,"#685675"],["furniture","나무결 가구","소담",...sites.furniture,"#995c3b"]
     ] as const){
       const shop=estate(title,paint);shop.position.set(x,.04,z);shop.name=service;
       this.facilities.set(service,shop);this.scene.add(shop);this.block(x,z,11,8.6);this.orient(shop,this.obstacles.length-1);
@@ -541,11 +507,7 @@ export class AjitWorld {
       });
     }
     // Empty marked pads reserve future public facilities without imposing a closed town layout.
-    for (let i = 0; i < 7; i++) {
-      const angle = (i / 7) * Math.PI * 2;
-      const x = Math.cos(angle) * 31;
-      const z = Math.sin(angle) * 31 - 2;
-      if(i===5||i===6)continue;
+    for(const [i,[x,z]] of pads.entries()){
       const pad = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4.5), this.mat("#cdd8c7"));
       pad.name = `future-public-shop-reserve-${i + 1}`;
       pad.rotation.x = -Math.PI / 2;
@@ -665,7 +627,7 @@ export class AjitWorld {
           mesh.geometry.computeBoundingBox();
           const box=mesh.geometry.boundingBox!;
           const crown=7*Math.hypot(Math.max(-box.min.x,box.max.x),Math.max(-box.min.z,box.max.z));
-          points=points.filter(([x,z])=>[...this.facilities].every(([id,g])=>{
+          points=points.filter(([x,z])=>pads.every(([a,b])=>Math.hypot(x-a,z-b)>crown+4)&&[...this.facilities].every(([id,g])=>{
             const large=id==="shop"||id==="bank";
             return clearance(x,z,g.position.x,g.position.z,large?8.1:5.8,large?8:5.5)>=2.5+crown;
           }));

@@ -1,3 +1,4 @@
+import {sites} from "./frontage";
 import * as T from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -87,17 +88,17 @@ export function gate(){
 
 export function estate(title="아지트 부동산",trim="#345f59"){
   const {box,finish}=architecture();
-  const group=new T.Group();group.name="estate";group.position.set(-21,.04,-13);
+  const group=new T.Group();group.name="estate";group.position.set(sites.estate[0],.04,sites.estate[1]);
   box("#efdcc3",0,2,0,11,4,8);
-  box(trim,0,4.16,0,11.6,.34,8.6);
-  box("#f8f0de",0,4.45,0,10.9,.24,7.92);
+  box(trim,0,4.17,0,11.6,.34,8.6);
+  box("#f8f0de",0,4.46,0,10.9,.24,7.92);
   for(const x of [-3.32,0,3.32]){
-    box("#476262",x,1.45,4.02,2.92,2.87,.11);
-    box("#a3dce0",x,1.6,4.09,2.69,2.38,.1);
-    box("#f7f1e1",x,1.6,4.16,.095,2.38,.05);
-    if(x)box("#669359",x,.46,4.21,3,.56,.44);
+    box("#476262",x,1.50,4.09,2.92,2.78,.11);
+    box("#a3dce0",x,1.6,4.23,2.69,2.34,.1);
+    box("#f7f1e1",x,1.6,4.34,.095,2.34,.05);
+    if(x)box("#669359",x,.26,4.62,3,.32,.44);
   }
-  for(let i=-12;i<=12;i++)box(i%2?"#f8f2d7":trim,i*.44,3.04,4.43,.44,.22,1.02);
+  for(let i=-12;i<=12;i++)box(i%2?"#f8f2d7":trim,i*.44,3.05,4.55,.44,.22,1.02);
   group.add(finish());
   const sign=lettering(title,5.3,1,trim);sign.position.set(0,3.7,4.34);
   group.add(sign);

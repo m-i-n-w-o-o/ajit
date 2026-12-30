@@ -2,7 +2,7 @@ import {ChibiCharacter} from "./character";
 import type {Person} from "./market";
 import type {Scene} from "three";
 
-type Presence={motor:boolean;passenger:string;person:Person;x:number;y:number;z:number;yaw:number};
+type Presence={style?:number;sitting?:boolean;motor:boolean;passenger:string;person:Person;x:number;y:number;z:number;yaw:number};
 export class Neighbours {
   private bus?:BroadcastChannel;
   private peers=new Map<string,{doll:ChibiCharacter;person:Person;last:number}>();
@@ -32,9 +32,11 @@ export class Neighbours {
         other={doll,person,last:0};this.peers.set(person.id,other);
       }
       other.last=performance.now();other.person=person;
-      other.doll.root.position.set(x,y,z);other.doll.root.rotation.y=yaw;
+      other.doll.root.position.set(x,y,z);other.doll.root.rotation.set(Number.isFinite(data.pitch)?data.pitch:0,yaw,0);
       other.doll.planning=!!data.isBuilding;other.doll.wear(person.gear);
-      if(other.doll.motor!==data.motor)other.doll.mount(data.motor?1:undefined);
+      const style=data.motor?data.style??1:undefined;
+      if(other.doll.style!==style)other.doll.mount(style);
+      other.doll.setSeated(!!data.sitting);
       this.riders.set(person.id,data.motor?data.passenger:"");
       if(data.passenger===this.me&&data.motor&&!this.player.motor)this.driver=person.id;
       else if(this.driver===person.id){this.driver="";this.player.endRide()}
@@ -59,7 +61,7 @@ export class Neighbours {
   get people(){return Array.from(this.peers.values(),p=>p.person)}
   update(now:number,dt:number,person:()=>Person,pose:{x:number;y:number;z:number;yaw:number},indoors:boolean){
     if(!indoors&&now-this.sent>(this.player.motor?75:500)){
-      this.sent=now;this.bus?.postMessage({person:person(),motor:this.player.motor,passenger:this.passenger,...pose});
+      this.sent=now;this.bus?.postMessage({person:person(),motor:this.player.motor,style:this.player.style,sitting:this.player.getAction()==="sit",passenger:this.passenger,...pose});
     }
     for(const [id,p] of this.peers){
       if(now-p.last>4000){p.doll.root.removeFromParent();this.peers.delete(id);this.riders.delete(id);if(this.passenger===id)this.passenger="";if(this.driver===id)this.exit()}

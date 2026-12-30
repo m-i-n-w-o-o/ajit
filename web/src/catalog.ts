@@ -1,6 +1,6 @@
 import {channels,labels,enabled,miningPool,boxPool,items} from "./itemDistribution";
 import {isAdmin} from "./wardrobe";
-import {goods,bricks,kinds,insects,recipes,FIELD_PER_HOUR,type Kind} from "./economy";
+import {goods,bricks,kinds,insects,exchangeFees,recipes,FIELD_PER_HOUR,type Kind} from "./economy";
 import {samples,description,slots,type Wardrobe} from "./wardrobe";
 import {EMOTES} from "./character";
 import {brickIcon} from "./clay";
@@ -8,7 +8,7 @@ import {brickIcon} from "./clay";
 export const sections=["벽돌·광물","풀·곤충","행운상자","인물·표정","장비·세트","탈것·날개"];
 export const chest=(i:number)=>'<span class="chest t'+(i+1)+'" aria-hidden="true"><i></i><b></b></span>';
 export const cost=(i:number)=>Object.entries(recipes[i]).map(([key,n])=>
-  (key==="insects"?"희귀 곤충":goods[key as Kind][0])+" "+n).join(" · ");
+  (key==="insects"?"희귀 곤충":goods[key as Kind][0])+" "+n).join(" · ")+" · 조합비 "+exchangeFees[i].toLocaleString("ko-KR")+"원";
 const grades=["일반","고급","희귀","영웅","전설"];
 
 const art=(s:string)=>'<span class="symbol">'+s+'</span>';
@@ -45,7 +45,7 @@ export function catalog(index:number,counts:Record<string,number>,gear:Wardrobe,
   }
   if(index===2)recipes.forEach((_,i)=>{
     const k="b:"+(i+1);
-    add(chest(i),"+"+(i+1)+" 행운상자",grades[i],sources(k)+(enabled(k,"shop")?" · 교환 "+cost(i):"")+"<br>구성품 "+boxes[i].length+"종",
+    add(chest(i),"+"+(i+1)+" 행운상자",grades[i],sources(k)+" · 교환 "+cost(i)+"<br>구성품 "+boxes[i].length+"종",
       chances(k),counts[k]>0);
   });
   if(index===3){

@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import {BIKES} from "./bikes.ts";
 import {records,option,points,statSlots} from "./classification.ts";
 import type {Wardrobe} from "./wardrobe";
 // Slot order matches the existing equipment controls.
@@ -53,7 +54,7 @@ export const sets=themes.flatMap((theme,i)=>(["male","female"] as const).map(gen
   });
   return {setId,gender,theme,number,ids};
 }));
-export const starterTool=samples.push({name:"초급 곡괭이",gender:"unisex",slot:2,style:0,color:"#808893",price:10000,bonus:10,option:"채굴 속도 +10%"})-1;
+export const starterTool=samples.push({name:"초급 곡괭이",gender:"unisex",slot:2,style:0,color:"#808893",price:4000,bonus:1,option:"채굴 속도 +1%"})-1;
 export function completedSet(w:Wardrobe){
   const id=samples[w.selected[0]]?.setId;
   return id&&setSlots.every(slot=>w.equipped[slot]&&samples[w.selected[slot]]?.slot===slot&&samples[w.selected[slot]].setId===id)?id:undefined;
@@ -71,13 +72,18 @@ export function description(id:number){
   const item=records.get("i:"+id);
   return item?[item.grade,option(item),item.obtain].filter(Boolean).join(" · "):"";
 }
+for(let i=0;i<16;i++){
+  const top=samples[56+8*(i+12)];
+  samples.push({...top,setId:undefined,number:undefined,slot:11,bonus:0});
+}
+for(let i=1;i<4;i++)samples.push({...samples[54],style:i+1,color:"#"+BIKES[i].paint.toString(16).padStart(6,"0")});
 samples.forEach((s,id)=>{
   const row=records.get("i:"+id)!;
-  s.option=description(id);
+  s.price=row.price;s.name=row.name;s.option=description(id);
   if(statSlots.includes(s.slot))s.bonus=points(row.grade);
 });
 export function stats(w:Wardrobe){
   const bonus=completedSet(w)?records.get("i:"+w.selected[0])!.setBonus:0;
-  const value=(slot:number)=>w.equipped[slot]?samples[w.selected[slot]]?.bonus??0:0;
-  return statSlots.map(slot=>value(slot)+bonus+(slot===1?value(11):0));
+  const value=(slot:number)=>w.equipped[slot]&&samples[w.selected[slot]]?.slot===slot?samples[w.selected[slot]]?.bonus??0:0;
+  return statSlots.map(slot=>value(slot)+bonus);
 }

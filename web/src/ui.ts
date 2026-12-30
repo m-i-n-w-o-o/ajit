@@ -56,6 +56,8 @@ export class GameUI {
     this.bind();
     this.renderChat();
     this.setChatSize(Number(localStorage.getItem("ajit.chat.size"))||0);
+    const restore=()=>{const h=Number(localStorage.getItem("ajit.chat.height"));if(h)this.chatHeight(h)};
+    restore();window.addEventListener("resize",restore);
   }
 
   private template(): string {
@@ -117,7 +119,7 @@ export class GameUI {
           <span class="chat-dock-grip"></span><span class="chat-dock-title">채팅</span><span id="chat-dock-size" class="chat-dock-size">작게</span><span class="chat-dock-chevron">▾</span>
         </button>
         </nav>
-        <button id="chat-show">채팅 열기</button>
+        <div id="chat-show"><button id="chat-open">열기</button><button id="chat-text">채팅만 보기</button></div>
         <div id="chat-dock-log" class="chat-dock-log" aria-live="polite"></div>
         <form id="chat-dock-form" class="chat-dock-form">
           <input id="recipient" placeholder="받는 닉네임" aria-label="귓속말 대상" maxlength="8" hidden>
@@ -227,14 +229,17 @@ export class GameUI {
     };
     const chat=this.root.querySelector<HTMLElement>("#chat-dock")!;
     const slider=chat.querySelector<HTMLInputElement>("#chat-shade")!;
-    const fold=(hidden:boolean)=>{
-      chat.classList.toggle("folded",hidden);
-      localStorage.setItem("ajit.chat.hidden",String(hidden));
-      if(!hidden)this.renderChat();
+    const mode=(v:string)=>{
+      chat.classList.toggle("folded",v!=="full");
+      chat.classList.toggle("text-only",v==="text");
+      localStorage.setItem("ajit.chat.mode",v);
+      this.setText("#chat-text",v==="text"?"숨기기":"채팅만 보기");
+      if(v!=="hidden")this.renderChat();
     };
-    chat.querySelector<HTMLButtonElement>("#chat-hide")!.onclick=()=>fold(true);
-    chat.querySelector<HTMLButtonElement>("#chat-show")!.onclick=()=>fold(false);
-    fold(localStorage.getItem("ajit.chat.hidden")==="true");
+    chat.querySelector<HTMLButtonElement>("#chat-hide")!.onclick=()=>mode("hidden");
+    chat.querySelector<HTMLButtonElement>("#chat-open")!.onclick=()=>mode("full");
+    chat.querySelector<HTMLButtonElement>("#chat-text")!.onclick=()=>mode(chat.classList.contains("text-only")?"hidden":"text");
+    mode(localStorage.getItem("ajit.chat.mode")??(localStorage.getItem("ajit.chat.hidden")==="true"?"hidden":"full"));
     slider.value=localStorage.getItem("ajit.chat.alpha")??"14";
     const tint=()=>{
       chat.style.setProperty("--shade",String(+slider.value/100));
@@ -249,39 +254,38 @@ export class GameUI {
       if (event.button !== 0) return;
       event.preventDefault();
       handle.setPointerCapture(event.pointerId);
-      drag = { id: event.pointerId, y: event.clientY, from: this.chatSize, moved: false };
+      drag = { id: event.pointerId, y: event.clientY, from: chat.offsetHeight, moved: false };
     });
     handle.addEventListener("pointermove", (event) => {
       if (!drag || drag.id !== event.pointerId) return;
       const dy = drag.y - event.clientY;
       if (Math.abs(dy) > 10) drag.moved = true;
       if (!drag.moved) return;
-      const dock = this.root.querySelector<HTMLElement>("#chat-dock")!;
-      const raw = Math.max(24, Math.min(126, [24,64,126][drag.from] + dy));
-      dock.style.setProperty("--chat-log-h", raw + "px");
+      this.chatHeight(drag.from+dy);
     });
     const finishDrag = (event: PointerEvent) => {
       if (!drag || drag.id !== event.pointerId) return;
       const moved = drag.moved;
       drag = null;
-      const dock = this.root.querySelector<HTMLElement>("#chat-dock")!;
-      if (!moved) {
-        this.setChatSize((this.chatSize + 1) % 3);
-        return;
-      }
-      const raw = parseFloat(dock.style.getPropertyValue("--chat-log-h")) || 0;
-      dock.style.removeProperty("--chat-log-h");
-      this.setChatSize(raw < 44 ? 0 : raw < 95 ? 1 : 2);
+      if(!moved)this.setChatSize((this.chatSize+1)%3);
+      localStorage.setItem("ajit.chat.height",String(chat.offsetHeight));
     };
     handle.addEventListener("pointerup", finishDrag);
     handle.addEventListener("pointercancel", finishDrag);
   }
 
+  private chatHeight(n:number){
+    const dock=this.root.querySelector<HTMLElement>("#chat-dock")!;
+    const h=Math.max(96,Math.min(n,innerHeight*.65));
+    dock.style.setProperty("--dock-h",h+"px");
+    this.setText("#chat-dock-size",h<123?"작게":h<180?"중간":"크게");
+  }
   setChatSize(size: number): void {
     this.chatSize = Math.max(0, Math.min(2, size));
     const dock = this.root.querySelector<HTMLElement>("#chat-dock");
     if (!dock) return;
     dock.dataset.size = String(this.chatSize);
+    this.chatHeight([100,146,212][this.chatSize]);
     localStorage.setItem("ajit.chat.size",dock.dataset.size);
     this.setText("#chat-dock-size", CHAT_SIZES[this.chatSize]);
     dock.querySelector("button#chat-dock-handle")!.setAttribute("aria-label","채팅 크기 · "+CHAT_SIZES[this.chatSize]);

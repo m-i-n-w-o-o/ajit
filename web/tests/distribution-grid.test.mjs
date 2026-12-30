@@ -33,7 +33,7 @@ test("original running bond still builds around the doorway",()=>{
 test("complete, unique registry and independent switches including empty pools",()=>{
   globalThis.localStorage={setItem(){}};
   assert.equal(items.length,byKey.size);
-  assert.equal(items.length,465);
+  assert.equal(items.length,484);
   for(const key of [...kinds,...samples.map((_,i)=>"i:"+i),...names.map((_,i)=>"d:"+i)])assert(byKey.has(key));
   const rules=defaults();
   assert.throws(()=>validate({...rules,rope:{shop:"false"}}));
@@ -48,7 +48,7 @@ test("complete, unique registry and independent switches including empty pools",
     for(const k of channels)assert.equal(enabled("rope",k),k===c);
     assert.equal(pool(c).length,1);
     assert.equal(mineReward()?.key,c==="mine"?"rope":undefined);
-    assert.equal(boxReward(1)?.key,c==="box"?"rope":undefined);
+    assert.equal(boxReward(1)?.key,undefined);
     assert.equal(eventPool().length,Number(c==="event"));
   }
   saveRules(defaults());

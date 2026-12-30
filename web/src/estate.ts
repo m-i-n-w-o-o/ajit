@@ -4,7 +4,7 @@ type Bid={owner:string;choices:Choice[]}
 type Lease={owner:string;price:number}
 export type Ledger={
   deadline:number;bids:Bid[];leases:Record<string,Lease>;net:Record<string,number>;
-  realEstateTreasury:{balance:number;history:{at:number;owner:string;plot:string;price:number;test:boolean}[]};
+  realEstateTreasury:{events?:number;burned?:number;balance:number;history:{at:number;owner:string;plot:string;price:number;test:boolean}[]};
   round:number;changes:Record<string,{plot:string;round:number;lost:boolean}>;
 }
 export function nextMonth(now:number){
@@ -17,7 +17,7 @@ export function ledger(now:number):Ledger{
 export const escrow=(choices:Choice[])=>choices.reduce((n,c)=>n+c.price,0);
 export function submit(l:Ledger,owner:string,choices:Choice[],balance:number){
   if(!choices.length||choices.length>3||new Set(choices.map(c=>c.plot)).size!==choices.length||
-    choices.some(c=>!c.plot||!Number.isSafeInteger(c.price)||c.price<1||c.price>1e9))throw Error("서로 다른 부지와 1~10억 원의 입찰가를 입력하세요.");
+    choices.some(c=>!c.plot||!Number.isSafeInteger(c.price)||c.price<10000||c.price>1e9))throw Error("서로 다른 부지와 1만~10억 원의 입찰가를 입력하세요.");
   if(l.bids.some(b=>b.owner===owner))throw Error("이번 달 입찰을 이미 마쳤어요.");
   if(balance<escrow(choices))throw Error("입찰금을 예치할 원화가 부족해요.");
   l.bids.push({owner,choices});l.net[owner]=(l.net[owner]??0)-escrow(choices);
@@ -32,7 +32,7 @@ export function settle(l:Ledger,now:number,test=false){
     const bid=l.bids[i];
     while(next[i]<bid.choices.length){
       const {plot,price}=bid.choices[next[i]++],old=l.leases[plot],lead=leaders.get(plot);
-      if(old&&price<=old.price||lead&&(price<lead.price||price===lead.price&&i>lead.index))continue;
+      if(price<10000||old&&price<old.price+Math.max(100,Math.ceil(old.price*.05))||lead&&(price<lead.price||price===lead.price&&i>lead.index))continue;
       if(lead)queue.push(lead.index);
       leaders.set(plot,{index:i,price});break;
     }
@@ -43,7 +43,11 @@ export function settle(l:Ledger,now:number,test=false){
   for(const [plot,{index,price}] of leaders){
     const {owner}=l.bids[index];
     winners.set(owner,plot);l.net[owner]-=price;
-    l.realEstateTreasury.balance+=price;
+    const fund=l.realEstateTreasury;
+    const events=Math.floor(price*7/10);
+    fund.events=(fund.events??0)+events;
+    fund.burned=(fund.burned??0)+price-events;
+    fund.balance+=events;
     l.realEstateTreasury.history.push({at,owner,plot,price,test});
     l.leases[plot]={owner,price};
   }

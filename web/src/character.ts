@@ -99,16 +99,18 @@ export class ChibiCharacter {
     this.hoe.add(grip);
   }
 
+  stunned=false;
   private rides=new Map<number,Vehicle>();
   private vehicle?:Vehicle;
+  get style(){return this.vehicle?.style}
   get motor(){return !!this.vehicle?.motor}
   sitBehind(driver:ChibiCharacter){
     const bike=driver.vehicle;
     if(!bike?.motor)return;
-    this.root.position.set(0,0,-.63).applyAxisAngle(new THREE.Vector3(0,1,0),driver.root.rotation.y).add(driver.root.position);
-    this.root.rotation.y=driver.root.rotation.y;
+    this.root.position.set(0,0,-.63).applyQuaternion(driver.root.quaternion).add(driver.root.position);
+    this.root.quaternion.copy(driver.root.quaternion);
     this.visual.rotation.z=bike.root.rotation.z;
-    this.current?.rig.ride(0,0,true);
+    this.current?.rig.ride(0,0,true,bike.spec);
     if(this.hoe.children.length)this.hoe.children[0].visible=false;
   }
   endRide(){this.visual.rotation.z=0;this.current?.rig.reset()}
@@ -122,7 +124,7 @@ export class ChibiCharacter {
       this.vehicle=undefined;
     }
     if(style===undefined)return;
-    const bike=this.rides.get(style)??new Vehicle(style===1);
+    const bike=this.rides.get(style)??new Vehicle(style);
     this.rides.set(style,bike);this.vehicle=bike;
     this.root.add(bike.root);
   }
@@ -224,12 +226,15 @@ export class ChibiCharacter {
     this.current?.appearance.express(this.emote,age);
     if (this.hoe.children.length)
       this.hoe.children[0].visible = this.action==="mine" || (this.action !== "emote" && this.action !== "sit");
+    this.visual.rotation.x=this.stunned?.34+.08*Math.sin(now*.009):0;
+    if(this.stunned){this.visual.rotation.z=.14*Math.sin(now*.011);this.hoe.visible=false}
+    else if(!this.vehicle)this.visual.rotation.z=0;
     if(this.vehicle&&this.current){
       const v=this.vehicle;
       v.step(distance,this.root.rotation.y,dt);
       this.visual.rotation.z=v.root.rotation.z;
       this.hoe.children[0].visible=false;
-      this.current.rig.ride(v.crank.rotation.x,v.radius);
+      this.current.rig.ride(v.crank.rotation.x,v.radius,false,v.spec);
       this.current.appearance.alignSoles(this.root,false);
       return;
     }
@@ -260,7 +265,7 @@ export class ChibiCharacter {
       this.hoe.visible=false;
       this.plan.position.set(0,.91+.018*Math.sin(now/500),.41);
       this.plan.rotation.x=1.08+.06*Math.cos(now/600);
-    }else this.hoe.visible=this.outfit?.equipped[2]??true;
+    }else this.hoe.visible=!this.stunned&&(this.outfit?.equipped[2]??true);
     this.current?.appearance.alignSoles(this.root,grounded&&this.action!=="sit");
   }
 }

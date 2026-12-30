@@ -1,3 +1,4 @@
+import {BIKES,type Bike} from "./bikes";
 import * as T from "three";
 const V=T.Vector3;
 type Point=[number,number,number];
@@ -7,8 +8,12 @@ export class Vehicle {
   crank=new T.Group();
   wheels:T.Group[]=[];
   private lastYaw?:number;
-  constructor(readonly motor:boolean){
-    const paint=motor?0xe36843:0x56bda0;
+  readonly spec?:Bike;
+  get motor(){return !!this.spec}
+  constructor(readonly style:number){
+    const bike=this.spec=BIKES[style-1],motor=!!bike;
+    const paint=bike?.paint??0x56bda0;
+    const [width,height,reach]=bike?.handGripOffset??[.26,1.045,.29];
     const mesh=(g:T.BufferGeometry,color:number,p:Point,parent=this.root)=>{
       const m=new T.Mesh(g,new T.MeshStandardMaterial({color}));
       m.position.set(...p);parent.add(m);return m;
@@ -38,8 +43,12 @@ export class Vehicle {
     tube([0,.37,.12],[0,.72,0],.037,cocoa);
     tube([0,.37,.12],[0,.72,.38],.049,paint);
     tube([0,.63,0],[0,.72,.38],.032,cream);
-    tube([0,.68,.39],[0,1.045,.29],.029,cocoa);
-    tube([-.33,1.045,.29],[.33,1.045,.29],.027,cocoa);
+    tube([0,.68,.39],[0,height,reach],.029,cocoa);
+    tube([-width,height,reach],[width,height,reach],.027,cocoa);
+    if(style===1)oval([0,.55,.41],[.22,.31,.07],paint);
+    if(style===2)for(const s of [-1,1])oval([s*.22,.55,-.55],[.12,.16,.28],cocoa);
+    if(style>=3)oval([0,.85,.50],[style===4?.245:.19,.18,.21],paint);
+    if(style===4)oval([0,.997,.51],[.19,.14,.12],0x283654);
     oval([0,.675,-.04],[.16,.064,motor?.32:.17],cocoa);
     if(motor){
       oval([0,.72,-.55],[.215,.075,.38],cocoa);
@@ -51,9 +60,9 @@ export class Vehicle {
       oval([0,.79,.45],[.11,.11,.085],cream);
       tube([.12,.28,-.14],[.12,.4,-.8],.057,0xb3aaa4);
     }
-    this.root.add(this.crank);this.crank.position.set(0,.37,.12);
+    this.root.add(this.crank);this.crank.position.set(0,.37,bike?bike.footPos+.045:.12);
     for(const s of [-1,1]){
-      tube([.2*s,1.045,.29],[.335*s,1.045,.29],.037,cream);
+      tube([(width-.07)*s,height,reach],[(width+.07)*s,height,reach],.037,cream);
       tube([0,0,0],[.115*s,s*this.radius,0],.018,cocoa,this.crank);
       tube([.115*s,s*this.radius,0],[.235*s,s*this.radius,0],.024,cream,this.crank);
     }

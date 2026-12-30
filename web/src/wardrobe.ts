@@ -16,7 +16,7 @@ export const hasWings=(w:Wardrobe)=>w.equipped[5]&&w.owned.includes(w.selected[5
 export interface Wardrobe {skin?:number;face?:number;owned:number[]; selected:number[]; equipped:boolean[]}
 export function wardrobe(saved?:Wardrobe):Wardrobe{
   const owned=Array.isArray(saved?.owned)?saved.owned.filter(i=>!!samples[i]&&canUse(i)):[];
-  const selected=slots.map((_,i)=>owned.find(id=>samples[id].slot===(i===11?1:i)&&saved?.selected?.[i]===id)??-1);
+  const selected=slots.map((_,i)=>owned.find(id=>samples[id].slot===i&&saved?.selected?.[i]===id)??-1);
   return {skin:saved?.skin,face:saved?.face,owned,selected,equipped:slots.map((_,i)=>saved?.equipped?.[i]??(i===2))};
 }
 

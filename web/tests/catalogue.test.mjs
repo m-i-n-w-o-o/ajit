@@ -5,12 +5,12 @@ import {grades,tabs,records,craft,designs,ingredients,gmOnly,points,profileSlots
 import {defaults,items,boxReward,saveRules,pool,enabled} from "../src/itemDistribution.ts";
 import {stats,sets,samples,slots,completedSet} from "../src/gear.ts";
 import {Absence,BACKGROUND_TIMEOUT_MS} from "../src/absence.ts";
-import {rotate,facing,clearance} from "../src/frontage.ts";
+import {rotate,facing,clearance,sites,gardenRows,gardenX,pads} from "../src/frontage.ts";
 
 test("classification, source flags, locked wings and box draws",()=>{
   const count=(key,names)=>names.map(n=>items.filter(i=>i[key]===n).length);
-  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,98,219,56,24,35,10]);
-  assert.deepEqual(count("grade",grades),[148,111,93,52,35,17,9]);
+  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,114,219,59,24,35,10]);
+  assert.deepEqual(count("grade",grades),[148,111,109,55,35,17,9]);
   const rules=defaults();
   for(const [key,i] of records)assert.deepEqual(rules[key],i.sources);
   globalThis.localStorage={setItem(){}};
@@ -39,9 +39,9 @@ test("40 sets, seven parts, mixed gender, independent trousers and legacy top",(
     const p=points(records.get("i:"+set.ids[0]).grade);
     assert.deepEqual(stats(w),[2*p,2*p,2*p,2*p]);
     w.selected[11]=w.selected[1];w.equipped[11]=true;
-    assert.equal(stats(w)[3],3*p);
+    assert.equal(stats(w)[3],2*p);
     w.equipped[9]=false;assert(!completedSet(w));
-    assert.deepEqual(stats(w),[p,p,p,2*p]);
+    assert.deepEqual(stats(w),[p,p,p,p]);
     w.equipped[9]=true;w.selected[9]+=set.gender==="male"?8:-8;
     assert(!completedSet(w));
   }
@@ -51,11 +51,11 @@ test("S crafting commits only full six-part costs",()=>{
   for(const d of designs){
     assert.deepEqual(d.craftRecipe,Object.fromEntries(ingredients));
     const inv={...d.craftRecipe};
-    assert.equal(craft(d.key,{...inv,legend:19}),undefined);
+    assert.equal(craft(d.key,{...inv,legend:2}),undefined);
     const delta=craft(d.key,inv);
     assert.equal(delta[d.key],1);
     assert.equal(Object.keys(delta).length,7);
-    for(const [k,n] of ingredients){assert.equal(n,20);assert.equal(inv[k]+delta[k],0)}
+    for(const [k,n] of ingredients){assert.equal(n,3);assert.equal(inv[k]+delta[k],0)}
   }
 });
 test("five-minute boundary, first and subsequent fees, guide assets",()=>{
@@ -72,11 +72,30 @@ test("five-minute boundary, first and subsequent fees, guide assets",()=>{
   for(const g of guide)assert(existsSync(new URL(g.image,dir))&&g.loop>=3&&g.loop<=5);
 });
 test("plaza symmetry, inverse transform and clearance",()=>{
-  for(const [x,z] of [[-22,12],[22,12],[-21,-13],[21,-13],[-31,28]]){
-    const yaw=facing(x,z),d=rotate(0,Math.hypot(x,z),yaw);
-    assert(Math.hypot(x+d.x,z+d.z)<1e-8);
+  for(const [x,z] of Object.values(sites)){
+    const yaw=facing(x,z),d=rotate(0,Math.abs(x),yaw);
+    assert(Math.hypot(x+d.x,d.z)<1e-8);
     assert.equal(facing(-x,z),-yaw);
     const p=rotate(0,8.5,yaw);
     assert(Math.abs(clearance(x+p.x,z+p.z,x,z,7.5,6)-2.5)<1e-8);
   }
+});
+
+test("plaza roofs, approaches and reserve rings leave pedestrian corridors",()=>{
+  // Half-extents include roof, ramp, signs and canopy, also covering the bank fallback.
+  const buildings=[[0,-24,12,4]];
+  for(const [key,[x,z]] of Object.entries(sites)){
+    buildings.push([x,z,...(["shop","bank"].includes(key)?[7.1,8.1]:[5.1,5.8])]);
+  }
+  const props=pads.map(([x,z])=>[x,z,2.58,2.75]);
+  for(const s of [-1,1])for(const z of gardenRows){
+    const x=s*gardenX;
+    props.push([x,z,1,2],[x,z+5,.45,1.5],[x,z-4,.275,.275]);
+  }
+  const gap=([x,z,w,d],[a,b,u,v])=>Math.hypot(Math.max(0,Math.abs(x-a)-w-u),Math.max(0,Math.abs(z-b)-d-v));
+  for(const a of buildings){
+    for(const b of buildings)if(a!==b)assert(gap(a,b)>=6);
+    for(const p of props)assert(gap(a,p)>=2.5);
+  }
+  for(const p of props)for(const q of props)if(p!==q)assert(gap(p,q)>=1);
 });

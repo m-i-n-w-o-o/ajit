@@ -6,7 +6,7 @@ import {center, footprint, FIRST_FLOOR, legacyCells, snapCell, MAX_LAYERS} from 
 
 const now=Date.parse("2026-03-30T12:00:00Z");
 function bid(book, owner, ...prices){
-  submit(book,owner,prices.map((price,i)=>({price,plot:"p"+i})),5000);
+  submit(book,owner,prices.map((price,i)=>({price:price*1000,plot:"p"+i})),5000000);
 }
 
 test("KST boundary, displacement through three priorities, full refund and no double charge",()=>{
@@ -20,8 +20,8 @@ test("KST boundary, displacement through three priorities, full refund and no do
   const cutoff=book.deadline;
   assert(settle(book,cutoff));
   assert(!settle(book,cutoff));
-  assert.deepEqual(book.net,{a:-100,b:-220,c:-350,d:0});
-  assert.equal(book.realEstateTreasury.balance,670);
+  assert.deepEqual(book.net,{a:-100000,b:-220000,c:-350000,d:0});
+  assert.equal(book.realEstateTreasury.balance,670*700);
   assert.equal(book.realEstateTreasury.history.length,3);
 });
 
@@ -37,7 +37,7 @@ test("strictly higher challenge, defence, then loss and relocation",()=>{
   assert.equal(book.leases.p0.owner,"d");
   assert.equal(book.leases.p1.owner,"a");
   assert(book.changes.a.lost);
-  assert.equal(book.realEstateTreasury.balance,450);
+  assert.equal(book.realEstateTreasury.balance,450*700);
 });
 
 test("invalid and duplicate bids never reserve funds",()=>{
@@ -46,7 +46,7 @@ test("invalid and duplicate bids never reserve funds",()=>{
   assert.deepEqual(book.net,{});
   bid(book,"a",50);
   assert.throws(()=>bid(book,"a",100));
-  assert.equal(book.net.a,-50);
+  assert.equal(book.net.a,-50000);
 });
 
 test("three courses of floors share the same collision, placement and snap cells",()=>{

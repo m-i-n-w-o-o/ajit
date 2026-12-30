@@ -1,3 +1,4 @@
+import {arenas} from "./circuit";
 import type {AjitWorld} from "./world";
 import type {Family} from "./family";
 
@@ -41,6 +42,7 @@ export class TownMap {
       id:service,name:({shop:"상점",bank:"은행",estate:"부동산",auction:"경매장",furniture:"가구 상점"})[service],kind:"service",
       x:npc.position.x,z:npc.position.z
     }));
+    for(const a of arenas)this.places.push({...a,id:a.name,kind:"service"});
     for(const p of this.world.plots){
       if(p.ownerId)this.places.push({id:p.id,name:p.number+" · "+family.ownerName(p),x:p.x,z:p.z,kind:p===family.plot?"home":"neighbor"});
     }

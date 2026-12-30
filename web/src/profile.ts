@@ -35,15 +35,18 @@ export function showProfile(host:HTMLElement,p:Person,account:Profile,money:numb
 }
 export function personalize(host:HTMLElement,w:Wardrobe,save:()=>void){
   const form=document.createElement("div");
+  form.className="look-pickers";
   for(const key of ["skin","face"] as const){
     const list=key==="skin"?looks[5].slice(1):faceNames;
     const select=document.createElement("select");
     list.forEach((name,i)=>select.add(new Option(name,String(i))));
     select.value=String(w[key]??0);
     select.onchange=()=>{w[key]=+select.value;save()};
-    form.append(key==="skin"?"피부톤 ":" 표정 ",select);
+    const label=document.createElement("label");
+    label.textContent=key==="skin"?"피부 톤":"표정";
+    label.append(select);form.append(label);
   }
-  host.prepend(form);
+  host.querySelector("h3")!.after(form);
 }
 export function editName(profile:Profile,money:number,taken:(name:string)=>boolean,submit:(name:string)=>void){
   const dialog=document.createElement("dialog");

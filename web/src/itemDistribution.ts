@@ -8,8 +8,10 @@ export type Rule=Record<Source,boolean>;
 export type Rules=Record<string,Rule>;
 export const items=Array.from(records.values(),i=>{
   const gear=i.key.startsWith("i:")?samples[Number(i.key.slice(2))]:undefined;
+  const id=Number(i.key.slice(2));
+  const tier=gear?.slot===11?3:id>=15&&id<=44&&gear?(id<30?1:2):tierFor(gear?.number??0);
   return {...i,cost:i.key==="rename"?fees.family:i.price,defaults:i.sources,option:option(i),
-    weight:goods[i.key as Kind]?.[3]??1,tier:tierFor(gear?.number??0)};
+    weight:goods[i.key as Kind]?.[3]??1,tier};
 });
 export type Item=typeof items[number];
 export const byKey=new Map(items.map(v=>[v.key,v]));
@@ -24,7 +26,10 @@ export function validate(data:unknown):Rules{
 }
 export const defaults=():Rules=>Object.fromEntries(items.map(i=>[i.key,{...i.defaults}]));
 function read(){
-  try{return validate(JSON.parse(localStorage.getItem(storageKey)??"null"))}catch{return defaults()}
+  try{
+    const old=JSON.parse(localStorage.getItem(storageKey)??"null");
+    return validate({...defaults(),...old})
+  }catch{return defaults()}
 }
 let rules=read();
 export const snapshot=()=>structuredClone(rules);
@@ -46,7 +51,7 @@ export function mineReward(admin=false,luck=0){
   return options.find(i=>(n-=weight(i))<0);
 }
 export function boxPool(tier:number,admin=false){
-  return pool("box",admin).filter(i=>!i.tier||i.tier===tier);
+  return pool("box",admin).filter(i=>i.tier===tier);
 }
 export function boxReward(tier:number,admin=false){
   const options=boxPool(tier,admin);

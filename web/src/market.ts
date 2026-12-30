@@ -3,7 +3,7 @@ import {enabled,boxReward,byKey} from "./itemDistribution";
 import {relief} from "./folderIcons";
 import {icon,picture} from "./inventory";
 import {sections,catalog,chest,cost} from "./catalog";
-import {bricks,goods,kinds,recipes,insects,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
+import {bidStep,tradeTTL,retail,exchangeFees,bricks,goods,kinds,recipes,insects,won,HITS_PER_HOUR,FIELD_PER_HOUR,type Kind} from "./economy";
 import {samples,description,completedSet,isAdmin,type Wardrobe} from "./wardrobe";
 import type {ResourceStack} from "./types";
 import "./market.css";
@@ -22,8 +22,8 @@ const input=(id:string,name:string,value=1,min=1)=>'<label>'+name+' <input type=
 export const positive=(n:number)=>Number.isSafeInteger(n)&&n>0&&n<=1e9;
 type Items=Record<string,number>;
 type Bid={id:string;seller:string;item:string;price:number;buy:number;end:number;bidder?:string};
-type Trade={names:string[];offers:Items[];approvals:boolean[];version:string};
-type Board={stock:Items;list:Bid[];mail:Record<string,Items>;deals:Trade[];bots:Record<string,Items>;people:Record<string,Person>};
+type Trade={expires:number;names:string[];offers:Items[];approvals:boolean[];version:string};
+type Board={fees?:number;stock:Items;list:Bid[];mail:Record<string,Items>;deals:Trade[];bots:Record<string,Items>;people:Record<string,Person>};
 const empty=():Board=>({stock:{},list:[],mail:{},deals:[],bots:{},people:{}});
 const label=(key:string)=>key==="cash"?"원화":goods[key as Kind]?.[0]??(key.startsWith("b:")?"+"+key.slice(2)+" 행운상자":labelId(+key.slice(2)));
 const describe=(items:Items)=>Object.entries(items).filter(([,n])=>n).map(([k,n])=>label(k)+" × "+n.toLocaleString()).join(" · ")||"없음";
@@ -33,7 +33,7 @@ const add=(to:Items,from:Items,sign=1)=>{
 const check=(ok:unknown,msg="수량 또는 금액을 확인하세요")=>{if(!ok)throw Error(msg)};
 type Hooks={misc:()=>Items;receive:(key:string)=>void;near:(id:string)=>boolean;
   thumbnails:(host:HTMLElement)=>void;
-  seatLabel:(id:string)=>string;board:(id:string)=>void;person:()=>Person;demos:()=>Person[];pack:ResourceStack[];collection:Collection;
+  seatLabel:(id:string)=>string;board:(id:string)=>void;person:()=>Person;demos:()=>Person[];pack:ResourceStack[];capacity:()=>number;collection:Collection;
   balance:()=>number;pay:(delta:number)=>void;shop:()=>boolean;save:()=>void;
   equip:(id:number)=>void;portrait:(p:Person,c:HTMLCanvasElement)=>void;
   announce:(s:string)=>void;toast:(s:string)=>void;command:(s:string)=>void;
@@ -124,8 +124,13 @@ export class Market{
           if(!g.owned.includes(id)&&g.selected[slot]===id){g.selected[slot]=-1;g.equipped[slot]=false}
         }
       }else if(n>0){
-        const stack=h.pack.find(s=>s.kind===k);
-        if(stack)stack.amount+=n;else h.pack.push({kind:k as Kind,amount:n});
+        const limit=bricks.includes(k as Kind)?100:10;
+        let left=n;
+        while(left){
+          let stack=h.pack.find(s=>s.kind===k&&s.amount<limit);
+          if(!stack){stack={kind:k as Kind,amount:0};h.pack.push(stack)}
+          const count=Math.min(limit-stack.amount,left);stack.amount+=count;left-=count;
+        }
       }else{
         let left=-n;
         for(const s of h.pack)if(s.kind===k){const use=Math.min(left,s.amount);s.amount-=use;left-=use}
@@ -142,7 +147,7 @@ export class Market{
       this.credit(b,a.seller,item);
       if(a.bidder)this.credit(b,a.bidder,{cash:a.price});
     }else{
-      this.credit(b,a.bidder,item);this.credit(b,a.seller,{cash:a.price});
+      this.credit(b,a.bidder,item);const fee=Math.ceil(a.price*.05);b.fees=(b.fees??0)+fee;this.credit(b,a.seller,{cash:a.price-fee});
     }
     b.list.splice(b.list.indexOf(a),1);
   }
@@ -169,16 +174,24 @@ export class Market{
     if(this.trading&&!this.h.near(this.trading))this.cancelTrade();
     if(now-this.last<5000)return;
     this.last=now;
-    if(this.read().list.some(a=>a.end<=Date.now()))void this.run(()=>{});
+    if(this.read().list.some(a=>a.end<=Date.now())||this.read().deals.some(t=>!(t.expires>Date.now())))void this.run(()=>{});
   }
   private async run(fn:(b:Board,delta:Items)=>void,refresh=true){
     const commit=()=>{
       const b=this.read(),delta:Items={};
       for(const a of [...b.list])if(a.end<=Date.now())this.finish(b,a);
+      for(const t of [...b.deals])if(!(t.expires>Date.now())){
+        t.names.forEach((u,i)=>this.credit(b,u,t.offers[i]));b.deals.splice(b.deals.indexOf(t),1);
+        if(t.names.includes(this.me))this.endTrade();
+      }
       fn(b,delta);
       add(delta,b.mail[this.me]??{});delete b.mail[this.me];
       const next=this.inventory();add(next,delta);
       check(Object.values(next).every(n=>Number.isSafeInteger(n)&&n>=0),"보유 수량 또는 잔액이 부족해요");
+      if(import.meta.env.VITE_AJIT_MODE==="server"){
+        const needed=kinds.reduce((count,k)=>count+Math.ceil((next[k]??0)/(bricks.includes(k)?100:10)),0);
+        check(needed<=this.h.capacity(),"가방을 비우고 다시 시도하세요.");
+      }
       b.people[this.me]=this.h.person();
       localStorage.setItem(this.key,JSON.stringify(b));
       this.apply(delta);this.h.save();
@@ -195,7 +208,7 @@ export class Market{
   preview(canvas:HTMLCanvasElement){this.h.portrait(this.h.person(),canvas)}
   shop(host:HTMLElement){
     const b=this.read(),div=document.createElement("section");div.className="stock";
-    div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop")).map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(goods[k][1]),!b.stock[k])).join("");
+    div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop")).map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(retail(k)),!b.stock[k])).join("");
     div.onclick=e=>{const k=(e.target as HTMLElement).dataset.do;if(k)void this.stock(k as Kind,-1)};
     host.prepend(div);
     const maker=document.createElement("details");
@@ -222,11 +235,11 @@ export class Market{
   stock(k:Kind,n:1|-1){
     return this.run((b,d)=>{
       check(this.h.shop()&&kinds.includes(k),"상점에 가까이 가세요");
-      if(n<0)check(enabled(k,"shop"),"판매가 중단됐어요");
+      check(enabled(k,"shop"),"판매가 중단됐어요");
       if(bricks.includes(k)){
         b.stock[k]=(b.stock[k]??0)+n;check(b.stock[k]>=0,"재고가 없어요");
       }else check(n===1);
-      d[k]=-n;d.cash=n*goods[k][1];
+      d[k]=-n;d.cash=n>0?goods[k][1]:-retail(k);
     });
   }
   adminStock(keys:Kind[],n:number){
@@ -247,7 +260,7 @@ export class Market{
         check(!b.deals.some(t=>t.names.includes(this.me)||t.names.includes(id)),"상대방이 거래 중입니다.");
         check(this.h.near(id));
         if(id.startsWith("bot:"))b.bots[id]??={cash:100000,brick:100,ochre:50,bug:10,"b:1":2};
-        b.deals.push({names:[this.me,id],offers:[{},{}],approvals:[false,false],version:nonce()});
+        b.deals.push({expires:Date.now()+tradeTTL,names:[this.me,id],offers:[{},{}],approvals:[false,false],version:nonce()});
       },false).then(ok=>{if(ok)this.showTrade(id)});
       return;
     }
@@ -265,11 +278,11 @@ export class Market{
     let body="";
     if(tab==="행운상자")body=recipes.map((r,i)=>{
       const recipe=cost(i);
-      return '<article class="reward">'+chest(i)+'<strong>+'+(i+1)+' 행운상자 · '+c.boxes[i]+'개</strong><p>'+recipe+'</p>'+(enabled("b:"+(i+1),"shop")?button("craft:"+i,"교환"):"")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
+      return '<article class="reward">'+chest(i)+'<strong>+'+(i+1)+' 행운상자 · '+c.boxes[i]+'개</strong><p>'+recipe+'</p>'+button("craft:"+i,"교환")+button("open:"+i,"열기",!c.boxes[i])+"</article>";
     }).join("");
     if(tab==="장비")body="<p>같은 성별·테마 8부위 · 등급별 모든 능력치 상승 "+(completedSet(me.gear)?"적용 중":"")+"</p>"+owned.map(id=>{
       const item=samples[id],slot=item.slot,active=me.gear.equipped[slot]&&me.gear.selected[slot]===id;
-      return (slot===1?button("pants:"+id,me.gear.equipped[11]&&me.gear.selected[11]===id?"하의 해제":"하의 장착",item.gender!=="unisex"&&item.gender!==me.gender):"")+button("wear:"+id,(slot===1?"상의 · ":"")+labelId(id)+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),item.gender!=="unisex"&&item.gender!==me.gender);
+      return button("wear:"+id,(slot===1?"상의 · ":"")+labelId(id)+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),item.gender!=="unisex"&&item.gender!==me.gender);
     }).join("")||"";
     if(tab==="도감")body=catalog(this.section,{...all,...c.extras,...h.misc()},me.gear,c.seen,me.gender);
     if(tab==="친구")body=this.people(b).map(p=>button("person:"+p.id,(c.friends.includes(p.id)?"♥ ":"")+p.name+" · Lv."+p.level)).join("")||"아직 만난 이웃이 없어요.";
@@ -278,10 +291,10 @@ export class Market{
       (completedSet(peer.gear)?"풀세트 효과 활성":"")+(peer===me?button("tab:장비","내 장비"):button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기"))+(h.seatLabel(peer.id)?button("board",h.seatLabel(peer.id)):"")+"</section></div>";
     if(tab==="경매장"){
       const listings=b.list.filter(a=>!gmOnly(a.item)).filter(a=>this.auctions===0||(this.auctions===1?a.seller:a.bidder)===this.me);
-      const form='<article><select id="lot">'+owned.filter(id=>!gmOnly("i:"+id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>';
+      const form='<article><small>시작가 30% 이상 · 낙찰 수수료 5% · 마지막 5분 입찰 시 5분 연장</small><select id="lot">'+owned.filter(id=>!gmOnly("i:"+id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>';
       body='<div class="ledger-head"><strong>'+["경매장","내 판매","내 입찰"][this.auctions]+'</strong><span class="price">'+won(h.balance())+'</span></div>'+
         listings.map(a=>'<article class="auction-row"><img alt="" data-thumb="'+Number(a.item.slice(2))+'"><strong>'+label(a.item)+'<small>'+esc(b.people[a.seller].name)+" · "+Math.max(0,Math.ceil((a.end-Date.now())/60000))+'분</small></strong><span class="price">'+won(a.price)+'</span>'+
-          (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+1)+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("")+
+          (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+bidStep(a.price))+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("")+
         (listings.length?"":"<p>표시할 경매 물품이 없어요.</p>")+'<details '+(!listings.length?"open":"")+'><summary>물품 등록</summary>'+form+'</details>';
     }
     if(tab==="거래"&&this.trading){
@@ -314,6 +327,16 @@ export class Market{
     const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
     d.toggleAttribute("data-trading",!!this.trading);d.dataset.page=tab;
     d.innerHTML='<header><strong>'+esc(tab)+'</strong><button data-do="close" aria-label="닫기">×</button></header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
+    const lot=d.querySelector<HTMLSelectElement>("#lot");
+    if(lot){
+      const price=()=>{
+        const value=byKey.get(lot.value)?.cost??1;
+        const start=d.querySelector<HTMLInputElement>("#start")!;
+        start.value=start.min=String(Math.max(1,Math.ceil(value*.3)));
+        d.querySelector<HTMLInputElement>("#buyout")!.value=String(Math.max(2,value));
+      };
+      lot.onchange=price;price();
+    }
     d.querySelector("output")!.textContent=this.feedback||(tab==="경매장"?"":"보유 "+won(h.balance()));
     d.querySelector("main")!.scrollTop=scroll;
     if(tab==="경매장"||tab==="도감"&&this.section>=4)h.thumbnails(d);
@@ -363,12 +386,6 @@ export class Market{
     if(op==="trade"||op==="deal")return this.open("거래",arg||this.peer);
     if(op==="board"){d.close();return h.board(this.peer)}
     if(op==="friend"){this.friend(this.peer);return this.render(this.read())}
-    if(op==="pants"){
-      const w=h.person().gear,item=samples[id];
-      if(!w.owned.includes(id)||item.slot!==1||item.gender!=="unisex"&&item.gender!==h.person().gender)return;
-      w.equipped[11]=!(w.equipped[11]&&w.selected[11]===id);w.selected[11]=id;
-      h.save();return this.render(this.read());
-    }
     if(op==="wear"){h.equip(id);return this.render(this.read())}
     if(op==="insert"||op==="run"){
       if(!isAdmin()||!commands[id])return;
@@ -388,7 +405,7 @@ export class Market{
 
     const success=await this.run((b,delta)=>{
       if(op==="craft"){
-        check(enabled("b:"+(id+1),"shop"),"교환이 중단됐어요");
+        check(!!recipes[id]);delta.cash=-exchangeFees[id];
         const inv=this.inventory();
         for(const [k,n] of Object.entries(recipes[id])){
           if(k!=="insects"){delta[k]=-n;continue}
@@ -409,7 +426,7 @@ export class Market{
         this.feedback=reward.name+" 획득";
       }else if(op==="list"){
         const item=read("lot"),price=+read("start"),buy=+read("buyout");
-        check(item.startsWith("i:")&&this.inventory()[item]>0&&positive(price)&&positive(buy)&&buy>price);
+        check(item.startsWith("i:")&&this.inventory()[item]>0&&positive(price)&&price>=Math.ceil((byKey.get(item)?.cost??Infinity)*.3)&&positive(buy)&&buy>price);
         delta[item]=-1;
         b.list.push({item,id:nonce(),price,buy,seller:this.me,end:Date.now()+86400000});
       }else if(["bid","buy","cancelBid"].includes(op)){
@@ -420,8 +437,9 @@ export class Market{
         }
         check(!gmOnly(a.item)&&a.seller!==this.me);
         const amount=op==="buy"?a.buy:+read("bid"+arg);
-        check(positive(amount)&&(op==="buy"||amount<a.buy&&amount>=a.price+Number(!!a.bidder)));
+        check(positive(amount)&&(op==="buy"||amount<a.buy&&amount>=a.price+bidStep(a.price)));
         if(a.bidder)this.credit(b,a.bidder,{cash:a.price});
+        if(op==="bid"&&a.end-Date.now()<300000)a.end+=300000;
         delta.cash=-amount;a.bidder=this.me;a.price=amount;
         if(op==="buy")this.finish(b,a);
       }else{
