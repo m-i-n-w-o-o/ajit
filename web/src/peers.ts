@@ -1,4 +1,4 @@
-import {liveBus,remote} from "./online";
+import {liveBus,remote,rpc} from "./online";
 import {ChibiCharacter} from "./character";
 import type {Person} from "./market";
 import type {Scene} from "three";
@@ -9,6 +9,11 @@ export class Neighbours {
   private peers=new Map<string,{doll:ChibiCharacter;person:Person;last:number}>();
   push?:(x:number,z:number)=>void;
   shove(to:string,x:number,z:number){this.bus?.postMessage({to,action:"push",x,z})}
+  run="";
+  private requested="";
+  private riding?:{run_id:string;driver:string};
+  private confirmed=0;
+  private confirming=false;
   passenger="";
   driver="";
   private riders=new Map<string,string>();
@@ -37,8 +42,15 @@ export class Neighbours {
       if(other.doll.style!==style)other.doll.mount(style);
       other.doll.setSeated(!!data.sitting);
       this.riders.set(person.id,data.motor?data.passenger:"");
-      if(data.passenger===this.me&&data.motor&&!this.player.motor)this.driver=person.id;
-      else if(this.driver===person.id){this.driver="";this.player.endRide()}
+      if(data.passenger===this.me&&data.motor&&!this.player.motor&&(!remote.active||this.requested===person.id)){
+        this.driver=person.id;
+        if(remote.active&&typeof data.run==="string"&&data.run.length===36&&!this.confirming&&(this.riding?.run_id!==data.run||performance.now()-this.confirmed>450)){
+          const ride={run_id:data.run,driver:person.id.slice("ajit.phase1.fam.".length)};
+          this.riding=ride;this.confirmed=performance.now();this.confirming=true;
+          void rpc("race_action",{op:"ride",...ride}).catch(()=>{this.confirmed=performance.now()}).finally(()=>this.confirming=false);
+        }
+      }
+      else if(this.driver===person.id){this.riding=undefined;this.requested="";this.driver="";this.player.endRide()}
     };
     if(remote.active)this.bus=liveBus(receive);
     else if(typeof BroadcastChannel!=="undefined"){
@@ -47,8 +59,10 @@ export class Neighbours {
   }
   get driverDoll(){return this.peers.get(this.driver)?.doll}
   canBoard(id:string){return this.peers.get(id)?.doll.motor&&!this.riders.get(id)}
-  board(to:string){this.bus?.postMessage({action:"board",to,from:this.me})}
+  board(to:string){this.requested=to;this.bus?.postMessage({action:"board",to,from:this.me})}
   exit(){
+    if(this.riding)void rpc("race_action",{op:"leave",...this.riding}).catch(()=>{});
+    this.riding=undefined;this.requested="";
     if(this.driver)this.bus?.postMessage({action:"exit",to:this.driver,from:this.me});
     this.driver="";this.passenger="";this.player.endRide();
   }
@@ -64,7 +78,7 @@ export class Neighbours {
   get people(){return Array.from(this.peers.values(),p=>p.person)}
   update(now:number,dt:number,person:()=>Person,pose:{x:number;y:number;z:number;yaw:number},indoors:boolean){
     if(!indoors&&now-this.sent>(this.player.motor?115:remote.active?185:500)){
-      this.sent=now;this.bus?.postMessage({person:person(),motor:this.player.motor,style:this.player.style,sitting:this.player.getAction()==="sit",passenger:this.passenger,...pose});
+      this.sent=now;this.bus?.postMessage({run:this.run,person:person(),motor:this.player.motor,style:this.player.style,sitting:this.player.getAction()==="sit",passenger:this.passenger,...pose});
     }
     for(const [id,p] of this.peers){
       if(now-p.last>4000){p.doll.root.removeFromParent();this.peers.delete(id);this.riders.delete(id);if(this.passenger===id)this.passenger="";if(this.driver===id)this.exit()}

@@ -1,0 +1,77 @@
+✔ duplicate and overlapping lifecycle events count once from first departure (41.532783ms)
+✔ each distribution item has a packaged image (32.405757ms)
+✔ ASC price, product and catalogue identifiers (5.647959ms)
+✔ leave, succession, disband, second precision and unblock (0.692791ms)
+✔ iOS callback exact allowlist, rejection, retry, cold/warm duplicates (3.815069ms)
+✔ first beta launch resets only Ajit caches, once (2.17262ms)
+✔ provider order and nickname policy (1.128732ms)
+✔ guide restricts privileged questions even with spacing (1.418759ms)
+✔ one ticket for a different valid tone only (0.526706ms)
+✔ schema defaults and direct write guard (3.862028ms)
+✔ classification, source flags, locked wings and box draws (22075.216614ms)
+✔ 40 sets, seven parts, mixed gender, independent trousers and legacy top (6.131594ms)
+✔ S crafting commits only full six-part costs (3.569004ms)
+✔ five-minute boundary, first and subsequent fees, guide assets (5.52566ms)
+✔ plaza symmetry, inverse transform and clearance (5.377211ms)
+✔ plaza roofs, approaches and reserve rings leave pedestrian corridors (2.94986ms)
+✔ registration-only items never enter distribution, stats or set bonuses (5.023619ms)
+✔ centred cross, partial contact, no overhang without support and persistence (4.137583ms)
+✔ original running bond still builds around the doorway (123.618524ms)
+✔ complete, unique registry and independent switches including empty pools (67.279761ms)
+✔ KST boundary, displacement through three priorities, full refund and no double charge (3.914313ms)
+✔ strictly higher challenge, defence, then loss and relocation (2.30553ms)
+✔ invalid and duplicate bids never reserve funds (1.501575ms)
+✔ three courses of floors share the same collision, placement and snap cells (160.961279ms)
+✔ a duplicate or unrelated cell cannot compensate for a gap on any floor (86.322926ms)
+✔ shortcuts and curved corners stay on public roads away from lots and obstacles (456.315902ms)
+(node:76978) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Capacitor iOS PKCE session handoff and cold launch (209.17616ms)
+1 13000 13750 0.9454545454545454
+2 31000 32000 0.96875
+3 35000 37060 0.9444144630329195
+4 57050 57730 0.9882210289277672
+5 65800 66900 0.9835575485799701
+{ ev: 47.3242, hourly: 9938.081999999999, field: 191.42857142857144 }
+✔ wallet gates, spread, nominal box EV including required exchange costs (18.540766ms)
+✔ mining and field yields, auction increment and TTL (11.473953ms)
+✔ license ring buffer, disqualification and expired reservations (1.609624ms)
+✔ Sunday 20 KST, unique top ten, both prize policies and separate duo cooldown (3.158809ms)
+{
+  examLength: 46.381733552923265,
+  spacing: 0.1360168139381983,
+  bend: 2.164774828187585,
+  k: 0.2777777777778121,
+  min: 3.0308777330429395
+}
+{ mode: 'center', hits: 0, maxRatio: 1.0000000000000764 }
+{ mode: 'safe', hits: 0, maxRatio: 1.1332839967175237 }
+{ mode: 'touch', hits: 3, maxRatio: 1.0000000000000009 }
+{
+  length: 65.91708165719554,
+  samples: 412,
+  maxTurn: 1.9200164983616874,
+  maxError: 0.0000012074182697257333,
+  maxSlope: 19.60181972988043
+}
+{ pairs: 79800, bad: 0, edge: 1.4827485228910167 }
+{ ground: 26, bad: 0, low: -1.1102230246251565e-16 }
+{ follow: true, hits: 0, t: 30.916666666666192, s: 136.56769531365455 }
+{ follow: false, hits: 3, t: 27.29999999999973, s: 119.12777777778075 }
+✔ exam arc spacing, radius, bend and separation (188.784952ms)
+✔ shared deck vertices and stripe datums (89.890113ms)
+✔ arc progression, repeated contacts, no teleport (102.440603ms)
+✔ stunt frame continuity and 3D orientation (15.404641ms)
+✔ stunt nonlocal pairs and lane edge clearance (105.6842ms)
+✔ trestle beam boxes vs rideable deck surfaces (282.613275ms)
+✔ acceleration at apex, forward traversal and duo prize (3.372986ms)
+✔ Korean motorcycle test yard: four separate tasks, no overlapping lanes (84.979563ms)
+✔ practical exam: steer alternating sides, reject a straight run (15.051715ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33090.9325

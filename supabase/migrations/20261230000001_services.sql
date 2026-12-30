@@ -39,6 +39,7 @@ revoke all on function close_plots from public,anon,authenticated;
 
 alter table gm_audit_logs add column applied_at timestamptz;
 alter table catalog_prices add column flags jsonb not null default '{}';
+update catalog_prices set flags='{"shop":false}' where box_tier is not null or price=0 or item like 'b:%' or item ~ '^i:(359|36[0-9]|37[0-4])$';
 create function public.gm_task(op text, task bigint, params jsonb, prompt text) returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare
@@ -65,7 +66,7 @@ begin
     update profiles set money=money+case when undo then -n else n end where id=dest returning to_jsonb(money) into new_v;
    else
     n:=(v->>'qty')::int;
-    if n is null or n not between 1 and 100 or not exists(select from catalog_prices where item=sku) then raise exception 'item';end if;
+    if n is null or n not between 1 and 100 or not exists(select from catalog_prices where item=sku and price>0) then raise exception 'item';end if;
     old_v:=to_jsonb(coalesce((select qty from inventory where user_id=dest and item_id=sku),0));
     perform adjust_item(dest,sku,case when undo then -n else n end);
     select to_jsonb(qty) into new_v from inventory where user_id=dest and item_id=sku;
@@ -78,7 +79,7 @@ begin
    new_v:=case when undo then a.before_snapshot when fn='clearPlot' then '{}'::jsonb else v-'fn' end;
    update plots set building_data=new_v,updated_at=now() where plot_no=lot;
  elsif fn='setItemDistribution' then
-   select flags into strict old_v from catalog_prices where item=sku for update;
+   select flags into strict old_v from catalog_prices where item=sku and price>0 for update;
    new_v:=case when undo then a.before_snapshot else v->'flags' end;
    if exists(select from jsonb_each(new_v) where key not in ('shop','mining','luckyBox','admin','event') or jsonb_typeof(value)<>'boolean') then raise exception 'flags';end if;
    update catalog_prices set flags=new_v where item=sku;

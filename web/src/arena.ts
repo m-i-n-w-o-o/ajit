@@ -7,7 +7,7 @@ import {advance,arenas,ENTRY_FEE,failed,fell,finish,journal,length,STUNT_PRIZE_M
 import type {ChibiCharacter} from "./character";
 import type {InputFrame} from "./input";
 
-type Hooks={id:string;name:()=>string;pay:(delta:number)=>boolean;license:()=>void;style:()=>number;duo:()=>boolean;
+type Hooks={id:string;guest:()=>string|null;token:(t:string)=>void;name:()=>string;pay:(delta:number)=>boolean;license:()=>void;style:()=>number;duo:()=>boolean;
   enter:(style:number)=>void;exit:(x:number,z:number)=>void;tell:(message:string)=>void;allowed:()=>boolean};
 
 const vec=(v:V)=>new T.Vector3(v.x,v.y,v.z);
@@ -248,6 +248,36 @@ export class Circuit{
     document.body.append(d);d.onclose=()=>d.remove();d.showModal();
   }
   private pending=false;
+  private runId="";
+  private stage=0;
+  private proof=Promise.resolve();
+  private fault="";
+  private record(){
+    if(!remote.active||this.practice||!this.runId)return;
+    const reached=Math.floor(this.t*4/(this.active?length:practicalLength));
+    const run_id=this.runId;
+    while(this.stage<Math.min(4,reached)){
+      const stage=++this.stage;
+      this.proof=this.proof.then(async()=>{
+        if(!this.fault)await rpc("race_action",{op:"checkpoint",stage,run_id});
+      }).catch(e=>{this.fault=e.message});
+    }
+  }
+  private async settle(win:boolean){
+    this.pending=true;
+    const run_id=this.runId;
+    this.h.token("");
+    try{
+      await this.proof;
+      const row=await rpc("race_action",{op:win&&!this.fault?"finish":"cancel",run_id});
+      if(this.fault)this.h.tell(this.fault);
+      else if(win){
+        window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
+        this.h.tell(row.message);await this.scores();
+      }
+    }catch(e){this.h.tell((e as Error).message)}
+    finally{this.pending=false;this.runId=""}
+  }
   private async scores(){
     for(const i of [0,1]){
       const query=i?db.from("stunt_scores").select("*").order("elapsed_ms"):db.from("license_passes").select("*").order("passed_at",{ascending:false});
@@ -270,7 +300,9 @@ export class Circuit{
         if(b.active)return;
         this.pending=true;
         try{
-          await rpc("race_action",{op:"start",bike:i?["","i:54","i:393","i:394","i:395"][this.h.style()]:null});
+          const session=await rpc("race_action",{op:"start",guest_id:i?this.h.guest():null,bike:i?["","i:54","i:393","i:394","i:395"][this.h.style()]:null});
+          this.runId=session.token;this.stage=0;this.fault="";this.proof=Promise.resolve();
+          if(i)this.h.token(this.runId);
           window.dispatchEvent(new Event("ajit:sync"));
         }catch(e){return this.h.tell((e as Error).message)}
         finally{this.pending=false}
@@ -309,10 +341,8 @@ export class Circuit{
     if(!this.practice&&b.active===this.h.id){
       b.active="";tick(b,at,!!i);
       if(remote.active){
-        void rpc("race_action",{op:win?"finish":"cancel",duo:this.duo&&this.h.duo()}).then(()=>{
-          if(win&&!i)this.h.license();
-          window.dispatchEvent(new Event("ajit:sync"));return this.scores();
-        }).catch(e=>this.h.tell(e.message));
+        void this.settle(win);
+        if(win)reason="완주 확인 중";
       }else if(win){
         const prize=finish(b,{id:this.h.id,name:this.h.name(),ms:at-this.started,at},i?BIKES[this.style-1]:undefined,Number(this.duo&&this.h.duo()));
         if(prize){this.h.pay(prize);reason=b.message}
@@ -358,6 +388,7 @@ export class Circuit{
         this.hint.animate([{transform:"translateX(-5px)",background:"#c66445"},{transform:"translateX(5px)"},{transform:"translateX(0)"}],300);
       }
     }
+    this.record();
     const f=at(this.route,this.t);
     p.copy(point(f,this.x)).add(this.official?this.yard.position:this.boards[i].board.parent!.position);
     orient(this.player.root,f);

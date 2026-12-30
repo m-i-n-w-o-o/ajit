@@ -2,7 +2,7 @@ import {loginMessage} from "./online";
 import {chooseRegion} from "./regions";
 import {previewAuth,readState,saveState,nicknameError,savedRegion,type Progress,type Profile} from "./session";
 import {auth,db,remote,rpc,loadProfile,register,forgot} from "./online";
-import {wardrobe} from "./wardrobe";
+import {Studio,starter} from "./studio";
 import {providers,tones} from "./beta";
 import {welcome} from "./neighbours";
 import "./onboarding.css";
@@ -12,16 +12,17 @@ const art=new URL("assets/loading-v4-coop.webp",document.baseURI).href;
 const logos=['<b class="kakao">TALK</b>','<b class="google">G</b>','<b>N</b>', '<svg width="19" height="20" viewBox="0 0 20 22" fill="currentColor"><path d="M14 0q0 4-4 5 0-4 4-5M18 7c-3 2-3 6 1 8-2 6-5 7-7 6q-2-1-4 0C2 24-4 6 5 5q2-1 5 1 5-2 8 1"/></svg>'];
 const labels=["카카오","Google","네이버","Apple"];
 const groups={
- gender:["남자","여자"],hair:["갈색","검정","금발","주황갈색"],
- skin:tones,face:["기본","미소","활짝","하트"],basic:["후드","집업","티셔츠","멜빵"]
+ gender:["남자","여자"],skin:tones,hair:["밤갈색","먹색"],face:["기본","미소"],
+ top:["꿀빛","솔잎"],pants:["데님","밤색"],shoes:["크림","산호"]
 };
-const names=["성별","헤어","피부 <small>(최초 무료)</small>","표정","기본 옷"];
+const names=["성별","피부","헤어","표정","상의","하의","신발"];
 export class Onboarding{
   private root=document.createElement("section");
   private profile?:Profile;
   private id="";
   private progress=0;
-  private selection={gender:0,hair:0,skin:0,face:0,basic:0};
+  private studio?:Studio;
+  private selection={gender:0,hair:0,skin:0,face:0,top:0,pants:0,shoes:0};
   private get<T extends HTMLElement=HTMLElement>(selector:string){return this.root.querySelector<T>(selector)!}
   constructor(private enterWorld:(profile:Profile)=>void){
     this.root.id="arrival";this.root.dataset.stage="loading";
@@ -39,13 +40,15 @@ export class Onboarding{
         </details>
       </section>
       <button id="preview213" hidden>로컬 미리보기</button>
-      <form class="beta-card studio213">
+      <form class="studio213">
+        <canvas aria-label="캐릭터 360도 회전"></canvas>
+        <div class="beta-card identity">
         <h1>캐릭터 만들기</h1>
         <label for="nickname-input">닉네임</label>
         <div class="nick"><input id="nickname-input" placeholder="2~8자" autocomplete="off" maxlength="8"><button type="button" id="check213">중복확인</button></div>
         <small id="name-error" aria-live="polite"></small>
-        ${Object.entries(groups).map(([k,opts],i)=>'<div class="choice213"><strong>'+names[i]+'</strong><div class="'+k+'">'+opts.map((v,j)=>'<button type="button" data-pick="'+k+'" data-index="'+j+'" aria-pressed="'+(j===0)+'" aria-label="'+v+'" style="--i:'+j+'">'+(i?"":v)+'</button>').join("")+'</div></div>').join("")}
-        <button id="start-button">아지트 시작하기</button>
+        ${Object.entries(groups).map(([k,opts],i)=>(i===2?'<small>피부색은 최초 1회 무료예요</small></div><div class="beta-card kit"><h1>기본 착용</h1>':'')+'<div class="choice213"><strong>'+names[i]+'</strong><div class="'+k+'">'+opts.map((v,j)=>'<button type="button" data-pick="'+k+'" data-index="'+j+'" aria-pressed="'+(j===0)+'" aria-label="'+v+'" style="--i:'+j+'">'+(i>0&&i<4?"":v)+'</button>').join("")+'</div></div>').join("")}
+        <button id="start-button">아지트 시작하기</button></div>
       </form>
       <div id="arrival-error" role="alert"></div>`;
     document.querySelector("#game-shell")!.append(this.root);
@@ -100,14 +103,15 @@ export class Onboarding{
       b.onclick=()=>{
         const k=b.dataset.pick as keyof typeof this.selection;
         this.selection[k]=Number(b.dataset.index);
+        this.studio?.wear(this.selection);
         for(const o of b.parentElement!.children)o.setAttribute("aria-pressed",String(o===b));
       };
     }
     this.get(".studio213").onsubmit=async e=>{
       e.preventDefault();clearTimeout(timer);
       const nickname=await check();if(!nickname)return;
-      const {gender,...look}=this.selection;
-      const p:Profile={province:"경기도",city:"수원시",nickname,xp:0,money:0,gender:gender?"female":"male",wardrobe:{...wardrobe(),...look}};
+      const {gender}=this.selection;
+      const p:Profile={province:"경기도",city:"수원시",nickname,xp:0,money:0,gender:gender?"female":"male",wardrobe:starter(this.selection)};
       this.root.inert=true;
       try{await register(p);saveState(this.id,{profile:p});this.enter(p)}
       catch(e){status.classList.remove("valid");status.textContent=e instanceof Error?e.message:"저장 오류"}
@@ -144,10 +148,14 @@ export class Onboarding{
     const profile=await loadProfile(this.id);
     if(profile){saveState(this.id,{profile});this.enter(profile);return}
     this.get("#preview213").hidden=true;
+    this.studio=new Studio(this.get<HTMLCanvasElement>(".studio213 canvas"));
+    try{await this.studio.ready}
+    catch(e){this.studio.dispose();this.studio=undefined;throw e}
     this.root.dataset.stage="create";
+    this.studio.wear(this.selection);
   }
   private enter(profile:Profile){
-    this.profile=profile;this.root.remove();
+    this.studio?.dispose();this.studio=undefined;this.profile=profile;this.root.remove();
     document.querySelector<HTMLElement>("#overlay")!.inert=false;
     this.enterWorld(profile);welcome(this.id);
   }

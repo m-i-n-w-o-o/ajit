@@ -3,7 +3,7 @@ import {BIKES} from "./bikes.ts";
 import data from "../../docs/design/item-classification-v1.json" with {type:"json"};
 
 export const tabs=["전체","건축·광물","채집·행운상자","의상·신발","모자·가방·장신구","도구·탈것·날개","외벽·가구","외형·표정","운영자·예비"];
-export const grades=["5등급","4등급","3등급","2등급","1등급","S급","운영자(GM)"];
+export const grades=["기본","5등급","4등급","3등급","2등급","1등급","S급","운영자(GM)"];
 // Extend a copy, leaving the reviewed design sheet untouched and old save IDs stable.
 const rows=structuredClone(data.items);
 export const records=new Map(rows.map(i=>[i.key,i]));
@@ -15,6 +15,19 @@ for(let i=0;i<16;i++){
   const key="i:"+(377+i),top=records.get("i:"+(56+8*(i+12)))!;
   records.set(key,{...top,key,name:top.name.split("의 ")[0]+"의 바지 "+(i%2?"(여)":"(남)"),category:"하의",grade:"3등급",note:"독립 하의",price:35000,option:"상의와 함께 착용",setBonus:0,obtain:"+3 행운상자",sources:{...top.sources,box:true,shop:false}});
 }
+// Registration has no distribution sources. The six wearable IDs follow the bikes.
+export const basics=[
+  ["헤어","밤갈색", -1,"#754732"],["헤어","먹색",-1,"#343439"],
+  ["표정","기본",-1,""],["표정","미소",-1,""],
+  ["옷","꿀빛 조끼",1,"#ffca88"],["옷","솔잎 재킷",1,"#69bda4"],
+  ["하의","청바지",11,"#83b5f9"],["하의","밤색 바지",11,"#ef9762"],
+  ["신발","크림 러너",0,"#fff0c2"],["신발","산호 하이탑",0,"#ed7051"]
+] as const;
+basics.forEach(([category,name,slot],i)=>{
+  const key=slot<0?"basic:"+i:"i:"+(392+i);
+  records.set(key,{key,name,category,tab:slot<0?tabs[7]:tabs[3],grade:"기본",price:0,option:"기본",note:"",
+    obtain:"캐릭터 만들기",setBonus:0,sources:{shop:false,mine:false,box:false,admin:false,event:false}});
+});
 for(const row of records.values()){
   if(Object.hasOwn(goods,row.key)&&goods[row.key as Kind][3]>0)row.sources={...row.sources,mine:true,shop:true};
   if(row.craftRecipe){
@@ -27,7 +40,8 @@ for(const row of records.values()){
   if(/^(look:|face:)/.test(row.key))row.sources.shop=false;
 }
 export const gmOnly=(key:string)=>records.get(key)?.grade==="운영자(GM)";
-export const points=(grade:string)=>[1,2,3,4,5,7,0][grades.indexOf(grade)]??0;
+const score:Readonly<Record<string,number>>={"기본":0,"5등급":1,"4등급":2,"3등급":3,"2등급":4,"1등급":5,"S급":7,"운영자(GM)":0};
+export const points=(grade:string)=>Object.hasOwn(score,grade)?score[grade]:0;
 export const statNames=["이동속도","채굴 속도","행운","방어"];
 export const statSlots=[0,2,3,1];
 export const profileSlots=[3,10,1,0,2,11];

@@ -106,6 +106,9 @@ export async function forgot(email:string){
   if(error)throw Error("이메일 주소와 연결 상태를 확인하세요.");
   return "비밀번호 재설정 메일을 확인하세요.";
 }
+export function serverBoxes(items:{item_id:string;qty:number}[]){
+  return Array.from({length:5},(_,i)=>items.find(v=>v.item_id==="b:"+(i+1))?.qty??0);
+}
 export async function loadProfile(id:string):Promise<Profile|undefined>{
   if(!remote.active)return readState(id).profile;
   const row=await rpc("my_profile");
@@ -115,12 +118,12 @@ export async function loadProfile(id:string):Promise<Profile|undefined>{
   const gear=wardrobe({...row.equipped,...row.appearance,owned:row.items.filter((v:any)=>v.item_id.startsWith("i:")).map((v:any)=>+v.item_id.slice(2))});
   return {province:"경기도",city:"수원시",nickname:row.nickname,gender:row.appearance.gender,xp:row.xp,
     serverId:channel,location:cache?.location,money:row.money,skinTickets:row.tickets,wardrobe:gear,
-    pack:row.pack,bank:row.bank,nameChanges:row.name_changes,hasMotorcycleLicense:row.has_motorcycle_license};
+    collection:{...cache?.collection,seen:cache?.collection?.seen??[],friends:cache?.collection?.friends??[],boxes:serverBoxes(row.items)},pack:row.pack,bank:row.bank,nameChanges:row.name_changes,hasMotorcycleLicense:row.has_motorcycle_license};
 }
 export async function register(p:Profile){
   if(!remote.active)return;
-  const {skin,hair,basic,face}=p.wardrobe!;
-  await rpc("register_player",{nick:p.nickname,look:{skin,hair,basic,face,gender:p.gender}});
+  const {skin,hair,selected,face}=p.wardrobe!;
+  await rpc("register_player",{nick:p.nickname,look:{skin,hair,top:selected[1],pants:selected[11],shoes:selected[0],face,gender:p.gender}});
 }
 
 // Presence carries movement only. No balance, session or inventory snapshots.

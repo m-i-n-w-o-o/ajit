@@ -3,7 +3,7 @@ import {ChibiCharacter,type Gender} from "./character";
 import {samples,wardrobe,type Wardrobe} from "./wardrobe";
 import {won} from "./economy";
 
-function stage(){
+export function stage(){
   const scene=new T.Scene();
   const light=new T.DirectionalLight(0xfff6ed,2.1);
   light.position.set(3,6,5);

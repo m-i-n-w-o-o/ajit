@@ -1,5 +1,5 @@
 import {town} from "./town";
-import {remote} from "./online";
+import {remote,rpc} from "./online";
 import {gmOnly,craft,designs,ingredients} from "./classification";
 import {enabled,boxReward,byKey} from "./itemDistribution";
 import {relief} from "./folderIcons";
@@ -33,7 +33,7 @@ const add=(to:Items,from:Items,sign=1)=>{
   for(const [k,n] of Object.entries(from))to[k]=(to[k]??0)+sign*n;
 };
 const check=(ok:unknown,msg="수량 또는 금액을 확인하세요")=>{if(!ok)throw Error(msg)};
-type Hooks={misc:()=>Items;receive:(key:string)=>void;near:(id:string)=>boolean;
+type Hooks={location:()=>{pos_x:number;pos_z:number};misc:()=>Items;receive:(key:string)=>void;near:(id:string)=>boolean;
   thumbnails:(host:HTMLElement)=>void;
   seatLabel:(id:string)=>string;board:(id:string)=>void;person:()=>Person;demos:()=>Person[];pack:ResourceStack[];capacity:()=>number;collection:Collection;
   balance:()=>number;pay:(delta:number)=>void;shop:()=>boolean;save:()=>void;
@@ -208,6 +208,23 @@ export class Market{
     else this.h.toast(s);
   }
   preview(canvas:HTMLCanvasElement){this.h.portrait(this.h.person(),canvas)}
+  private producing=false;
+  private async produce(host:HTMLElement,op:string,args:Record<string,unknown>){
+    if(this.producing)return;
+    this.producing=true;
+    const buttons=host.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+    buttons.forEach(b=>b.disabled=true);
+    try{
+      const row=await rpc("box_action",{op,...args});
+      window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
+      this.feedback=label(row.reward)+(op==="open"?" 획득":op==="craft"?" 교환 완료":" 제작 완료");
+      this.h.toast(this.feedback);
+    }catch(e){this.feedback=(e as Error).message;this.h.toast(this.feedback)}
+    finally{
+      buttons.forEach(b=>b.disabled=false);this.producing=false;
+      if(this.dialog.open)this.render(this.read());
+    }
+  }
   shop(host:HTMLElement){
     const b=this.read(),div=document.createElement("section");div.className="stock";
     div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop")).map(k=>button(k,goods[k][0]+" · "+(b.stock[k]??0)+"개 · "+won(retail(k)),!b.stock[k])).join("");
@@ -224,6 +241,11 @@ export class Market{
     maker.onclick=async e=>{
       const key=(e.target as HTMLElement).dataset.craft;
       if(!key)return;
+      if(remote.active){
+        if(!this.h.shop())return this.h.toast("상점에 가까이 가세요.");
+        await this.produce(maker,"workshop",{design:key,...this.h.location()});
+        draw();return;
+      }
       const ok=await this.run((_,delta)=>{
         const result=craft(key,this.inventory());
         if(!this.h.shop()||!result)throw Error("재료 또는 상점 위치를 확인해 주세요");
@@ -407,6 +429,7 @@ export class Market{
       }
       return;
     }
+    if(remote.active&&(op==="craft"||op==="open"))return this.produce(d,op,{tier:id+1});
     const expected=this.revision,peerId=this.peer;
 
     const success=await this.run((b,delta)=>{

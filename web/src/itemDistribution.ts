@@ -9,7 +9,7 @@ export type Rules=Record<string,Rule>;
 export const items=Array.from(records.values(),i=>{
   const gear=i.key.startsWith("i:")?samples[Number(i.key.slice(2))]:undefined;
   const id=Number(i.key.slice(2));
-  const tier=gear?.slot===11?3:id>=15&&id<=44&&gear?(id<30?1:2):tierFor(gear?.number??0);
+  const tier=i.grade==="기본"?0:gear?.slot===11?3:id>=15&&id<=44&&gear?(id<30?1:2):tierFor(gear?.number??0);
   return {...i,cost:i.key==="rename"?fees.family:i.price,defaults:i.sources,option:option(i),
     weight:goods[i.key as Kind]?.[3]??1,tier};
 });
@@ -22,6 +22,7 @@ export function validate(data:unknown):Rules{
     const row=rules[key];
     return !row||Object.keys(row).length!==channels.length||channels.some(c=>typeof row[c]!=="boolean");
   }))throw Error("아이템 ID 또는 5개 출처가 올바르지 않습니다.");
+  for(const i of items)if(i.grade==="기본")rules[i.key]={...i.defaults};
   return rules;
 }
 export const defaults=():Rules=>Object.fromEntries(items.map(i=>[i.key,{...i.defaults}]));
@@ -40,7 +41,7 @@ export function saveRules(data:Rules){
 if(typeof window!=="undefined")window.addEventListener("storage",e=>{
   if(e.key===storageKey||e.key===null){rules=read();window.dispatchEvent(new Event("distributionchange"))}
 });
-export const enabled=(key:string,source:Source)=>rules[key]?.[source]===true&&(!gmOnly(key)||source==="admin");
+export const enabled=(key:string,source:Source)=>records.get(key)?.grade!=="기본"&&rules[key]?.[source]===true&&(!gmOnly(key)||source==="admin");
 export const pool=(source:Source,admin=false)=>items.filter(i=>enabled(i.key,source)&&(admin||!gmOnly(i.key)));
 export const eventPool=()=>pool("event");
 export const miningPool=(admin=false)=>pool("mine",admin).filter(i=>i.weight>0);

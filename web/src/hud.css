@@ -23,7 +23,7 @@
 #overlay .sit-button{bottom:calc(var(--base) + 108px);right:var(--right)}
 #overlay .emote-palette{bottom:calc(var(--base) + 55px);right:calc(var(--right) + 55px);z-index:7}
 #overlay #chat-dock{left:50%;right:auto;bottom:var(--base);transform:translateX(-50%);width:min(370px,calc(100vw - 2 * max(calc(var(--right) + 116px),calc(var(--left) + 122px))));background:#f8fffbd4;border-radius:14px}
-#chat-dock nav{display:flex;gap:4px;align-items:center;padding:3px 5px}
+
 
 
 #chat-dock-handle{margin-left:auto;width:auto;border-radius:10px;padding:7px;background:none}

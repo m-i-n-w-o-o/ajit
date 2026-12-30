@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import {BIKES} from "./bikes.ts";
-import {records,option,points,statSlots} from "./classification.ts";
+import {basics,records,option,points,statSlots} from "./classification.ts";
 import type {Wardrobe} from "./wardrobe";
 // Slot order matches the existing equipment controls.
 export const slots=["신발","상의","곡괭이","모자","가방","날개","탈것","장갑","벨트","목걸이","안경","하의(바지)"];
@@ -77,6 +77,9 @@ for(let i=0;i<16;i++){
   samples.push({...top,setId:undefined,number:undefined,slot:11,bonus:0});
 }
 for(let i=1;i<4;i++)samples.push({...samples[54],style:i+1,color:"#"+BIKES[i].paint.toString(16).padStart(6,"0")});
+basics.forEach(([,name,slot,color],i)=>{
+  if(slot>=0)samples.push({name,gender:"unisex",slot,color,style:i%2,bonus:0,price:0,option:"기본"});
+});
 samples.forEach((s,id)=>{
   const row=records.get("i:"+id)!;
   s.price=row.price;s.name=row.name;s.option=description(id);

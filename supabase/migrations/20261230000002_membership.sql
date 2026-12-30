@@ -81,3 +81,17 @@ begin
   alter publication supabase_realtime add table public.family_members;
  end if;
 end $$;
+
+create or replace function public.beta_ready() returns boolean language sql stable security definer set search_path=public,pg_temp as $$
+ select to_regclass('public.profiles') is not null
+  and to_regclass('public.family_members') is not null
+  and to_regclass('public.exchange_lots') is not null
+  and to_regclass('public.ai_usage') is not null
+  and to_regclass('public.stunt_rewards') is not null
+  and (select count(distinct p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+        where n.nspname='public' and p.proname in
+        ('register_player','my_profile','name_available','skin_ticket','set_face','player_action','equip_player',
+         'market_action','race_action','say','consume_ai','close_plots','gm_task','rename_player','bank_move',
+         'family_status','family_action','google_admin','beta_ready','box_action')) = 20
+$$;
+grant execute on function public.beta_ready() to anon, authenticated;

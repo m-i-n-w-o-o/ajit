@@ -18,28 +18,6 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- 사칭 금지어 트리거 (운영자 예외)
-create or replace function public.check_nickname_policy()
-returns trigger language plpgsql as $$
-declare
-  normalized text := lower(regexp_replace(new.nickname, '\s+', '', 'g'));
-begin
-  if new.role <> 'admin' then
-    if normalized ~ '(아지트|땅콩|행동|운영자|관리자|어드민|admin|피코|아띠|gm)' then
-      raise exception '사용할 수 없는 닉네임입니다.';
-    end if;
-  end if;
-  new.updated_at := now();
-  return new;
-end;
-$$;
-
-drop trigger if exists trg_profiles_nickname_policy on public.profiles;
-create trigger trg_profiles_nickname_policy
-before insert or update of nickname on public.profiles
-for each row execute function public.check_nickname_policy();
-
--- 운영자 계정 자동 지정 (Google: nemb.minwoo@gmail.com)
 -- 2) 인벤토리 (서버 권위)
 create table if not exists public.inventory (
   id bigserial primary key,
@@ -163,14 +141,18 @@ begin
  new.role:=case when new.id=auth.uid() and public.google_admin() then 'admin' else 'user' end;
  return new;
 end $$;
+create function public.is_impersonation(value text) returns boolean language sql immutable
+ set search_path='' as $$select lower(value)~'(피클|아지트|땅콩|행동|피코|아띠|공식|안내원|보람|다온|소담|윤슬|이든|운영자|관리자|운영진|어드민|admin|gm|시발|씨발|병신|개새끼)'$$;
 create or replace function public.check_nickname_policy() returns trigger language plpgsql set search_path='' as $$
 begin
  if new.nickname !~ '^[가-힣A-Za-z0-9]{2,8}$' or
-    (new.role<>'admin' and lower(new.nickname)~'(피클|아지트|땅콩|행동|피코|아띠|공식|안내원|보람|다온|소담|윤슬|이든|운영자|관리자|운영진|어드민|admin|gm|시발|씨발|병신|개새끼)') then
+    (new.role<>'admin' and public.is_impersonation(new.nickname)) then
    raise exception '사용할 수 없는 닉네임이에요.';
  end if;
  new.updated_at:=now();return new;
 end $$;
+create trigger trg_profiles_nickname_policy before insert or update of nickname on public.profiles
+for each row execute function public.check_nickname_policy();
 create function public.guard_profiles_privileged_columns() returns trigger language plpgsql set search_path='' as $$
 begin
  if old.role is distinct from new.role then raise exception 'immutable role';end if;
@@ -194,7 +176,18 @@ create policy plots_read on public.plots for select to authenticated using(true)
 create policy license_read on public.license_passes for select to authenticated using(true);
 create policy score_read on public.stunt_scores for select to authenticated using(true);
 create policy deals_read on public.deals for select to authenticated using(auth.uid() in(user_a,user_b));
-create function public.beta_ready() returns boolean language sql as $$select true$$;
+create or replace function public.beta_ready() returns boolean language sql stable security definer set search_path=public,pg_temp as $$
+ select to_regclass('public.profiles') is not null
+  and to_regclass('public.family_members') is not null
+  and to_regclass('public.exchange_lots') is not null
+  and to_regclass('public.ai_usage') is not null
+  and to_regclass('public.stunt_rewards') is not null
+  and (select count(distinct p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+        where n.nspname='public' and p.proname in
+        ('register_player','my_profile','name_available','skin_ticket','set_face','player_action','equip_player',
+         'market_action','race_action','say','consume_ai','close_plots','gm_task','rename_player','bank_move',
+         'family_status','family_action','google_admin','beta_ready','box_action')) = 20
+$$;
 grant execute on function public.beta_ready() to anon, authenticated;
 create function public.name_available(nick text) returns boolean language sql stable security definer set search_path=public,pg_temp as $$
  select not exists(select from profiles where lower(nickname)=lower(nick) and id<>auth.uid())
@@ -206,10 +199,16 @@ create function public.my_profile() returns jsonb language sql stable security d
  from profiles p where p.id=auth.uid()),jsonb_build_object('role',case when google_admin() then 'admin' else 'user' end))
 $$;
 create function public.register_player(nick text,look jsonb) returns void language plpgsql security definer set search_path=public,pg_temp as $$
+declare u uuid:=auth.uid(); ids int[]:=array_fill(-1,array[12]);
 begin
- if (look->>'gender' in ('male','female') and look->>'hair' ~ '^[0-3]$' and look->>'skin' ~ '^[0-3]$'
- and look->>'face' ~ '^[0-3]$' and look->>'basic' ~ '^[0-3]$') is not true then raise exception 'invalid appearance';end if;
- insert into profiles(id,nickname,appearance) values(auth.uid(),nick,jsonb_build_object('gender',look->>'gender','hair',(look->>'hair')::int,'skin',(look->>'skin')::int,'face',(look->>'face')::int,'basic',(look->>'basic')::int));
+ if (look->>'gender' in ('male','female') and look->>'hair' ~ '^[01]$' and look->>'skin' ~ '^[0-3]$'
+ and look->>'face' ~ '^[01]$' and look->>'top' in ('396','397') and look->>'pants' in ('398','399')
+ and look->>'shoes' in ('400','401')) is not true then raise exception 'invalid appearance';end if;
+ ids[1]:=(look->>'shoes')::int; ids[2]:=(look->>'top')::int; ids[12]:=(look->>'pants')::int;
+ insert into profiles(id,nickname,appearance,equipped) values(u,nick,
+   jsonb_build_object('gender',look->>'gender','hair',(look->>'hair')::int,'skin',(look->>'skin')::int,'face',(look->>'face')::int),
+   jsonb_build_object('selected',ids,'equipped',array[true,true,true,false,false,false,false,false,false,false,false,true]));
+ insert into inventory(user_id,item_id,qty) select u,'i:'||n,1 from unnest(ids) n where n>=0;
 end $$;
 create function public.skin_ticket(tone integer) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
@@ -493,6 +492,158 @@ insert into catalog_prices values
 ('i:394',420000,0,6),
 ('i:395',750000,0,6);
 
+-- Registration, box and workshop items are never direct purchases.
+alter table catalog_prices add column box_tier int check(box_tier between 1 and 5);
+insert into catalog_prices(item,price,weight,slot,box_tier) values
+('i:15',12000,0,0,1),
+('i:16',12000,0,0,1),
+('i:17',12000,0,0,1),
+('i:18',12500,0,1,1),
+('i:19',12500,0,1,1),
+('i:20',12500,0,1,1),
+('i:21',13000,0,2,1),
+('i:22',13000,0,2,1),
+('i:23',13000,0,2,1),
+('i:24',13500,0,3,1),
+('i:25',13500,0,3,1),
+('i:26',13500,0,3,1),
+('i:27',14000,0,4,1),
+('i:28',14000,0,4,1),
+('i:29',14000,0,4,1),
+('i:30',30000,0,0,2),
+('i:31',30000,0,0,2),
+('i:32',30000,0,0,2),
+('i:33',30500,0,1,2),
+('i:34',30500,0,1,2),
+('i:35',30500,0,1,2),
+('i:36',31000,0,2,2),
+('i:37',31000,0,2,2),
+('i:38',31000,0,2,2),
+('i:39',31500,0,3,2),
+('i:40',31500,0,3,2),
+('i:41',31500,0,3,2),
+('i:42',32000,0,4,2),
+('i:43',32000,0,4,2),
+('i:44',32000,0,4,2),
+('i:279',52500,0,0,4),
+('i:280',52800,0,1,4),
+('i:281',53100,0,2,4),
+('i:282',53400,0,3,4),
+('i:283',53700,0,4,4),
+('i:284',54000,0,7,4),
+('i:285',54300,0,8,4),
+('i:286',54600,0,9,4),
+('i:287',52500,0,0,4),
+('i:288',52800,0,1,4),
+('i:289',53100,0,2,4),
+('i:290',53400,0,3,4),
+('i:291',53700,0,4,4),
+('i:292',54000,0,7,4),
+('i:293',54300,0,8,4),
+('i:294',54600,0,9,4),
+('i:295',56000,0,0,4),
+('i:296',56300,0,1,4),
+('i:297',56600,0,2,4),
+('i:298',56900,0,3,4),
+('i:299',57200,0,4,4),
+('i:300',57500,0,7,4),
+('i:301',57800,0,8,4),
+('i:302',58100,0,9,4),
+('i:303',56000,0,0,4),
+('i:304',56300,0,1,4),
+('i:305',56600,0,2,4),
+('i:306',56900,0,3,4),
+('i:307',57200,0,4,4),
+('i:308',57500,0,7,4),
+('i:309',57800,0,8,4),
+('i:310',58100,0,9,4),
+('i:311',59500,0,0,4),
+('i:312',59800,0,1,4),
+('i:313',60100,0,2,4),
+('i:314',60400,0,3,4),
+('i:315',60700,0,4,4),
+('i:316',61000,0,7,4),
+('i:317',61300,0,8,4),
+('i:318',61600,0,9,4),
+('i:319',59500,0,0,4),
+('i:320',59800,0,1,4),
+('i:321',60100,0,2,4),
+('i:322',60400,0,3,4),
+('i:323',60700,0,4,4),
+('i:324',61000,0,7,4),
+('i:325',61300,0,8,4),
+('i:326',61600,0,9,4),
+('i:327',63000,0,0,5),
+('i:328',63300,0,1,5),
+('i:329',63600,0,2,5),
+('i:330',63900,0,3,5),
+('i:331',64200,0,4,5),
+('i:332',64500,0,7,5),
+('i:333',64800,0,8,5),
+('i:334',65100,0,9,5),
+('i:335',63000,0,0,5),
+('i:336',63300,0,1,5),
+('i:337',63600,0,2,5),
+('i:338',63900,0,3,5),
+('i:339',64200,0,4,5),
+('i:340',64500,0,7,5),
+('i:341',64800,0,8,5),
+('i:342',65100,0,9,5),
+('i:343',66500,0,0,5),
+('i:344',66800,0,1,5),
+('i:345',67100,0,2,5),
+('i:346',67400,0,3,5),
+('i:347',67700,0,4,5),
+('i:348',68000,0,7,5),
+('i:349',68300,0,8,5),
+('i:350',68600,0,9,5),
+('i:351',66500,0,0,5),
+('i:352',66800,0,1,5),
+('i:353',67100,0,2,5),
+('i:354',67400,0,3,5),
+('i:355',67700,0,4,5),
+('i:356',68000,0,7,5),
+('i:357',68300,0,8,5),
+('i:358',68600,0,9,5),
+('i:359',150000,0,0,null),
+('i:360',150000,0,1,null),
+('i:361',150000,0,2,null),
+('i:362',150000,0,3,null),
+('i:363',150000,0,4,null),
+('i:364',150000,0,7,null),
+('i:365',150000,0,8,null),
+('i:366',150000,0,9,null),
+('i:367',150000,0,0,null),
+('i:368',150000,0,1,null),
+('i:369',150000,0,2,null),
+('i:370',150000,0,3,null),
+('i:371',150000,0,4,null),
+('i:372',150000,0,7,null),
+('i:373',150000,0,8,null),
+('i:374',150000,0,9,null),
+('i:377',35000,0,11,3),
+('i:378',35000,0,11,3),
+('i:379',35000,0,11,3),
+('i:380',35000,0,11,3),
+('i:381',35000,0,11,3),
+('i:382',35000,0,11,3),
+('i:383',35000,0,11,3),
+('i:384',35000,0,11,3),
+('i:385',35000,0,11,3),
+('i:386',35000,0,11,3),
+('i:387',35000,0,11,3),
+('i:388',35000,0,11,3),
+('i:389',35000,0,11,3),
+('i:390',35000,0,11,3),
+('i:391',35000,0,11,3),
+('i:392',35000,0,11,3),
+('i:396',0,0,1,null),
+('i:397',0,0,1,null),
+('i:398',0,0,11,null),
+('i:399',0,0,11,null),
+('i:400',0,0,0,null),
+('i:401',0,0,0,null);
+insert into catalog_prices(item,price,weight) select 'b:'||i,0,0 from generate_series(1,5) i;
 -- All inventory mutations run inside the calling transaction.
 create function public.adjust_item(who uuid, item text, quantity int) returns void
 language plpgsql security definer set search_path=public,pg_temp as $$
@@ -523,7 +674,7 @@ begin
   if op='sell' and item.weight>0 then
    perform adjust_item(u,sku,-1);
    update profiles set money=money+item.price where id=u;
-  elsif op='buy' and item.slot is not null and coalesce((item.flags->>'shop')::boolean,true) then
+  elsif op='buy' and item.slot is not null and item.price>0 and coalesce((item.flags->>'shop')::boolean,true) then
    if item.slot=6 and sku<>'i:53' and not p.has_motorcycle_license then raise exception '오토바이 면허를 먼저 취득하세요.';end if;
    if p.money<item.price then raise exception '잔액이 부족해요.';end if;
    update profiles set money=money-item.price where id=u;
@@ -536,10 +687,12 @@ end $$;
 
 create function public.equip_player(ids int[],active boolean[]) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
- if cardinality(ids)<>12 or cardinality(active)<>12 or exists(
-   select from unnest(ids) with ordinality v(id,n) where id>=0 and not exists(
+ if ids is null or active is null or array_dims(ids)<>'[1:12]' or array_dims(active)<>'[1:12]'
+   or cardinality(ids)<>12 or cardinality(active)<>12 or array_position(ids,null) is not null
+   or array_position(active,null) is not null or -1>any(ids) or exists(
+   select from unnest(ids) with ordinality v(item_no,slot_no) where v.item_no>=0 and not exists(
     select from inventory i join catalog_prices c on c.item=i.item_id
-    where i.user_id=auth.uid() and i.qty>0 and c.slot=n-1 and i.item_id='i:'||id))
+    where i.user_id=auth.uid() and i.qty>0 and c.slot=v.slot_no-1 and i.item_id='i:'||v.item_no))
  then raise exception '장비를 확인해 주세요.';end if;
  update profiles set equipped=jsonb_build_object('selected',ids,'equipped',active) where id=auth.uid();
 end $$;
@@ -549,6 +702,7 @@ create table public.exchange_lots(id uuid primary key default gen_random_uuid(),
 alter table public.exchange_lots enable row level security;
 grant select on public.exchange_lots to authenticated;
 create policy public_list on public.exchange_lots for select to authenticated using(true);
+revoke insert,update,delete,truncate,references,trigger on exchange_lots from public,anon,authenticated;
 create function public.market_action(op text, target uuid default null, sku text default null, amount bigint default 0) returns void
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare u uuid:=auth.uid(); a exchange_lots; d deals; own boolean; f uuid; k text;
@@ -598,6 +752,7 @@ begin
    end if;
   end if;
  elsif op='family' and sku ~ '^[가-힣A-Za-z0-9]{2,16}$' and not exists(select from family_members where user_id=u) then
+  if is_impersonation(sku) and not exists(select from profiles where id=u and role='admin') then raise exception '사용할 수 없는 팸명이에요.';end if;
   update profiles set money=money-50000 where id=u;
   insert into families(name,owner_id) values(sku,u) returning id into f;
   insert into family_members(family_id,user_id,can_build) values(f,u,true);
@@ -610,35 +765,131 @@ begin
  else raise exception '요청을 확인해 주세요.';end if;
 end $$;
 alter table deals add column revision text generated always as (md5(offer_a::text||offer_b::text)) stored;
-create table public.sessions_race(user_id uuid primary key references profiles, stunt boolean not null, bike text, started timestamptz default now());
-alter table public.sessions_race enable row level security;
-create function public.race_action(op text, bike text default null, duo boolean default false) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
-declare u uuid:=auth.uid(); p profiles; r sessions_race; ms int;
+create function public.box_action(op text,tier int default null,design text default null,
+  pos_x double precision default null,pos_z double precision default null)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+ u uuid:=auth.uid(); p profiles; recipe jsonb; fee int; reward text; k text; need int; used int;
 begin
+ select * into strict p from profiles where id=u for update;
+ if op='workshop' then
+  -- Local axes after rotating the shop on the west side of the avenue.
+  if (design ~ '^i:(359|36[0-9]|37[0-4])$' and pos_x is not null and pos_z is not null and
+    least(greatest(abs(pos_x+27)-6,0)^2+greatest(abs(pos_z-6)-7.5,0)^2,
+          (pos_x+19.05)^2+(pos_z-7.65)^2)<=49) is not true then
+    raise exception '상점 위치와 제작 대상을 확인하세요.';
+  end if;
+  foreach k in array array['crystal','gold','ginseng','goldStag','rainbow','legend'] loop
+   perform adjust_item(u,k,-3);
+  end loop;
+  reward:=design;
+ elsif tier is null or tier not between 1 and 5 then raise exception 'invalid tier';
+ elsif op='craft' then
+  select cost,materials::jsonb into strict fee,recipe from (values
+   (1,10000,'{"brick":150}'),(2,25000,'{"brick":100,"ochre":100}'),
+   (3,28000,'{"ochre":100,"blue":100,"bug":5}'),
+   (4,51000,'{"blue":2,"marble":2,"glass":1,"insects":1,"ginseng":1}'),
+   (5,46000,'{"crystal":2,"gold":1,"insects":2,"ginseng":2}')
+  ) as v(no,cost,materials) where no=tier;
+  if p.money<fee then raise exception '잔액이 부족해요.';end if;
+  for k,need in select key,value::int from jsonb_each_text(recipe-'insects') loop
+   perform adjust_item(u,k,-need);
+  end loop;
+  need:=coalesce((recipe->>'insects')::int,0);
+  foreach k in array array['beetle','stag','jewel','firefly','goldStag','rainbow','legend'] loop
+   exit when need=0;
+   select least(need,qty) into used from inventory where user_id=u and item_id=k for update;
+   if used>0 then perform adjust_item(u,k,-used); need:=need-used; end if;
+  end loop;
+  if need>0 then raise exception '희귀 곤충이 부족해요.';end if;
+  update profiles set money=money-fee where id=u;
+  reward:='b:'||tier;
+ elsif op='open' then
+  perform adjust_item(u,'b:'||tier,-1);
+  select item into strict reward from catalog_prices where box_tier=tier order by random() limit 1;
+ else raise exception 'invalid operation';end if;
+ perform adjust_item(u,reward,1);
+ return my_profile()||jsonb_build_object('reward',reward);
+end $$;
+
+create table public.sessions_race(
+ user_id uuid primary key references profiles, stunt boolean not null, bike text,
+ token uuid unique not null default gen_random_uuid(), started timestamptz not null default now(),
+ checkpoint int not null default 0, checked_at timestamptz not null default now(),
+ guest uuid references profiles, passenger uuid unique references profiles, confirmed_at timestamptz,
+ dismounted boolean not null default false, check(passenger<>user_id));
+create table public.stunt_rewards(
+ id uuid primary key,driver_id uuid not null references profiles, passenger_id uuid not null references profiles,
+ amount bigint not null check(amount=50000),week_key text not null, awarded_at timestamptz not null default now());
+create index rewards_by_driver on stunt_rewards(driver_id,awarded_at);
+alter table public.sessions_race enable row level security;
+alter table public.stunt_rewards enable row level security;
+revoke all on sessions_race,stunt_rewards from public,anon,authenticated,service_role;
+
+create function public.race_action(op text,bike text default null,duo boolean default false,
+ run_id uuid default null,stage int default null,guest_id uuid default null,driver uuid default null)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare u uuid:=auth.uid(); p profiles; r sessions_race; ms bigint; paired boolean; prize int:=0;
+ wk text:=to_char((now() at time zone 'Asia/Seoul')+interval '4 hours','IYYY-IW');
+ msg text:='완주 기록 저장';
+begin
+ -- duo is retained for older callers but never authorizes a ride.
  select * into strict p from profiles where id=u for update;
  if op='start' then
   if bike is not null and (not p.has_motorcycle_license or bike not in ('i:54','i:393','i:394','i:395') or not exists(select from inventory where user_id=u and item_id=bike and qty>0)) then raise exception '면허와 오토바이가 필요해요.';end if;
+  if guest_id=u or (guest_id is not null and bike is null) then raise exception '잘못된 동승자';end if;
   if p.money<1000 then raise exception '접수비 1,000원이 필요해요.';end if;
+  delete from sessions_race where user_id=u;
   update profiles set money=money-1000 where id=u;
-  insert into sessions_race values(u,bike is not null,bike,now()) on conflict(user_id) do update set started=now(),stunt=excluded.stunt,bike=excluded.bike;
- elsif op='cancel' then delete from sessions_race where user_id=u;
- elsif op='finish' then
-  delete from sessions_race where user_id=u returning * into strict r;
-  ms:=floor(extract(epoch from (now()-r.started))*1000);
-  if ms not between (case when r.stunt then 1800 else 6000 end) and 60000 then raise exception '주행 시간을 확인하세요.';end if;
-  if r.stunt then
-   insert into stunt_scores(week_key,user_id,nickname,bike_id,is_duo,elapsed_ms)
-   values(to_char(now() at time zone 'Asia/Seoul'+interval '4 hours','IYYY-IW'),u,p.nickname,r.bike,duo,ms);
+  insert into sessions_race(user_id,stunt,bike,guest) values(u,bike is not null,bike,guest_id) returning * into r;
+  return jsonb_build_object('token',r.token);
+ elsif op='cancel' then
+  delete from sessions_race where user_id=u and (run_id is null or token=run_id);
+  return '{}';
+ elsif op in ('ride','leave') then
+  delete from sessions_race where passenger=u and started<now()-interval '60 seconds';
+  select * into strict r from sessions_race where token=run_id and stunt and guest=u and user_id=driver and user_id<>u for update;
+  if op='leave' then
+   update sessions_race set passenger=null,dismounted=true where token=r.token;
+  elsif not r.dismounted and r.started>=now()-interval '60 seconds' and (r.checkpoint=0 or r.passenger=u) then
+   update sessions_race set passenger=u,confirmed_at=now() where token=r.token;
+  else raise exception '동승 확인 시간이 지났어요.';end if;
+  return '{}';
+ end if;
+ select * into strict r from sessions_race where user_id=u and token=run_id for update;
+ ms:=floor(extract(epoch from (now()-r.started))*1000);
+ if ms>60000 then raise exception '시간 초과';end if;
+ if op='checkpoint' then
+  if stage is distinct from r.checkpoint+1 or stage>4 or
+     now()-r.checked_at < (case when r.stunt then interval '150 milliseconds' else interval '4 seconds' end)
+     or ms < stage*(case when r.stunt then 450 else 6000 end) then raise exception '주행 구간을 확인하세요.';end if;
+  update sessions_race set checkpoint=stage,checked_at=now() where token=r.token;
+  return '{}';
+ elsif op<>'finish' or op is null or r.checkpoint<>4 then raise exception '완주 증거가 부족해요.';end if;
+ if r.stunt then
+  if not p.has_motorcycle_license or not exists(select from inventory where user_id=u and item_id=r.bike and qty>0) then raise exception '면허 또는 기종 오류';end if;
+  paired:=r.passenger is not null and not r.dismounted and r.confirmed_at>=now()-interval '2 seconds';
+  insert into stunt_scores(week_key,user_id,nickname,bike_id,is_duo,elapsed_ms)
+    values(wk,u,p.nickname,r.bike,paired,ms);
+  if not paired or r.bike<>'i:395' then msg:='완주 · 슈퍼바이크 2인 탑승 조건 미충족';
+  elsif exists(select from stunt_rewards where driver_id=u and awarded_at>now()-interval '1 hour') then
+   msg:='2인 완주 · 1시간 보상 대기 중';
   else
-   insert into license_passes(user_id,nickname,elapsed_ms) values(u,p.nickname,ms);
-   update profiles set has_motorcycle_license=true where id=u;
+   prize:=50000;msg:='2인 완주 +50,000원';
+   insert into stunt_rewards values(r.token,u,r.passenger,prize,wk,now());
+   update profiles set money=money+prize where id=u;
   end if;
- else raise exception 'invalid race';end if;
- return my_profile();
+ else
+  insert into license_passes(user_id,nickname,elapsed_ms) values(u,p.nickname,ms);
+  update profiles set has_motorcycle_license=true where id=u;
+  msg:='오토바이 면허 합격!';
+ end if;
+ delete from sessions_race where token=r.token;
+ return my_profile()||jsonb_build_object('reward',prize,'message',msg);
 end $$;
 do $$declare fn text;
 begin
- foreach fn in array array['register_player','my_profile','name_available','skin_ticket','set_face','player_action','equip_player','market_action','race_action','google_admin'] loop
+ foreach fn in array array['register_player','my_profile','name_available','skin_ticket','set_face','player_action','equip_player','market_action','race_action','box_action','google_admin'] loop
   execute format('revoke all on function public.%I from public,anon',fn);
   execute format('grant execute on function public.%I to authenticated',fn);
  end loop;
@@ -649,6 +900,7 @@ create table public.channel_messages(
  name text not null, body text not null check(length(body) between 1 and 120),
  room text not null, recipient text, family uuid, sent_at timestamptz not null default now());
 alter table public.channel_messages enable row level security;
+revoke all on public.channel_messages from public,anon,authenticated;
 grant select on public.channel_messages to authenticated;
 create policy messages_read on public.channel_messages for select to authenticated using(
  channel=(select channel_code from profiles where id=auth.uid()) and

@@ -1,6 +1,6 @@
 import {town} from "./town";
 import {Capsule} from "./robot";
-import {db,remote,rpc} from "./online";
+import {serverBoxes,db,remote,rpc} from "./online";
 import {takeTicket,tones,skinChangeTicket} from "./beta";
 import {panel} from "./neighbours";
 import {Circuit} from "./arena";
@@ -559,9 +559,13 @@ class AjitGame {
       this.impactAt=saved.impact===null?Infinity:now+saved.impact;
     }
     if(remote.active){
-      const sync=async()=>{
+      let revision=0;
+      const sync=async(event?:Event)=>{
+        const request=++revision;
         try{
-          const row=await rpc("my_profile");
+          const row=(event instanceof CustomEvent?event.detail:null)??await rpc("my_profile");
+          if(request!==revision)return;
+          this.collection.boxes=serverBoxes(row.items);
           this.bank.splice(0,this.bank.length,...row.bank);
           this.money=row.money;this.hasMotorcycleLicense=row.has_motorcycle_license;this.skinTickets=row.tickets;
           this.pack.splice(0,this.pack.length,...row.pack);
@@ -644,7 +648,9 @@ class AjitGame {
   private startMarket(region:string){
     this.seatRegion=region;
     this.circuit=new Circuit(this.scene,region,{
-      id:this.family.key,name:()=>this.nickname,style:()=>this.hasMotorcycleLicense?this.vehicle?.style??0:0,
+      id:this.family.key,guest:()=>this.neighbours?.passenger.replace("ajit.phase1.fam.","")||null,
+      token:t=>{if(this.neighbours)this.neighbours.run=t},
+      name:()=>this.nickname,style:()=>this.hasMotorcycleLicense?this.vehicle?.style??0:0,
       allowed:()=>!this.isBuilding&&!this.indoors&&!this.onRoof&&!this.transitioning&&!this.neighbours?.driver&&!this.market?.trading,
       pay:delta=>{if(this.money+delta<0)return false;this.money+=delta;this.updateUI();return true},
       license:()=>{this.hasMotorcycleLicense=true;this.updateUI()},
@@ -678,7 +684,7 @@ class AjitGame {
       }),receive:key=>this.receive(byKey.get(key)!),near:id=>this.nearby(id),
       thumbnails:host=>void this.fitting.thumbnails(host),seatLabel:this.seatLabel,board:id=>this.board(id),person:this.person,demos:()=>[...this.demo?.people??[],...this.neighbours?.people??[]],
       pack:this.pack,capacity:()=>this.packSize,collection:this.collection,balance:()=>this.money,pay:n=>this.money+=n,
-      shop:()=>this.canVisit("shop",false),save:()=>{
+      location:()=>({pos_x:this.playerPosition.x,pos_z:this.playerPosition.z}),shop:()=>this.canVisit("shop",false),save:()=>{
         this.activeTool=samples[this.outfit.selected[2]]?.name??"호미";
         this.applyGear();
       },
@@ -937,9 +943,6 @@ class AjitGame {
       const start=down;
       down=undefined;
       if(!this.started||start?.pointerId!==e.pointerId)return;
-      // The passive location label must not forward a tap to building or mining.
-      const label=document.querySelector("#current-channel")!.getBoundingClientRect();
-      if(e.clientX>=label.left&&e.clientX<=label.right&&e.clientY>=label.top&&e.clientY<=label.bottom)return;
       if(this.transitioning)return;
       if(this.isBuilding){this.editor?.tap();return}
       const rect=canvas.getBoundingClientRect();

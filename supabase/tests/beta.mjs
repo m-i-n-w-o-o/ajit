@@ -1,21 +1,28 @@
 import {PGlite} from '@electric-sql/pglite'
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const db=new PGlite();
 const id='10000000-0000-0000-0000-000000000001';
 const other='20000000-0000-0000-0000-000000000002';
 try{
-await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
+await db.exec(`create role anon;create role service_role;create role authenticated;alter default privileges in schema public grant all on tables to anon,authenticated,service_role;
+alter default privileges in schema public grant all on functions to anon,authenticated,service_role;
+create publication supabase_realtime;
+create schema auth;create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
 grant usage on schema auth to authenticated;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_app_meta_data jsonb);
 create table auth.identities(user_id uuid,provider text,identity_data jsonb);
 insert into auth.users values('${id}','user@example.org',now(),'{}'),('${other}','nemb.minwoo@gmail.com',now(),'{"provider":"google"}');
 insert into auth.identities values('${other}','google','{"email_verified":true,"email":"nemb.minwoo@gmail.com"}');
 set test.uid='${id}';`)
-for(const f of fs.readdirSync('../../supabase/migrations').sort())await db.exec(fs.readFileSync('../../supabase/migrations/'+f,'utf8').replace('create extension if not exists pgcrypto;',''))
+for(const [i,f] of fs.readdirSync(new URL('../migrations/',import.meta.url)).sort().entries()){await db.exec(fs.readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8').replace('create extension if not exists pgcrypto;',''))
+ const ready=(await db.query('select beta_ready() as ok')).rows[0].ok;
+ console.log('ready',i+1,ready);assert.equal(ready,i===2);
+}
 async function run(sql){let r=await db.query(sql);console.log(sql.slice(0,28),JSON.stringify(r.rows).slice(0,110))}
 async function deny(sql){try{await db.query(sql)}catch(e){console.log('blocked',e.message);return}throw Error('allowed: '+sql)}
 await run('set role authenticated')
-const reg=n=>`select register_player('${n}','{"skin":1,"face":1,"gender":"male","basic":0,"hair":2}')`
+const reg=n=>`select register_player('${n}','{"skin":1,"face":1,"gender":"male","top":396,"pants":398,"shoes":400,"hair":1}')`
 await deny(reg('아지트'));await run(reg('마을주민'))
 await run('select my_profile()');await deny('update profiles set money=99999');await deny("update profiles set role='admin'");await deny("update profiles set has_motorcycle_license=true")
 await deny("update profiles set appearance='{}'");await deny('select skin_ticket(2)')
@@ -87,6 +94,7 @@ await run("select google_admin()")
 await check("select google_admin() as ok")
 await run("set test.uid='"+id+"'")
 await check("select not google_admin() as ok")
+await (await import('./integration.mjs')).verify(db,id,other)
 console.log("PASS")
-}catch(e){console.log('ERROR',e.message,e.position,e.where,e.internalQuery);process.exitCode=1}
+}catch(e){console.log('ERROR',e.message,e.position,e.where,e.internalQuery,e.stack?.split('\n')[1]);process.exitCode=1}
 await db.close()

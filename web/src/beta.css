@@ -35,11 +35,6 @@
 #arrival .choice213 .gender{border-radius:1.5vh;background:#ebdfca;gap:0;overflow:hidden}
 #arrival .choice213 .gender button{width:50%;border-radius:0;font-size:2.9vh}
 #arrival .choice213 .gender [aria-pressed=true]{color:#fff;background:#556d49}
-#arrival .choice213 div:not(.gender) button{background-image:url("../../docs/design/char-setup-studio-v1.png");background-size:177.78vh 100vh;background-position:calc(-130.5vh - var(--i)*7.4vh) var(--row)}
-#arrival .choice213 .hair{--row:-49.95vh}
-#arrival .choice213 .skin{--row:-56.8vh}
-#arrival .choice213 .face{--row:-63.7vh}
-#arrival .choice213 .basic{--row:-70.8vh}
 #arrival .choice213 div:not(.gender) [aria-pressed=true]{outline:2px solid #53683d;outline-offset:1px}
 #arrival #start-button{height:8.5vh;border-radius:2.3vh;font-size:3.55vh;margin-top:1vh}
 #arrival #arrival-error:not(:empty){z-index:4;left:12%;width:76%;padding:1.6vh;font-size:3.1vh;color:#822d20;pointer-events:none}
@@ -53,9 +48,6 @@ dialog.beta-dialog{width:min(425px,85vw);max-height:88dvh;overflow:auto;backgrou
 .beta-dialog input,.beta-dialog select{min-height:32px;flex:1}
 #fam .beta-logout{display:block;width:100%;margin:10px 0;color:#803623;background:#f8ebe0;border-radius:14px;min-height:36px}
 #arrival .nick input:focus{outline:2px solid #788a62}
-#arrival .choice213 div:not(.gender) button{height:5.2vh;width:5.2vh}
-#arrival .choice213 .hair{--row:-50.2vh}
-#arrival .choice213 div:not(.gender) button{background-position:calc(-130.8vh - var(--i)*7.4vh) var(--row)}
 #arrival .choice213 div:not(.gender) [aria-pressed=true]{outline-offset:0}
 #overlay #panel #skin-ticket{margin:4px auto 10px;display:block;width:100%;border-radius:14px;background:#516740;color:white;padding:8px;font-weight:700}
 #overlay #panel [data-use-skin]{font-size:10px;line-height:1.2}
@@ -64,3 +56,31 @@ dialog.beta-dialog{width:min(425px,85vw);max-height:88dvh;overflow:auto;backgrou
 .beta-dialog section select{max-width:100%}
 #fam button.leave-family {color:#854835;background:#f5ded0;border:1px solid #dfbdab;justify-content:center;border-radius:14px;padding:10px;margin:8px 0;width:100%}
 .family-delay{display:block;background:#f6edda;color:#634533;border-radius:14px;padding:10px;font:600 14px/1.5 sans-serif;font-variant-numeric:tabular-nums}
+
+/* Keep the illustrated studio behind the live model, without a second painted avatar. */
+#game-shell #arrival[data-stage=create]{background:#d7c7aa}
+#arrival[data-stage=create]::before{content:"";position:absolute;inset:-6%;background:url("../../docs/design/char-setup-studio-v1.png") center/cover;filter:blur(13px);opacity:.54}
+#arrival .studio213{position:absolute;inset:0;height:100%;padding:0;background:linear-gradient(#fffbdf24,#fff3cd70 75%,#bd8e61a6)}
+#arrival .studio213::before{content:"";position:absolute;left:50%;bottom:10%;transform:translateX(-50%);width:25%;height:10%;border-radius:50%;background:radial-gradient(ellipse,#b69872,#fff4d8 54%,#eed7b0);box-shadow:0 7px #d3b58d,0 14px 16px #50371054}
+#arrival .studio213::after{content:"↔  좌우로 돌려보기";position:absolute;bottom:2%;left:50%;transform:translateX(-50%);color:#503924;font-size:13px;font-weight:700;pointer-events:none}
+#arrival .studio213 canvas{position:absolute;inset:0 30%;width:40%;height:100%;touch-action:none;cursor:grab}
+#arrival .studio213 .beta-card{top:50%;transform:translateY(-50%);width:29%;left:2%;height:min(94%,490px);padding:clamp(9px,3vh,22px);justify-content:space-evenly;gap:3px;font-size:clamp(13px,3.4vh,18px);overflow:visible}
+#arrival .studio213 .kit{left:auto;right:2%}
+#arrival .studio213 h1{font-size:clamp(18px,5vh,30px);margin:0}
+#arrival .studio213 .nick{gap:4px}
+#arrival .studio213 .nick>*{height:40px;font-size:13px;min-width:0;padding:0 7px}
+#arrival .studio213 small{font-size:12px}
+#arrival .studio213 #name-error{height:14px}
+#arrival .studio213 .choice213>div{width:auto;gap:6px;overflow:visible}
+#arrival .studio213 .choice213 button{width:clamp(40px,6vw,66px);height:clamp(40px,10vh,54px);font-size:14px;border-radius:13px;background:#efe3cc;box-shadow:var(--tile)}
+#arrival .studio213 .choice213 [aria-pressed=true]{background:#5e7255;color:#fff;outline:2px solid #718965}
+#arrival .studio213 .choice213 :is(.skin,.face,.hair) button{width:40px;height:40px;border-radius:50%;background-image:url("../../docs/design/char-setup-studio-v1.png");background-size:1422px 800px;background-position:calc(-1044px - var(--i)*59px) var(--pos)}
+#arrival .studio213 .skin{--pos:-455px}
+#arrival .studio213 .hair{--pos:-400px}
+#arrival .studio213 .face{--pos:-511px}
+#arrival .studio213 #start-button{height:42px;font-size:16px}
+@media(max-width:800px){
+ #arrival .studio213 .identity .choice213:last-of-type{flex-direction:column;align-items:flex-start;gap:4px}
+ #arrival .studio213 .choice213>div{gap:3px}
+ #arrival .studio213 .beta-card{width:30%;padding:7px}
+}

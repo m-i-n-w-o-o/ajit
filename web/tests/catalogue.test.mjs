@@ -9,8 +9,8 @@ import {rotate,facing,clearance,sites,gardenRows,gardenX,pads} from "../src/fron
 
 test("classification, source flags, locked wings and box draws",()=>{
   const count=(key,names)=>names.map(n=>items.filter(i=>i[key]===n).length);
-  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,114,219,59,24,35,10]);
-  assert.deepEqual(count("grade",grades),[148,111,109,55,35,17,9]);
+  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,120,219,59,24,39,10]);
+  assert.deepEqual(count("grade",grades),[10,148,111,109,55,35,17,9]);
   const rules=defaults();
   for(const [key,i] of records)assert.deepEqual(rules[key],i.sources);
   globalThis.localStorage={setItem(){}};
@@ -98,4 +98,31 @@ test("plaza roofs, approaches and reserve rings leave pedestrian corridors",()=>
     for(const p of props)assert(gap(a,p)>=2.5);
   }
   for(const p of props)for(const q of props)if(p!==q)assert(gap(p,q)>=1);
+});
+
+test("registration-only items never enter distribution, stats or set bonuses",()=>{
+  const basic=items.filter(i=>i.grade==="기본");
+  assert.deepEqual(grades.map(points),[0,1,2,3,4,5,7,0]);
+  assert.equal(basic.length,10);
+  const rules=defaults();
+  for(const row of basic){
+    assert.equal(row.setBonus,0);assert(!row.setId&&!row.option.includes("풀세트"));
+    assert(!row.craftRecipe&&!gmOnly(row.key)&&row.tier===0);
+    for(const k in rules[row.key]){
+      assert(!row.sources[k]);rules[row.key][k]=true;
+    }
+  }
+  globalThis.localStorage={setItem(){}};
+  saveRules(rules);
+  for(const row of basic)for(const k in row.sources)assert(!enabled(row.key,k));
+  for(let i=0;i<8;i++){
+    const w={selected:[],equipped:[],owned:[396+(i&1),398+((i>>1)&1),400+(i>>2)]};
+    w.owned.forEach((id,j)=>{
+      const slot=[1,11,0][j];
+      assert.equal(samples[id].slot,slot);assert(!samples[id].setId);
+      w.selected[slot]=id;w.equipped[slot]=true;
+    });
+    assert(!completedSet(w));assert.deepEqual(stats(w),[0,0,0,0]);
+  }
+  saveRules(defaults());
 });

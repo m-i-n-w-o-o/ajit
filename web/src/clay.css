@@ -2,9 +2,9 @@
   --cream:#fff3d9;--paper:#fff9eb;--clay:#d66c44;--ink:#553a28;--leaf:#637842;
   --edge:inset 0 2px 1px #fffdf1,inset 0 -3px 1px #b5793c40,0 2px 0 #8855338f,0 4px 8px #49290833;
 }
-#overlay{--dock:min(360px,100vw - 2 * max(var(--right) + 191px,var(--left) + 172px));color:var(--ink)}
+#overlay{--dock:clamp(160px,100vw - 2 * max(var(--right) + 191px,var(--left) + 172px),360px);color:var(--ink)}
 #overlay .top-hud{gap:7px}
-#overlay :is(#player-card,#current-channel,.side-menu button,#emote-button,.sit-button,.world-tag,.emote-palette){
+#overlay :is(#player-card,.side-menu button,#emote-button,.sit-button,.world-tag,.emote-palette){
   background:var(--cream);border:2px solid #fff9e9;color:var(--ink);box-shadow:var(--edge)
 }
 #player-card{
@@ -15,7 +15,6 @@
 #player-card strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;letter-spacing:-.03em;color:var(--leaf)}
 #portrait{width:56px;height:56px;grid-row:1/5;border-radius:50%;border:2px solid #d8bc8c}
 #player-card :is(span,small){text-align:left;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#overlay #current-channel{display:block;font:700 11px system-ui;border-radius:14px;padding:4px 10px;pointer-events:none;user-select:none}
 #overlay #mini-map{width:clamp(108px,31dvh,160px);height:clamp(108px,31dvh,160px);border:0;border-radius:19px;box-shadow:none;background-color:rgba(189,208,148,.24);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #town-map .atlas{background-color:rgba(189,208,148,.96)}
 .atlas i{display:grid;place-items:center;font:700 5px/1 system-ui;color:#41301d;background:#fff5d3ab}
@@ -172,3 +171,19 @@ body dialog.gm-plan{background:#faf4e7;color:#342f26;width:min(460px,85vw);max-h
 .gm-plan button,#race-hint{background:#43593c;color:white;border:2px solid #fffaef;border-radius:15px;padding:9px 14px;font-weight:750}
 #race-hint{position:fixed;z-index:80;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);box-shadow:0 3px 7px #35271055}
 #overlay.racing :is(.side-menu,.action-cluster,#chat-dock,#emote-button,#mini-map,#ride,#jump,#sit-button,#enter-build,#interaction-hint){display:none}
+
+#overlay #chat-dock{overflow:visible;border:none}
+#chat-controls{position:absolute;left:calc(100% + 7px);bottom:51px;display:grid;gap:4px;width:45px}
+#overlay #chat-controls>:is(button,select){
+  width:45px;height:40px;display:flex;justify-content:center;align-items:center;
+  font:750 12px system-ui;padding:0;appearance:none;text-align:center;text-align-last:center;
+  background:linear-gradient(#fffae9,#f3e5c9);box-shadow:inset 0 -2px 2px #8668422b,0 2px 5px #38250529;border-radius:13px
+}
+#chat-controls .chat-dock-size{margin:0}
+#chat-controls .chat-dock-chevron{display:none}
+#chat-light-panel:not([hidden]){position:absolute;top:44px;right:52px;width:min(200px,var(--dock));padding:4px 10px;display:flex;align-items:center;background:#536347;border-radius:14px;box-shadow:var(--soft-edge);pointer-events:auto}
+#chat-light-panel output{width:40px;text-align:right}
+#overlay.building #chat-controls{top:0;bottom:auto}
+body #overlay #chat-dock.text-only{width:var(--dock)}
+body #overlay #chat-dock.text-only #chat-controls{display:grid}
+#overlay #chat-dock-log{border-radius:14px}

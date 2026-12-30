@@ -1,0 +1,39 @@
+warning [.WebGL-0x20b400426e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+네이버 로그인은 연결 준비 중이에요. 이메일 또는 다른 방법으로 시작해 주세요.
+warning [.WebGL-0x20b40041d200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x20b40041d200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+['object', 844, 390, [[51, 40], [51, 40], [40, 40], [40, 40], [40, 40], [40, 40], [40, 40], [40, 40], [40, 40], [40, 40], [51, 40], [51, 40], [51, 40], [51, 40], [51, 40], [51, 40]]]
+warning [.WebGL-0x20b40041d200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this mes
+[90, 0]
+[180, 0]
+[270, 0]
+[360, 0]
+16
+-16
+-0.014477515850033911
+{'hair': 1, 'basic': None, 'skin': 0, 'face': 1, 'owned': [397, 399, 401], 'selected': [401, 397, -1, -1, -1, -1, -1, -1, -1, -1, -1, 399], 'equipped': [True, True, True, False, False, False, False, False, False, False, False, True]}
+[0, '전체']
+{'controls': [609, 143, 45, 172], 'panel': [0, 0, 0, 0], 'dock': [242, 266, 360, 100], 'log': ['운영안내\n이곳은 로컬 미리보기 채팅입니다.', 60, 60], 'overlap': [[0, 0, 0, 0], [0, 0, 0, 0]], 'badge': 0}
+{'controls': [609, 143, 45, 172], 'panel': [402, 187, 200, 46], 'dock': [242, 266, 360, 100], 'log': ['운영안내\n이곳은 로컬 미리보기 채팅입니다.', 60, 60], 'overlap': [[0, 0, 0, 0], [0, 0, 0, 0]], 'badge': 0}
+['0', '0']
+['1', '100']
+['0.14', '14']
+['중간', 146]
+['크게', 212]
+['작게', 100]
+[[['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointermove', 231], ['pointerup', 231]], '164']
+{'controls': [609, 143, 45, 172], 'panel': [0, 0, 0, 0], 'dock': [242, 266, 360, 100], 'log': ['운영안내\n이곳은 로컬 미리보기 채팅입니다.', 60, 60], 'overlap': [[0, 0, 0, 0], [0, 0, 0, 0]], 'badge': 0}
+{'controls': [609, 143, 45, 172], 'panel': [402, 187, 200, 46], 'dock': [242, 266, 360, 100], 'log': ['운영안내\n이곳은 로컬 미리보기 채팅입니다.', 60, 60], 'overlap': [[0, 0, 0, 0], [0, 0, 0, 0]], 'badge': 0}
+['0', '0']
+['1', '100']
+['0.14', '14']
+['중간', 146]
+['크게', 212]
+['작게', 100]
+[[['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointermove', 231], ['pointerup', 231], ['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointerup', 295], ['pointerdown', 295], ['pointermove', 231], ['pointerup', 231]], '164']
+False
+운영안내
+이곳은 로컬 미리보기 채팅입니다.
+마을산책
+테스트
+{'warning': 4, 'error': 0}
