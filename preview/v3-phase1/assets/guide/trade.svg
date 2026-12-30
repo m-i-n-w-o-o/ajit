@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 166">
+<style>text{stroke:none;fill:#493826;text-anchor:middle;font: bold 22px sans-serif}</style>
+<rect width="416" height="166" fill="#f3e7d0" rx="22"/>
+<g fill="none" stroke="#704d35" stroke-linejoin="round" stroke-linecap="round" stroke-width="4"><circle cx="81" cy="42" r="25" fill="#ebb389"/><rect x="31" y="79" rx="13" width="100" height="46" fill="#c5dea8"/><text x="81" y="109">승인</text><circle cx="329" cy="42" r="25" fill="#ebb389"/><rect x="279" y="79" rx="13" width="100" height="46" fill="#c5dea8"/><text x="329" y="109">승인</text><text x="204" y="95" font-size="54">⇄</text></g>
+<circle cx="329" cy="101" r="59" fill="none" stroke="#df6342" stroke-width="5" stroke-dasharray="9 6"><animate attributeName="stroke-dashoffset" values="0;-150" dur="4s" repeatCount="indefinite"/></circle>
+</svg>

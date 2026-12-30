@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 166">
+<style>text{stroke:none;fill:#493826;text-anchor:middle;font: bold 22px sans-serif}</style>
+<rect width="416" height="166" fill="#f3e7d0" rx="22"/>
+<g fill="none" stroke="#704d35" stroke-linejoin="round" stroke-linecap="round" stroke-width="4"><path stroke="#ae673a" stroke-width="11" d="M38 128Q90 -32 170 60C238 158 40 140 95 57S226 115 207 125"/><rect x="246" y="55" width="145" height="55" rx="17" fill="#bdd39b"/><text x="318" y="91">로프 사용</text></g>
+<circle cx="318" cy="81" r="68" fill="none" stroke="#df6342" stroke-width="5" stroke-dasharray="9 6"><animate attributeName="stroke-dashoffset" values="0;-150" dur="4s" repeatCount="indefinite"/></circle>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 166">
+<style>text{stroke:none;fill:#493826;text-anchor:middle;font: bold 22px sans-serif}</style>
+<rect width="416" height="166" fill="#f3e7d0" rx="22"/>
+<g fill="none" stroke="#704d35" stroke-linejoin="round" stroke-linecap="round" stroke-width="4"><circle cx="52" cy="101" r="32"/><circle cx="176" cy="101" r="32"/><path stroke="#498d6c" stroke-width="7" d="M52 101L85 45 113 101H52M113 101L152 45H85M176 101L142 22H166"/><circle cx="320" cy="80" r="46" fill="#e89157"/><path d="M320 107V53M296 77L320 53 344 77" stroke="#fff" stroke-width="10"/></g>
+<circle cx="320" cy="80" r="57" fill="none" stroke="#df6342" stroke-width="5" stroke-dasharray="9 6"><animate attributeName="stroke-dashoffset" values="0;-150" dur="4s" repeatCount="indefinite"/></circle>
+</svg>

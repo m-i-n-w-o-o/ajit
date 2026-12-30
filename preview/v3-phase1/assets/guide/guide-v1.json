@@ -1,0 +1,8 @@
+[
+ {"title":"광물 위치·채굴","summary":"산자락의 암벽을 탭하면 다가가서 자동으로 캐요.","image":"mine.svg","loop":4},
+ {"title":"벽돌 회전·십자 적층","summary":"건축 모드에서 90° 회전을 눌러 아래 벽돌과 교차해 쌓아요.","image":"brick.svg","loop":4},
+ {"title":"부지 월간 경매","summary":"부동산에서 1~3지망과 금액을 적어요. 매월 1일 0시에 마감돼요.","image":"bid.svg","loop":4},
+ {"title":"친구와 1:1 거래","summary":"가까운 친구를 탭하고 물품을 확인한 뒤 두 사람 모두 승인해요.","image":"trade.svg","loop":4},
+ {"title":"암벽 로프","summary":"상점에서 로프를 사고 채굴 시작 때 로프 사용을 골라요.","image":"rope.svg","loop":4},
+ {"title":"탈것·점프","summary":"탈것을 장착하고 탑승을 눌러요. 점프는 오른쪽 아래에 있어요.","image":"ride.svg","loop":4}
+]
