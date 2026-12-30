@@ -8,7 +8,7 @@ import {completedSet,samples,type Wardrobe} from "./wardrobe";
 // Draw once per expression in a 0.8 m square centred at eye level.
 const faces=new Map<string,T.CanvasTexture>();
 // Linear albedo multipliers. Identity leaves the original GLB texture intact.
-const skinTones=[[1,1,1],[.91,.72,.5],[.58,.39,.31]] as const;
+const skinTones=[[1,1,1],[.91,.72,.5],[.74,.49,.34],[.51,.31,.22]] as const;
 const moods=["neutral","smile","welcome","heart","shy","cry","angry","dance","surprise","sleep","wave","worry"];
 export function decal(name:string){
   const cached=faces.get(name);
@@ -65,6 +65,7 @@ export class Appearance {
   private opacity={value:0};
   private mood=0;
   private skin={value:new T.Color()};
+  private hair={value:new T.Color("white")};
   private pants={value:new T.Color("white")};
   private shirt={value:new T.Color()};
   private shoes={value:new T.Color()};
@@ -89,12 +90,12 @@ export class Appearance {
     const bind=mesh.matrixWorld.clone();
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{bindPose:{value:bind},eye:{value:new T.Vector2(female?.01:.016,female?1.41:1.35)},
-        skinTint:this.skin,pants:this.pants,face:this.face,expression:this.opacity,shirt:this.shirt,shoes:this.shoes,bag:this.bag});
+        hairTint:this.hair,skinTint:this.skin,pants:this.pants,face:this.face,expression:this.opacity,shirt:this.shirt,shoes:this.shoes,bag:this.bag});
       shader.vertexShader="uniform mat4 bindPose; varying vec3 restPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>",
         "#include <begin_vertex>\nrestPoint=(bindPose*vec4(position,1.)).xyz;");
       shader.fragmentShader=`varying vec3 restPoint;
         uniform vec2 eye;
-        uniform vec3 skinTint, pants, shirt, shoes, bag;
+        uniform vec3 hairTint, skinTint, pants, shirt, shoes, bag;
         uniform sampler2D face;
         uniform float expression;
       `+shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
@@ -110,7 +111,9 @@ export class Appearance {
         float skin=warmth*smoothstep(.12,.35,albedo.r)*max(
           smoothstep(eye.y-.50,eye.y-.35,p.y),
           smoothstep(.24,.48,abs(p.x))*smoothstep(.30,.55,p.y));
-        diffuseColor.rgb*=mix(vec3(1.),skinTint,skin);
+        float hair=smoothstep(eye.y+.07,eye.y+.21,p.y)*(1.-smoothstep(.08,.27,albedo.r));
+        diffuseColor.rgb*=mix(vec3(1.),skinTint,skin*(1.-hair));
+        diffuseColor.rgb*=mix(vec3(1.),hairTint,hair);
         if(p.y>waist-.02 && p.y<waist+.53 && abs(p.x)<.26 && length(vec2(p.x,p.y-waist-.53))>.14){
           diffuseColor.rgb*=p.z<-.15 ? bag : shirt;
         }
@@ -275,6 +278,7 @@ export class Appearance {
   }
 
   wear(state:Wardrobe){
+    this.hair.value.fromArray([[1,1,1],[.38,.4,.46],[4.8,4.1,2.5],[3,1.65,.95]][state.hair??0]??[1,1,1]);
     this.mood=state.face??0;
     this.skin.value.fromArray(skinTones[state.skin??0]??skinTones[0]);
     const tint=(i:number)=>state.equipped[i]?samples[state.selected[i]]?.color:undefined;
@@ -284,7 +288,7 @@ export class Appearance {
     this.aura.visible=!!completedSet(state);
     this.coat.color.set(tint(1)??"white");this.pack.color.set(tint(4)??"white");
     this.pants.value.set(tint(11)??"white");
-    this.shirt.value.set(tint(1)??"white");
+    this.shirt.value.set(tint(1)??["white","#a2794e","#fff4df","#5683ad"][state.basic??0]);
     this.shoes.value.set(tint(0)??"white");
     this.bag.value.set(tint(4)??"white");
     for(const shoe of this.trainers)shoe.visible=!!tint(0);

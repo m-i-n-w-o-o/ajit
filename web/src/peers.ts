@@ -1,10 +1,11 @@
+import {liveBus,remote} from "./online";
 import {ChibiCharacter} from "./character";
 import type {Person} from "./market";
 import type {Scene} from "three";
 
 type Presence={style?:number;sitting?:boolean;motor:boolean;passenger:string;person:Person;x:number;y:number;z:number;yaw:number};
 export class Neighbours {
-  private bus?:BroadcastChannel;
+  private bus?:Pick<BroadcastChannel,'postMessage'>;
   private peers=new Map<string,{doll:ChibiCharacter;person:Person;last:number}>();
   push?:(x:number,z:number)=>void;
   shove(to:string,x:number,z:number){this.bus?.postMessage({to,action:"push",x,z})}
@@ -13,9 +14,7 @@ export class Neighbours {
   private riders=new Map<string,string>();
   private sent=-Infinity;
   constructor(region:string,scene:Scene,private me:string,private player:ChibiCharacter){
-    if(typeof BroadcastChannel==="undefined")return;
-    this.bus=new BroadcastChannel("ajit.presence."+region);
-    this.bus.onmessage=({data})=>{
+    const receive=(data:any)=>{
       if(data.to===this.me&&data.action==="board"&&this.player.motor&&!this.passenger){
         const guest=this.peers.get(data.from);
         if(guest&&confirm(guest.person.name+"님을 뒷자리에 태울까요?"))this.passenger=data.from;
@@ -41,6 +40,10 @@ export class Neighbours {
       if(data.passenger===this.me&&data.motor&&!this.player.motor)this.driver=person.id;
       else if(this.driver===person.id){this.driver="";this.player.endRide()}
     };
+    if(remote.active)this.bus=liveBus(receive);
+    else if(typeof BroadcastChannel!=="undefined"){
+      const bus=new BroadcastChannel("ajit.presence."+region);bus.onmessage=({data})=>receive(data);this.bus=bus;
+    }
   }
   get driverDoll(){return this.peers.get(this.driver)?.doll}
   canBoard(id:string){return this.peers.get(id)?.doll.motor&&!this.riders.get(id)}
@@ -60,7 +63,7 @@ export class Neighbours {
   get roots(){return Array.from(this.peers.values(),p=>p.doll.root)}
   get people(){return Array.from(this.peers.values(),p=>p.person)}
   update(now:number,dt:number,person:()=>Person,pose:{x:number;y:number;z:number;yaw:number},indoors:boolean){
-    if(!indoors&&now-this.sent>(this.player.motor?75:500)){
+    if(!indoors&&now-this.sent>(this.player.motor?115:remote.active?185:500)){
       this.sent=now;this.bus?.postMessage({person:person(),motor:this.player.motor,style:this.player.style,sitting:this.player.getAction()==="sit",passenger:this.passenger,...pose});
     }
     for(const [id,p] of this.peers){

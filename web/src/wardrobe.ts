@@ -6,21 +6,20 @@ export const direct=(id:number)=>enabled("i:"+id,"shop");
 // Preview roles are provisioned outside character creation. Production fails closed
 // until the authenticated server provides verified roles and command handlers.
 let admin=false;
-export function configureRole(account:string){
-  admin=import.meta.env.VITE_AJIT_MODE!=="server"&&!!account&&localStorage.getItem("ajit.phase1.adminAccount")===account;
-}
+export function configureRole(verified:boolean){admin=verified}
 export const isAdmin=()=>admin;
 export function canUse(id:number){return !gmOnly("i:"+id)||isAdmin()}
 export const hasWings=(w:Wardrobe)=>w.equipped[5]&&w.owned.includes(w.selected[5])&&samples[w.selected[5]]?.slot===5&&canUse(w.selected[5]);
 
-export interface Wardrobe {skin?:number;face?:number;owned:number[]; selected:number[]; equipped:boolean[]}
+export interface Wardrobe {hair?:number;basic?:number;skin?:number;face?:number;owned:number[]; selected:number[]; equipped:boolean[]}
 export function wardrobe(saved?:Wardrobe):Wardrobe{
   const owned=Array.isArray(saved?.owned)?saved.owned.filter(i=>!!samples[i]&&canUse(i)):[];
   const selected=slots.map((_,i)=>owned.find(id=>samples[id].slot===i&&saved?.selected?.[i]===id)??-1);
-  return {skin:saved?.skin,face:saved?.face,owned,selected,equipped:slots.map((_,i)=>saved?.equipped?.[i]??(i===2))};
+  return {hair:saved?.hair,basic:saved?.basic,skin:saved?.skin,face:saved?.face,owned,selected,equipped:slots.map((_,i)=>saved?.equipped?.[i]??(i===2))};
 }
 
 export function displayRack({owned,selected,equipped}:Wardrobe,category:number){
+  if(category===4)return '<section id="appearance-shop"></section>';
   const card=(id:number)=>{
     const {slot,name,price,option}=samples[id];
     const active=selected[slot]===id&&equipped[slot];

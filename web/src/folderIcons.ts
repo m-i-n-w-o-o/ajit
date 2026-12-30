@@ -17,7 +17,7 @@ export function relief(key:string){
  return '<svg class="relief" viewBox="0 0 48 46" aria-hidden="true" fill="currentColor" stroke="var(--cut)" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.4">'+shapes[key]+'</svg>';
 }
 export const folders:Record<string,string[][]>={
- shop:[["hat","모자 · 장신구"],["tools","도구 · 자원"],["coat","옷 · 신발"],["bike","탈것"]],
+ shop:[["hat","모자 · 장신구"],["tools","도구 · 자원"],["coat","옷 · 신발"],["bike","탈것"],["hat","꾸미기·외형"]],
  bag:[["bag","가방"],["tools","장비"],["leaf","재료"],["gift","상자"]],
  bank:[["scale","입출고"],["vault","보관함"],["hammer","경매장"]]
 };

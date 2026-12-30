@@ -1,3 +1,4 @@
+import {invalidName} from "./beta";
 import {districtCode,routeProfile} from "./servers";
 import type {ResourceStack} from "./types";
 import type {FamilyState} from "./family";
@@ -6,32 +7,30 @@ import type {Gender} from "./character";
 import {regions, type Region} from "./regions";
 
 export const providers=["kakao","naver","google","apple","email"] as const;
-type Provider=typeof providers[number];
+export type Provider=typeof providers[number];
 export interface AuthAdapter {
   current(): Promise<string|null>;
-  signIn(provider:Provider): Promise<string>;
+  signIn(provider:Provider,email?:string,password?:string): Promise<string>;
   signOut(): Promise<void>;
 }
 
-// Phase 1 has one simulated identity per provider in this browser.
-// A Supabase adapter should return the authenticated user ID after its callback.
+// The offline identity never inherits a cached Supabase user or their role.
 const prefix="ajit.phase1.";
 const sessionKey=prefix+"session";
 export const previewAuth: AuthAdapter={
   async current(){
     const id=localStorage.getItem(sessionKey);
-    return providers.find(p=>p===id)??null;
+    return id==="preview"?id:null;
   },
-  async signIn(provider){
-    localStorage.setItem(sessionKey,provider);
-    return provider;
+  async signIn(){
+    localStorage.setItem(sessionKey,"preview");return "preview";
   },
   async signOut(){localStorage.removeItem(sessionKey)}
 };
 
 export type LocationState={x:number;y:number;z:number;yaw:number;facing:number};
 export type Progress={
-  hasMotorcycleLicense?:boolean;nameChanges?:number;familyIdentity?:string;pendingMine?:string;
+  skinTickets?:number;hasMotorcycleLicense?:boolean;nameChanges?:number;familyIdentity?:string;pendingMine?:string;
   mining?:{node:string;strikes:number;elapsed:number;impact:number|null;blows:number;pushLimit:number;tied:boolean};
   wardrobe?:import("./wardrobe").Wardrobe; location?:LocationState;
   collection?:import("./market").Collection;
@@ -98,10 +97,10 @@ export function saveState(id:string,state:RecordState){
   if(previous&&decode(previous))localStorage.setItem(k+".backup",previous);
   localStorage.setItem(k,next);
 }
-export function nicknameError(name:string,id:string){
-  if(!allowed.test(name))return "한글, 영문, 숫자로 2~8자를 입력해 주세요.";
-  if(/피클|아지트|피코|아띠|공식|안내원|보람|다온|소담|윤슬|이든|운영자|관리자|운영진|admin|시발|씨발|병신|개새끼/i.test(name))return "사용할 수 없는 닉네임이에요.";
-  if(providers.some(p=>p!==id && readState(p).profile?.nickname.toLowerCase()===name.toLowerCase()))
+export function nicknameError(name:string,id:string,admin=false){
+  const invalid=invalidName(name,admin);
+  if(invalid)return invalid;
+  if(id==="preview"&&providers.some(p=>readState(p).profile?.nickname.toLowerCase()===name.toLowerCase()))
     return "이미 사용 중인 닉네임이에요.";
   return "";
 }

@@ -1,3 +1,5 @@
+import {cleanStart} from "./beta";
+cleanStart(localStorage);
 import {Capacitor} from "@capacitor/core";
 
 // Give the web game a real landscape layout viewport, including top-layer

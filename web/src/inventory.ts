@@ -53,6 +53,7 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:n
       <button class="expand" data-action="expand" ${s.capacity>=130?"disabled":""}>${s.capacity>=130?"확장 완료":"+10칸 · "+won(expansionPrices[(s.capacity-100)/10])}　${(s.capacity-100)/10} / 3</button>`;
   }
   const rows:string[]=[];
+  if(s.skinTickets&&!category)rows.push('<button data-use-skin title="피부색 변경권 사용">🎟 피부색 변경권 × '+s.skinTickets+'</button>');
   if(s.ticket&&!category)rows.push('<button data-use-pass title="팸 만들기 구매권 사용">'+picture("family",1)+'</button>');
   if(!category||category===2)s.backpack.forEach(({kind,amount},i)=>rows.push(`<button title="${goods[kind][0]}" data-inspect="${i}">${picture(kind,amount)}</button>`));
   if(!category||category===1)for(const id of new Set(s.wardrobe.owned))rows.push(`<button data-sample="${id}" title="${samples[id].name} · ${samples[id].option}">${picture("i:"+id,s.wardrobe.owned.filter(v=>v===id).length)}</button>`);

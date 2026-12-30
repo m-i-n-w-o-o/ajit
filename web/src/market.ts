@@ -1,3 +1,5 @@
+import {town} from "./town";
+import {remote} from "./online";
 import {gmOnly,craft,designs,ingredients} from "./classification";
 import {enabled,boxReward,byKey} from "./itemDistribution";
 import {relief} from "./folderIcons";
@@ -253,6 +255,10 @@ export class Market{
     this.h.save();this.notice("친구로 추가했어요");
   }
   open(tab="행운상자",id=""){
+    if(remote.active&&(tab==="거래"||tab==="경매장")){
+      this.dialog.close();
+      void town(tab,id.replace("ajit.phase1.fam.",""));return;
+    }
     if(this.trading)return this.h.toast("상대방이 거래 중입니다.");
     if(tab==="거래"&&id){
       if(!this.h.near(id))return this.notice("가까이 가야 거래할 수 있어요");

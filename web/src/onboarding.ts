@@ -1,137 +1,117 @@
-import {icon} from "./inventory";
-import type {Gender} from "./character";
-import {chooseRegion, type Region} from "./regions";
-import {previewAuth,providers,readState,saveState,nicknameError,savedRegion,type Progress,type Profile,type AuthAdapter} from "./session";
-import {createPreview,models} from "./preview";
-import {loadModel} from "./assets";
+import {chooseRegion} from "./regions";
+import {previewAuth,readState,saveState,nicknameError,savedRegion,type Progress,type Profile} from "./session";
+import {auth,db,remote,rpc,loadProfile,register,forgot} from "./online";
+import {wardrobe} from "./wardrobe";
+import {providers,tones} from "./beta";
+import {welcome} from "./neighbours";
 import "./onboarding.css";
+import "./beta.css";
 
-const warning="새 지역은 Lv.1부터, 방문한 지역은 이어서 시작해요";
 const art=new URL("assets/loading-v4-coop.webp",document.baseURI).href;
-const loginLabels=["카카오로 계속하기","네이버로 계속하기","Google로 계속하기","Apple로 계속하기","이메일로 계속하기"];
-const logos=['<b class="talk"></b>','<b>N</b>','<b class="google-g">G</b>',
-  '<svg width="19" height="20" viewBox="0 0 20 22" fill="currentColor"><path d="M14 0q0 4-4 5 0-4 4-5M18 7c-3 2-3 6 1 8-2 6-5 7-7 6q-2-1-4 0C2 24-4 6 5 5q2-1 5 1 5-2 8 1"/></svg>',''];
-
+const logos=['<b class="kakao">TALK</b>','<b class="google">G</b>','<b>N</b>', '<svg width="19" height="20" viewBox="0 0 20 22" fill="currentColor"><path d="M14 0q0 4-4 5 0-4 4-5M18 7c-3 2-3 6 1 8-2 6-5 7-7 6q-2-1-4 0C2 24-4 6 5 5q2-1 5 1 5-2 8 1"/></svg>'];
+const labels=["카카오","Google","네이버","Apple"];
+const groups={
+ gender:["남자","여자"],hair:["갈색","검정","금발","주황갈색"],
+ skin:tones,face:["기본","미소","활짝","하트"],basic:["후드","집업","티셔츠","멜빵"]
+};
+const names=["성별","헤어","피부 <small>(최초 무료)</small>","표정","기본 옷"];
 export class Onboarding{
   private root=document.createElement("section");
   private profile?:Profile;
   private id="";
-  private gender:Gender="male";
-  private preview?:Awaited<ReturnType<typeof createPreview>>;
   private progress=0;
-  private started=performance.now();
-  private region!:Region;
+  private selection={gender:0,hair:0,skin:0,face:0,basic:0};
   private get<T extends HTMLElement=HTMLElement>(selector:string){return this.root.querySelector<T>(selector)!}
-
-  constructor(private enterWorld:(profile:Profile)=>void,private auth:AuthAdapter=previewAuth){
-    this.root.id="arrival";
-    this.root.dataset.stage="loading";
-
+  constructor(private enterWorld:(profile:Profile)=>void){
+    this.root.id="arrival";this.root.dataset.stage="loading";
     this.root.innerHTML=`
-      <div class="splash">
-        <img class="arrival-art" src="${art}" alt="">
-        <div class="splash-title"><strong>아지트</strong>내가 짓는 우리 동네 아지트</div>
-      </div>
-      <div class="login-hero">
-        <img src="${new URL("assets/login-v2.jpg",document.baseURI).href}" alt="아지트 · 내가 짓는 우리 동네 아지트">
-      </div>
-      <section class="load-status" aria-live="polite">
-        <span id="percent">0%</span>
-        <div role="progressbar" aria-label="로딩" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="splash"><img class="arrival-art" src="${art}" alt="아지트"></div>
+      <section class="load-status"><span id="percent">0%</span><div role="progressbar"><i></i></div></section>
+      <section class="beta-card login213">
+        <h1>시작하기</h1>
+        ${providers.map((k,i)=>'<button data-social="'+k+'">'+logos[i]+labels[i]+'로 시작하기</button>').join("")}
+        <label class="agree"><input id="terms" type="checkbox">이용약관·개인정보 동의 (필수)</label>
+        <details><summary>이메일로 로그인 / 가입 ▾</summary>
+          <form id="mail213"><input type="email" placeholder="이메일" autocomplete="email" required>
+          <input type="password" minlength="8" placeholder="비밀번호 (8자 이상)" autocomplete="current-password" required>
+          <button>계속</button><button type="button" id="forgot">비밀번호 찾기</button></form>
+        </details>
       </section>
-      <section class="auth-card">
-        <nav class="folders"><button data-auth="login" aria-pressed="true">${icon("smile")}로그인</button><button data-auth="join" aria-pressed="false">${icon("group")}회원가입</button></nav>
-        <h1>간편하게 시작하기</h1>
-        ${providers.map((id,i)=>`<button data-provider="${id}">${logos[i]}${loginLabels[i]}</button>`).join("")}
-        <small>만 14세 이상 · 이용약관 · 개인정보처리방침</small>
-      </section>
-      <div class="creation">
-        <div id="turntable" tabindex="0" aria-label="좌우로 드래그하거나 방향키로 캐릭터 회전"></div>
-        <header><button id="back-login" aria-label="로그인으로 돌아가기"><svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><h1>캐릭터 만들기</h1></header>
-        <form class="creation-card">
-          <strong>성별</strong><div class="switch-gender">
-          <button type="button" data-gender="male" aria-pressed="true">남자</button>
-          <button type="button" data-gender="female" aria-pressed="false">여자</button></div>
-          <label for="nickname-input">닉네임</label><input id="nickname-input" placeholder="2~8자" autocomplete="off" maxlength="8" value="새싹이">
-          <strong>지역 (채널)</strong><button type="button" id="region-choice" aria-haspopup="dialog"></button>
-          <small>${warning}</small><div role="alert" id="name-error"></div>
-          <button id="start-button" class="emerald">입장하기</button>
-        </form>
-      </div>
+      <button id="preview213" hidden>서버 준비 중 · 로컬 미리보기</button>
+      <form class="beta-card studio213">
+        <h1>캐릭터 만들기</h1>
+        <label for="nickname-input">닉네임</label>
+        <div class="nick"><input id="nickname-input" placeholder="2~8자" autocomplete="off" maxlength="8"><button type="button" id="check213">중복확인</button></div>
+        <small id="name-error" aria-live="polite"></small>
+        ${Object.entries(groups).map(([k,opts],i)=>'<div class="choice213"><strong>'+names[i]+'</strong><div class="'+k+'">'+opts.map((v,j)=>'<button type="button" data-pick="'+k+'" data-index="'+j+'" aria-pressed="'+(j===0)+'" aria-label="'+v+'" style="--i:'+j+'">'+(i?"":v)+'</button>').join("")+'</div></div>').join("")}
+        <button id="start-button">아지트 시작하기</button>
+      </form>
       <div id="arrival-error" role="alert"></div>`;
     document.querySelector("#game-shell")!.append(this.root);
     document.querySelector<HTMLElement>("#overlay")!.inert=true;
-
-    let joining=false;
-    const tabs=this.root.querySelectorAll<HTMLButtonElement>("[data-auth]");
-    for(const tab of tabs)tab.onclick=()=>{
-      joining=tab.dataset.auth==="join";
-      for(const b of tabs)b.setAttribute("aria-pressed",String(b===tab));
-      this.get(".auth-card h1").textContent=joining?"내 캐릭터 만들기":"간편하게 시작하기";
+    const terms=this.get<HTMLInputElement>("#terms"),mail=this.get<HTMLInputElement>("#mail213 input"),pw=this.get<HTMLInputElement>("[type=password]");
+    const agree=()=>{if(terms.checked)return true;this.error("이용약관·개인정보처리방침에 동의해 주세요.");return false};
+    terms.onchange=()=>this.error("");
+    const details=this.get<HTMLDetailsElement>("details");
+    details.querySelector("summary")!.onclick=e=>{if(!details.open&&!agree())e.preventDefault()};
+    const login=async(action:()=>Promise<string>)=>{
+      if(!agree()||this.root.inert)return;
+      this.root.inert=true;this.error("");
+      try{this.id=await action();if(this.id)await this.resume()}
+      catch(e){this.error(e)}finally{this.root.inert=false}
     };
-    this.root.querySelectorAll<HTMLButtonElement>("[data-provider]").forEach((button,i)=>{
-      button.onclick=async()=>{
-        const card=this.get(".auth-card");
-        card.inert=true;
-        try{this.id=await this.auth.signIn(providers[i]);await this.resume(joining)}
-        catch{this.error()}finally{card.inert=false}
-      };
-    });
-    this.get("#back-login").onclick=async()=>{
-      await this.auth.signOut();this.id="";this.root.dataset.stage="login";
+    for(const b of this.root.querySelectorAll<HTMLButtonElement>("[data-social]")){
+      b.onclick=()=>login(()=>auth.signIn(b.dataset.social as typeof providers[number]));
+    }
+    this.get("#preview213").onclick=()=>login(()=>previewAuth.signIn("email"));
+    this.get("#forgot").onclick=async()=>{
+      if(!agree()||!mail.reportValidity())return;
+      try{this.error(await forgot(mail.value))}catch(e){this.error(e)}
     };
-    this.root.querySelectorAll<HTMLButtonElement>("[data-gender]").forEach(button=>{
-      button.onclick=()=>this.select(button.dataset.gender as Gender);
-    });
-    this.get("#region-choice").onclick=()=>chooseRegion(this.region,r=>this.setRegion(r));
-    const viewport=window.visualViewport;
-    const fit=()=>{
-      const height=viewport?.height??window.innerHeight;
-      this.root.style.setProperty("--visible",height+"px");
-      this.root.style.top=(viewport?.offsetTop??0)+"px";
-      if(document.activeElement===this.get("#nickname-input")){
-        this.get("form").scrollTop=0;
-        this.root.scrollTop=0;
-      }
-    };
-    this.get("#nickname-input").onfocus=()=>requestAnimationFrame(fit);
-    viewport?.addEventListener("resize",fit);
-    viewport?.addEventListener("scroll",fit);
-    window.addEventListener("resize",fit);
-    this.stopViewport=()=>{
-      viewport?.removeEventListener("resize",fit);
-      viewport?.removeEventListener("scroll",fit);
-      window.removeEventListener("resize",fit);
-    };
-    fit();
-    this.get("#nickname-input").oninput=()=>this.get("#name-error").textContent="";
-    this.get("form").onsubmit=e=>{
+    this.get("#mail213").onsubmit=e=>{
       e.preventDefault();
-      const nickname=this.get<HTMLInputElement>("#nickname-input").value.normalize("NFKC").trim();
-      const error=nicknameError(nickname,this.id);
-      this.get("#name-error").textContent=error;
-      if(error)return;
-      const profile={...this.region,gender:this.gender,nickname,xp:0};
-      try{saveState(this.id,{profile});this.enter(profile)}catch{this.error()}
+      void login(async()=>{
+        if(this.recover){
+          const {error}=await db.auth.updateUser({password:pw.value});
+          if(error)throw Error("비밀번호를 변경하지 못했어요.");
+          window.top!.location.replace(location.pathname);return "";
+        }
+        return auth.signIn("email",mail.value.trim(),pw.value);
+      });
+    };
+    const nick=this.get<HTMLInputElement>("#nickname-input"),status=this.get("#name-error");
+    let generation=0,timer=0;
+    const check=async()=>{
+      const n=++generation,name=nick.value.trim().normalize("NFKC");
+      let err=nicknameError(name,this.id,remote.admin);
+      try{if(!err&&remote.active&&!(await rpc("name_available",{nick:name})))err="이미 사용 중인 닉네임이에요."}
+      catch{err="중복확인을 다시 시도해 주세요."}
+      if(generation!==n)return;
+      status.textContent=err||"사용 가능한 닉네임이에요.";status.classList.toggle("valid",!err);
+      return err?undefined:name;
+    };
+    nick.oninput=()=>{generation++;clearTimeout(timer);status.textContent="";timer=window.setTimeout(check,320)};
+    this.get("#check213").onclick=()=>void check();
+    for(const b of this.root.querySelectorAll<HTMLButtonElement>("[data-pick]")){
+      b.onclick=()=>{
+        const k=b.dataset.pick as keyof typeof this.selection;
+        this.selection[k]=Number(b.dataset.index);
+        for(const o of b.parentElement!.children)o.setAttribute("aria-pressed",String(o===b));
+      };
+    }
+    this.get(".studio213").onsubmit=async e=>{
+      e.preventDefault();clearTimeout(timer);
+      const nickname=await check();if(!nickname)return;
+      const {gender,...look}=this.selection;
+      const p:Profile={province:"경기도",city:"수원시",nickname,xp:0,money:0,gender:gender?"female":"male",wardrobe:{...wardrobe(),...look}};
+      this.root.inert=true;
+      try{await register(p);saveState(this.id,{profile:p});this.enter(p)}
+      catch(e){status.classList.remove("valid");status.textContent=e instanceof Error?e.message:"저장 오류"}
+      finally{this.root.inert=false}
     };
   }
-
-  private stopViewport:()=>void;
-
-  private setRegion(region:Region){
-    this.region=region;
-    this.get("#region-choice").textContent=region.province+"  ·  "+region.city;
-  }
-
-  private error(){
-    this.get("#arrival-error").textContent="캐릭터 또는 저장 공간을 확인할 수 없어요. 새로고침해 주세요.";
-  }
-  private select(gender:Gender){
-    this.gender=gender;
-    this.root.querySelectorAll<HTMLButtonElement>("[data-gender]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.gender===gender)));
-    this.preview?.select(gender);
-  }
-
+  private recover=false;
+  private error(e:unknown){this.get("#arrival-error").textContent=e instanceof Error?e.message:String(e)}
   loading(ratio:number){
     this.progress=Math.max(this.progress,Math.round(ratio*100));
     this.get("#percent").textContent=this.progress+"%";
@@ -141,43 +121,32 @@ export class Onboarding{
 
   async ready(world:Promise<void>){
     try{
-      this.id=(await this.auth.current())||"";
-      const artwork=this.get<HTMLImageElement>(".arrival-art");
-      await Promise.all([world,artwork.decode(),this.get<HTMLImageElement>(".login-hero img").decode(),...Object.values(models).map(loadModel)]);
-      await new Promise(r=>setTimeout(r,Math.max(0,1550-performance.now()+this.started)));
-      this.loading(1);
-      await new Promise(r=>setTimeout(r,370));
+      const [id]=await Promise.all([auth.current(),world,new Promise(r=>setTimeout(r,1350))]);
+      this.id=id??"";this.loading(1);
+      await new Promise(r=>setTimeout(r,250));
+      this.get("#preview213").hidden=remote.ready;
+      this.recover=new URLSearchParams(location.search).has("recover")&&!!(await db.auth.getSession()).data.session;
+      if(this.recover){
+        this.get<HTMLDetailsElement>("details").open=true;
+        this.get<HTMLInputElement>("#mail213 input").disabled=true;
+        this.get("#mail213 button").textContent="새 비밀번호 저장";
+        this.root.dataset.stage="login";return;
+      }
       await this.resume();
-    }catch{this.error()}
+    }catch(e){this.root.dataset.stage="login";this.error(e)}
   }
-
-  private async resume(joining=false){
+  private async resume(){
     if(!this.id){this.root.dataset.stage="login";return}
-    const {profile,pending}=readState(this.id);
-    if(profile){this.enter(profile);return}
-    // Only the local adapter can skip registration. Keep explicit channel resets.
-    if(this.auth===previewAuth&&!pending&&!joining){
-      const guest:Profile={province:"경기도",city:"수원시",nickname:"새싹"+(providers.indexOf(this.id as typeof providers[number])+1),gender:"male",xp:0};
-      saveState(this.id,{profile:guest});
-      this.enter(guest);return;
-    }
-    if(!this.preview)this.preview=await createPreview(this.get("#turntable"));
-    this.select("male");
-    this.get<HTMLInputElement>("#nickname-input").value="새싹이";
-    this.get("#name-error").textContent="";
-    this.setRegion(pending??{province:"경기도",city:"수원시"});
+    const profile=await loadProfile(this.id);
+    if(profile){saveState(this.id,{profile});this.enter(profile);return}
+    this.get("#preview213").hidden=true;
     this.root.dataset.stage="create";
   }
-
   private enter(profile:Profile){
-    this.stopViewport();
-    this.profile=profile;
-    this.preview?.dispose();this.preview=undefined;
-    this.root.replaceChildren();this.root.remove();
+    this.profile=profile;this.root.remove();
     document.querySelector<HTMLElement>("#overlay")!.inert=false;
-    this.enterWorld(profile);
+    this.enterWorld(profile);welcome(this.id);
   }
-
   saveProgress(progress:Progress){
     if(!this.profile)return;
     const active=readState(this.id).profile;
@@ -186,9 +155,10 @@ export class Onboarding{
     saveState(this.id,{profile:this.profile});
   }
 
-  signOut(){return this.auth.signOut()}
+  async signOut(){window.dispatchEvent(new Event("ajit:flush"));await auth.signOut();window.top!.location.replace(location.pathname)}
 
   changeRegion(){
+    if(remote.active)return alert("현재 수원 권선 채널이 열려 있어요.");
     const current=this.profile;
     if(!current)return;
     chooseRegion(current,next=>{

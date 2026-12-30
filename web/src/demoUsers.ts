@@ -4,7 +4,7 @@ import type {Person} from "./market";
 import {sets,samples,wardrobe} from "./wardrobe";
 import type {AjitWorld} from "./world";
 
-export const TEMP_DEMO_USERS=import.meta.env.VITE_AJIT_MODE!=="server";
+export const TEMP_DEMO_USERS=false;
 
 // Local scenery only. No inventory, plot claims or persistent player records.
 export class DemoUsers {

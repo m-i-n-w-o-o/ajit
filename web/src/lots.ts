@@ -5,7 +5,7 @@ import {bricks} from "./economy";
 import {ceiling} from "./house";
 import {blank,decorate} from "./decor";
 import {STOREY,floorY,finished,footprint,center,DX,DY,snapped,legacyCells} from "./grid";
-export const TEMP_DEMO_BUILDINGS=import.meta.env.VITE_AJIT_MODE!=="server";
+export const TEMP_DEMO_BUILDINGS=false;
 const colors=["#bc624a","#dba84f","#8a9864","#65778e","#ebdfc8"];
 function cottage(n:number){
   const group=new T.Group(),geometry=new T.BoxGeometry(),parts=new Map<string,T.Matrix4[]>();

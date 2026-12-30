@@ -1,3 +1,4 @@
+import {db,remote,rpc} from "./online";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import {BIKES} from "./bikes";
@@ -84,6 +85,7 @@ export class Circuit{
   get running(){return this.active!==-1}
   constructor(scene:T.Scene,region:string,private h:Hooks,private player:ChibiCharacter){
     this.scope="ajit.circuit."+region+".";
+    if(remote.active){this.scope+=remote.id+".";void this.scores()}
     this.boards=arenas.map((_,i)=>build(scene,i));
     this.hint.id="race-hint";this.hint.hidden=true;document.body.append(this.hint);
     scene.add(this.stars);this.stars.visible=false;
@@ -103,6 +105,7 @@ export class Circuit{
   }
   show(i:number){
     if(this.running)return;
+    if(remote.active)void this.scores();
     const b=this.read(i),d=document.createElement("dialog");d.className="gm-plan";
     d.innerHTML="<h3></h3><p></p><pre></pre><button>닫기</button> <button>1,000원 · 접수 / 예약</button>";
     d.querySelector("h3")!.textContent=arenas[i].name;
@@ -112,11 +115,34 @@ export class Circuit{
     start.onclick=()=>{d.close();this.join(i)};
     document.body.append(d);d.onclose=()=>d.remove();d.showModal();
   }
-  private join(i:number){
+  private pending=false;
+  private async scores(){
+    for(const i of [0,1]){
+      const query=i?db.from("stunt_scores").select("*").order("elapsed_ms"):db.from("license_passes").select("*").order("passed_at",{ascending:false});
+      if(i)query.gte("created_at",new Date(journal(Date.now()).deadline-604800000).toISOString());
+      const {data}=await query.limit(100);
+      if(!data)continue;
+      const b=this.read(i),seen=new Set<string>();
+      b.records=data.filter(v=>!i||(!seen.has(v.user_id)&&seen.add(v.user_id))).slice(0,10)
+        .map(v=>({id:v.user_id,name:v.nickname,at:Date.parse(v.created_at??v.passed_at),ms:v.elapsed_ms}));
+      this.store(i,b);
+    }
+  }
+  private async join(i:number){
     if(this.running||!this.h.allowed())return;
     const b=this.read(i),now=Date.now(),id=this.h.id;
     tick(b,now,!!i);
     if(i&&!this.h.style())return this.h.tell("오토바이를 장착하세요.");
+    if(remote.active){
+      if(this.pending||b.active)return;
+      this.pending=true;
+      try{
+        await rpc("race_action",{op:"start",bike:i?["","i:54","i:393","i:394","i:395"][this.h.style()]:null});
+        window.dispatchEvent(new Event("ajit:sync"));
+      }catch(e){return this.h.tell((e as Error).message)}
+      finally{this.pending=false}
+      b.queue=[{id,name:this.h.name()}];
+    }
     if(!b.queue.some(q=>q.id===id)){
       if(!this.h.pay(-ENTRY_FEE))return this.h.tell("접수비 1,000원이 필요해요.");
       b.queue.push({id,name:this.h.name()});tick(b,now,!!i);
@@ -134,7 +160,7 @@ export class Circuit{
     this.last=now;this.hint.hidden=true;
     for(const [i,a] of arenas.entries()){
       const b=this.read(i),prev=JSON.stringify(b);tick(b,now,!!i);
-      if(b.prize[this.h.id]){const prize=b.prize[this.h.id];delete b.prize[this.h.id];this.h.pay(prize);this.h.tell("주간 상금 "+prize.toLocaleString()+"원")}
+      if(!remote.active&&b.prize[this.h.id]){const prize=b.prize[this.h.id];delete b.prize[this.h.id];this.h.pay(prize);this.h.tell("주간 상금 "+prize.toLocaleString()+"원")}
       if(prev!==JSON.stringify(b))this.store(i,b);else this.boards[i].paint(b);
       const turn=b.turn&&b.queue[0]?.id===this.h.id;
       if(turn||this.hint.hidden&&Math.hypot(p.x-a.x,p.z-a.z)<11){
@@ -148,7 +174,12 @@ export class Circuit{
     const b=this.read(i),at=Date.now();
     if(b.active===this.h.id){
       b.active="";tick(b,at,!!i);
-      if(win){
+      if(remote.active){
+        void rpc("race_action",{op:win?"finish":"cancel",duo:this.duo&&this.h.duo()}).then(()=>{
+          if(win&&!i)this.h.license();
+          window.dispatchEvent(new Event("ajit:sync"));return this.scores();
+        }).catch(e=>this.h.tell(e.message));
+      }else if(win){
         const prize=finish(b,{id:this.h.id,name:this.h.name(),ms:at-this.started,at},i?BIKES[this.style-1]:undefined,Number(this.duo&&this.h.duo()));
         if(prize){this.h.pay(prize);reason=b.message}
         if(!i)this.h.license();

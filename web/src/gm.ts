@@ -1,9 +1,15 @@
+import {db,remote} from "./online";
 import {isAdmin} from "./wardrobe";
 import {byKey,channels,type Source} from "./itemDistribution";
 import {endCourse} from "./grid";
 
-// Local preview planner only. A future authenticated endpoint must revalidate
-// every argument and bind a single-use plan to the requesting administrator.
+// The rule-based planner is local only. Online plans are bound to the authenticated GM by the database.
+async function requestPlan(action:string,raw:string,id?:string){
+  const {data,error}=await db.functions.invoke("gm-ai",{body:{action,raw,id}});
+  if(error||!data)throw Error("운영자 요청을 처리하지 못했어요. 권한과 명령을 확인하세요.");
+  if(action!=="plan")window.dispatchEvent(new Event("ajit:sync"));
+  return data as Plan;
+}
 export const functions=["buildHouse","clearPlot","grantMoney","grantItem","setItemDistribution","closeAuction","sendNotice"] as const;
 export const materials=["빨간","황토","청색","대리석","유리","크리스탈"];
 const sources:Record<string,Source>={상점:"shop",채굴:"mine",상자:"box",운영자:"admin",이벤트:"event"};
@@ -44,15 +50,24 @@ export function assistant(raw:string,actor:string,name:string,execute:(p:Plan)=>
     localStorage.setItem(audit,JSON.stringify([...history,{actor,event,p,before,time:Date.now()}].slice(-12)));
   }
   let pending:Plan|undefined,undo:(()=>void)|undefined;
+  if(remote.active)d.querySelector("h3")!.textContent="운영자 도우미 · 온라인";
   ok.onclick=async()=>{
+    if(ok.disabled)return;
+    ok.disabled=true;
     if(!isAdmin())return d.close();
     try{
       if(!pending){
-        pending=plan(input.value,name);msg.textContent=pending.summary;
+        pending=remote.active?await requestPlan("plan",input.value):plan(input.value,name);msg.textContent=pending.summary;
         if(pending.fn==="grantMoney"||pending.fn==="grantItem")msg.style.color="#ab2525";
         ok.textContent="적용";input.disabled=select.disabled=true;return;
       }
       const p=pending;
+      if(remote.active){
+        await requestPlan(undo?"undo":"apply","",p.planId);
+        if(undo||p.fn==="closeAuction"){d.close();return}
+        undo=()=>{};msg.textContent="적용 완료 · "+p.summary;
+        cancel.textContent="닫기";ok.textContent="되돌리기";return;
+      }
       if(undo){undo();log(p,"undo");d.close();return}
       ok.disabled=cancel.disabled=true;
       undo=await execute(p);

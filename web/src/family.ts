@@ -1,3 +1,5 @@
+import {town} from "./town";
+import {db,remote,rpc} from "./online";
 import {indexIcon} from "./profile";
 import {fees} from "./classification";
 import {pool,enabled} from "./itemDistribution";
@@ -14,7 +16,7 @@ import type {Plot} from "./types";
 import type {Profile} from "./session";
 
 // 로컬 QA 전용. 정식 출시 전 임시 건물 조작 UI와 함께 제거합니다.
-export const TEMP_DEV_CONTROLS=import.meta.env.VITE_AJIT_MODE!=="server";
+export const TEMP_DEV_CONTROLS=false;
 export const finishes=[
   ["크림","#ffe8bd"],["테라코타","#c96344"],["세이지","#93af89"],
   ["슬레이트","#66778a"],["샌드","#dcaf74"],["브라운","#8b573e"]
@@ -40,7 +42,7 @@ export interface FamilyState {
   ticket:boolean;plot:string;base:string;trade:boolean;storeId:string;consentStatus:Consent;
   approval:boolean;requests:string[];members:string[];wall:string;cells?:number[];legacyCount?:number;coupons:Record<string,Coupon>;
 }
-type Hooks={assistant:()=>void;transfer:(i:number,n:number)=>boolean;profile:(host:HTMLElement)=>void;settings:(host:HTMLElement)=>void;grant:(key:string)=>void;balance:()=>number;report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
+type Hooks={logout:()=>void;assistant:()=>void;transfer:(i:number,n:number)=>boolean;profile:(host:HTMLElement)=>void;settings:(host:HTMLElement)=>void;grant:(key:string)=>void;balance:()=>number;report:()=>void;camera:()=>void;exchange:(tab:string)=>void;credit:(amount:number)=>void;nearEstate:()=>boolean;pay:(amount?:number)=>boolean;move:(build:boolean)=>void;sync:()=>void;inside:()=>boolean;region:()=>void;rank:()=>void};
 const day=86400000;
 const btn=(id:string,label:string,active=false)=>`<button data-fam="${id}" aria-pressed="${active}">${label}</button>`;
 const escapeText=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -144,7 +146,13 @@ export class Family {
     };
     this.occupancy();
     const check=()=>{if(Date.now()>=this.book().deadline)void this.closeMonth(false)};
-    window.setInterval(check,15000);queueMicrotask(check);
+    if(remote.active){
+      const refresh=()=>void this.onlinePlots().catch(()=>{});
+      queueMicrotask(refresh);
+      window.addEventListener("ajit:sync",refresh);
+      db.channel("beta.plots").on("postgres_changes",{event:"*",schema:"public",table:"plots"},refresh).subscribe();
+      window.setInterval(()=>void rpc("market_action",{op:"refresh"}).catch(()=>{}),60000);
+    }else{window.setInterval(check,15000);queueMicrotask(check)}
     window.addEventListener("storage",e=>{
       if(!e.key?.startsWith(this.region)&&!e.key?.startsWith("ajit.phase1.fam."))return;
       const net=this.personal.net??0;
@@ -152,6 +160,39 @@ export class Family {
       this.personal.net=net;this.collect(this.book());
       this.occupancy();this.hooks.sync();
     });
+  }
+  private async onlinePlots(){
+    const [lots,own]=await Promise.all([
+      db.from("plots").select("plot_no,family_id,building_data,families(name,owner_id)"),
+      db.from("families").select("name").eq("owner_id",remote.id).maybeSingle()
+    ]);
+    if(!lots.data||own.error)return;
+    if(own.data){this.personal.created=true;this.personal.base=own.data.name}
+    let mine="";
+    for(const p of this.plots){
+      const row=lots.data.find(v=>v.plot_no===p.number);
+      const fam=row?.families as unknown as {name:string;owner_id:string}|null;
+      const spec=row?.building_data;
+      const brick=["red","yellow","blue","marble","glass","crystal"].indexOf(spec?.brick);
+      const key=this.region+p.id;
+      if(!fam&&brick<0){localStorage.removeItem(key);continue}
+      const self=fam?.owner_id===remote.id;
+      const owner=self?this.key:"ajit.phase1.fam.server."+p.id;
+      const state:FamilyState=self?this.personal:{
+        ticket:false,plot:p.id,base:fam?.name??"",trade:false,storeId:"",consentStatus:"off",
+        approval:false,requests:[],members:[],wall:"",coupons:{},created:true,gridVersion:2
+      };
+      if(self){mine=p.id;state.plot=p.id}
+      if(brick>=0||!self){
+        state.wall=brick<0?"":String(brick).repeat(endCourse(spec.floors));
+        state.cells=legacyCells(state.wall.length);state.legacyCount=state.wall.length;
+      }
+      localStorage.setItem(owner,JSON.stringify(state));localStorage.setItem(key,owner);
+    }
+    if(this.personal.plot&&!mine){this.personal.cells=[];this.personal.wall=""}
+    this.personal.plot=mine;
+    localStorage.setItem(this.key,JSON.stringify(this.personal));
+    this.occupancy();this.hooks.sync();
   }
   ownerName(plot:Plot){
     if(!plot.ownerId)return "";
@@ -236,6 +277,7 @@ export class Family {
       도감:row("catalog","통합 아이템 도감","6개 분류 · 수집률")+row("exchange","행운상자 · 장비","교환 · 개봉 · 장착"),
       설정:row("region","서버 변경","상세 지역별 진행도 이어하기")+this.labels.map((v,i)=>btn("label"+i,'<span>'+v+' 표시</span><i class="switch" aria-hidden="true"></i>',this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
     };
+    if(remote.active)panes.팸=row("online-fam","팸·부지","온라인 개설 · 월간 입찰")+row("online-deal","거래","거래 요청 확인")+row("online-auction","경매장");
     if(isAdmin())panes.운영자=row("assistant","대화형 AI","계획 확인 후 적용 · 미리보기")+row("commands","운영자 명령어","채팅 단축어");
     if(!Object.hasOwn(panes,tab))return;
     this.page("행동",tab==="프로필"?panes[tab]:'<h3>'+tab+'</h3>'+panes[tab]);
@@ -255,6 +297,8 @@ export class Family {
     if(tab==="프로필")this.hooks.profile(host);
     else host.classList.add("menu-cards");
     if(tab==="설정"){this.hooks.settings(host);host.append(sound.controls())}
+    const logout=document.createElement("button");logout.className="beta-logout";
+    logout.textContent=(remote.active?"온라인":"로컬 프리뷰")+" · 로그아웃";logout.onclick=this.hooks.logout;host.append(logout);
   }
   private duplicate(name:string){
     for(let i=0;i<localStorage.length;i++){
@@ -391,6 +435,7 @@ export class Family {
       (s.storedDecor??[]).map((n,i)=>n?btn("withdraw-"+(6+i),"회수 가구 #"+(i+1)+" × "+n+" 꺼내기"):"").join("")+"</article>";
   }
   estate(id=""){
+    if(remote.active){void town("팸·부지");return}
     if(!this.hooks.nearEstate()){this.dialog.close();return}
     this.showAuction(id);
   }
@@ -405,6 +450,7 @@ export class Family {
       '<article>부동산 공용 금고 · '+won(fund.balance)+' · 행사 70% / 소각 30% · 낙찰 '+fund.history.length+'건</article>'+btn("manage","팸 관리")+(isAdmin()?btn("settle","[운영자] 경매 마감"):""));
   }
   buy(confirmed=false){
+    if(remote.active){void town("팸·부지");return}
     if(!enabled("family","shop"))return;
     if(!this.state.created&&!this.state.ticket&&!confirmed&&!window.confirm("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
     if(!this.state.created&&!this.state.ticket&&this.hooks.pay()){
@@ -424,6 +470,7 @@ export class Family {
       <p>독립 점포는 점주 동의, 프랜차이즈는 본사 승인이 필요해요. 완공 후 등록할 수 있고 비노출 시 기본 팸명으로 돌아가요.</p>`;
   }
   manage(useTicket=false){
+    if(remote.active){void town("팸·부지");return}
     const s=this.state;
     if(!this.plot){
       this.occupancy();
@@ -480,6 +527,7 @@ export class Family {
       if(isAdmin()&&enabled(key,"admin")){this.dialog.close();this.hooks.grant(key)}
       return;
     }
+    if(remote.active&&id.startsWith("online-")){this.dialog.close();return town(id==="online-fam"?"팸·부지":id==="online-deal"?"거래":"경매장")}
     if(id==="assistant"&&isAdmin()){this.dialog.close();return this.hooks.assistant()}
     if(id==="report"){this.dialog.close();return this.hooks.report()}
     if(id.startsWith("label")){

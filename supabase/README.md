@@ -1,7 +1,14 @@
-# Supabase boundary
+# 아지트 온라인 베타
 
-The SQL migration establishes the first data boundary only. This PR does not connect a project URL or a service-role key. Never put a service-role key in `web/` or in Git.
+빈 프로젝트를 대상으로 한다. 기존 실데이터가 있는 환경에서는 별도의 이관 검토가 필요하다. 이전 단계의 호환되지 않는 스키마는 legacy에 보관한다. docs/design 초안의 SQL은 따로 실행하지 않는다.
 
-Before online gameplay, implement authenticated Edge Functions/transactional RPCs for resource claims, inventory and bank transfer, brick placement/replacement, family creation, chat, and reports. Client-side values are previews and must not be trusted for coins, resource probability, XP, rank, plot ownership, or moderation.
+1. 운영자가 migrations 안의 두 파일을 순서대로 함께 적용한다. 두 번째 파일까지 적용해야 거래 정산, 은행과 이름 변경, AI 동작을 사용할 수 있다.
+2. Auth 이메일 인증과 공급자별 OAuth 콜백 및 실제 미리보기 URL과 복구 경로를 허용한다. 네이버는 별도 공급자 연결 전까지 준비 중으로 표시한다. 지정 Google 계정은 검증된 이메일과 Google identity가 일치해야 신규 등록 시 운영자가 된다.
+3. Edge Functions에만 AJIT_GEMINI_API_KEY를 주입한다. gm-ai와 user-ai를 각각 배포한다. 두 핸들러 모두 사용자 JWT를 Auth로 검증한다. 사용자 안내는 정해진 답변만 표시한다. 분류 모델 호출은 1인 하루 40회, 1.5초 간격, 전체 월 10,000회로 제한한다. 금액 예산은 모델 공급자에서도 제한한다.
+4. beta_ready 호출이 실패하면 별도의 로컬 미리보기를 제공한다. 공개 프로젝트 URL과 게시용 키는 web/src/online.ts에 있다. 실제 계정 두 개로 가입, 재로그인, 권한 분리, 채팅·거래·탑승, 은행 및 프로필 복원을 점검한다.
 
-The SQL policy is intentionally restrictive: clients can read public world data and their own player data, while writes are reserved for server-side functions.
+## 검증 범위
+
+- tests/beta.mjs는 격리된 PGlite에서만 실행한다. 별도 테스트 디렉터리에 @electric-sql/pglite 0.6.4를 설치하고 스크립트를 복사한 뒤 web/src에서 복사한 파일을 node로 실행한다. 인증 테이블은 테스트 대역이다.
+- DB가 승인하는 RPC와 로컬 화면 상태를 구분한다. 이동 브로드캐스트는 시각화용이며 권한 근거로 쓰지 않는다. 주행 기록은 서버의 시작·종료 시간을 사용하며 물리 경로는 클라이언트가 판정한다. 부지 소유권과 운영자 건물 정보가 동기화되며 수동 건축 편집, 일부 제작·장식 기능은 로컬 단계다.
+- 월간 부지 정산은 다음 달 첫 거래 조회 또는 접속 중 주기적 갱신 때 실행한다. 운영자 강제 정산은 이미 발생한 환불·권리 이전 때문에 되돌리기를 제공하지 않는다. 일반 운영 작업은 5분 내 후속 변경이 없을 때 취소할 수 있다.

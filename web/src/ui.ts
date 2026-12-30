@@ -1,3 +1,4 @@
+import {chatBus,remote,rpc} from "./online";
 import {folders,folderTabs,relief} from "./folderIcons";
 import {clay} from "./clay";
 import type {Service} from "./plaza";
@@ -307,7 +308,8 @@ export class GameUI {
     const message:ChatEntry={name,text,room:this.room,own};
     if(this.room==="귓속말")message.to=this.recipient;
     if(this.room==="팸채팅")message.family=this.family;
-    if(own)this.bus?.postMessage({...message,own:false});
+    if(own&&remote.active)void rpc("say",{room_name:this.room,body_text:text,recipient_name:message.to??null}).catch(()=>this.toast("메시지를 보내지 못했어요."));
+    else if(own)this.bus?.postMessage({...message,own:false});
     this.receive(message);
   }
   announce(text:string){
@@ -376,7 +378,8 @@ export class GameUI {
   private city="";
   setProfile(nickname:string,city:string,province:string){
 
-    if(typeof BroadcastChannel!=="undefined"){
+    if(remote.active)chatBus(m=>this.receive(m));
+    else if(typeof BroadcastChannel!=="undefined"){
       this.announcements?.close();
       this.announcements=new BroadcastChannel("ajit.preview.announcements");
       this.announcements.onmessage=e=>this.receive(e.data);

@@ -37,11 +37,15 @@ export function personalize(host:HTMLElement,w:Wardrobe,save:()=>void){
   const form=document.createElement("div");
   form.className="look-pickers";
   for(const key of ["skin","face"] as const){
-    const list=key==="skin"?looks[5].slice(1):faceNames;
+    const list=key==="skin"?["살구","꿀빛","구리빛","밤색"]:faceNames;
     const select=document.createElement("select");
     list.forEach((name,i)=>select.add(new Option(name,String(i))));
     select.value=String(w[key]??0);
-    select.onchange=()=>{w[key]=+select.value;save()};
+    if(key==="skin"){
+      const info=document.createElement("small");info.textContent="피부색은 상점의 '피부색 변경권'으로 변경할 수 있어요.";
+      select.disabled=true;host.querySelector("h3")!.after(info);
+    }
+    select.onchange=()=>{if(key==="skin")return;w[key]=+select.value;save()};
     const label=document.createElement("label");
     label.textContent=key==="skin"?"피부 톤":"표정";
     label.append(select);form.append(label);

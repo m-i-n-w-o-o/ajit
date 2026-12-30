@@ -1,25 +1,57 @@
+import {answer} from "../../supabase/functions/_shared/answers.ts";
+import {db,remote} from "./online";
+const account=()=>localStorage.getItem("ajit.phase1.session")??"";
+export function panel(title:string,text:string){
+  const d=document.createElement("dialog");d.className="beta-dialog";
+  const h=document.createElement("h2"),p=document.createElement("p"),foot=document.createElement("footer");
+  h.textContent=title;p.textContent=text;d.append(h,p,foot);
+  document.body.append(d);d.onclose=()=>d.remove();d.showModal();
+  function button(label:string,action=()=>d.close()){
+    const b=document.createElement("button");b.textContent=label;b.onclick=action;foot.append(b);return b;
+  }
+  return {d,p,button,foot};
+}
+export function welcome(id:string){
+  const hide="ajit.beta."+id,guide="ajit.guide."+id;
+  function intro(){
+    if(localStorage.getItem(guide))return;
+    const {button,d}=panel("마을 도우미","@아지트 로 물어보거나 마을 로봇 도우미를 눌러 보세요!");
+    const ex=document.createElement("p");ex.textContent="예) @아지트 면허시험장 · @아지트 상점";d.querySelector("p")!.after(ex);
+    button("닫기");localStorage.setItem(guide,"1");
+  }
+  if(localStorage.getItem(hide))return intro();
+  const {button,d}=panel("베타 테스트 안내","클린 리셋 온라인 베타 중 · 정식 출시 전 데이터 초기화 가능 · 버그 제보 환영");
+  d.onclose=()=>{d.remove();intro()};
+  button("다시 보지 않기",()=>{localStorage.setItem(hide,"1");d.close()});button("확인");
+}
+export function tutorial(question=""){
+  const key="ajit.greet."+account(),first=!question&&!localStorage.getItem(key);
+  const {d,p,button,foot}=panel("[AI 안내원]",first?"채팅창에 '@아지트'라고 입력해도 언제든 물어볼 수 있어요!":"어떤 내용이 궁금하세요?");
+  if(first)localStorage.setItem(key,"1");
+  const input=document.createElement("input"),form=document.createElement("form"),img=document.createElement("img");
+  input.maxLength=120;input.placeholder="마을에 대해 질문하기";img.hidden=true;img.alt="";
+  const ask=document.createElement("button");ask.textContent="질문";form.append(input,ask);foot.before(img,form);
+  async function show(raw:string){
+    const q=raw.trim().slice(0,120);
+    let a=answer(q);
+    if(remote.active&&!a.image&&a.text.startsWith("면허시험장")){
+      ask.disabled=true;
+      try{
+        const {data}=await db.functions.invoke("user-ai",{body:{question:q},signal:AbortSignal.timeout(4500)});
+        if(data?.text)a=data;
+      }catch{/* offline guide */}finally{ask.disabled=false}
+    }
+    p.textContent=a.text;img.hidden=!a.image;
+    if(a.image)img.src=new URL("assets/guide/"+a.image+".svg",document.baseURI).href;
+    input.value="";
+  }
+  form.onsubmit=e=>{e.preventDefault();void show(input.value)};
+  for(const name of ["면허시험장","상점","채굴","거래"])button(name,()=>void show(name));
+  button("닫기");
+  if(question)void show(question);
+}
 import * as T from "three";
 import type {Person} from "./market";
-const guide=new URL("assets/guide/",document.baseURI);
-export async function tutorial(){
-  const help:{title:string;summary:string;image:string;loop:number}[]=await fetch(new URL("guide-v1.json",guide)).then(r=>r.json());
-  const d=document.createElement("dialog");d.id="guide";
-  document.body.append(d);d.onclose=()=>d.remove();
-  const draw=(page:number)=>{
-    d.innerHTML="<strong>[AI 안내원]</strong><p>"+(page===-2?"안내가 필요하신가요?":page<0?"어떤 내용이 궁금하세요?":help[page].summary)+"</p>";
-    if(page>=0){
-      const img=document.createElement("img");
-      img.alt=help[page].title;img.src=new URL(help[page].image,guide).href;
-      d.append(img);
-    }
-    const labels=page===-2?["예","아니오"]:page===-1?[...help.map(v=>v.title),"닫기"]:["다른 안내","닫기"];
-    labels.forEach((name,i)=>{
-      const b=document.createElement("button");d.append(b);b.textContent=name;
-      b.onclick=()=>i===labels.length-1?d.close():draw(page===-1?i:-1);
-    });
-  };
-  draw(-2);d.showModal();
-}
 export function tag(root:T.Object3D,p:Person|undefined,show:boolean[]){
   const lines=p?[p.name,p.family,p.store].filter((v,i)=>v&&show[i]):["[AI 안내원]"];
   const key=JSON.stringify(lines);
@@ -34,5 +66,5 @@ export function tag(root:T.Object3D,p:Person|undefined,show:boolean[]){
   lines.forEach((l,i)=>{ctx.fillStyle=["#fffbea","#c8ffd5","#ffdf99"][i];ctx.strokeText(l!,256,52+i*68,490);ctx.fillText(l!,256,52+i*68,490)});
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
   const sprite=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,toneMapped:false}));
-  sprite.name="nameplate";sprite.position.y=2.36+.16*lines.length;sprite.scale.set(2.6,.34*lines.length,1);root.add(sprite);
+  sprite.name="nameplate";sprite.position.y=p?2.36+.16*lines.length:1.72;sprite.scale.set(2.6,.34*lines.length,1);root.add(sprite);
 }
