@@ -27,7 +27,9 @@ export class Onboarding{
   constructor(private enterWorld:(profile:Profile)=>void){
     this.root.id="arrival";this.root.dataset.stage="loading";
     this.root.innerHTML=`
-      <div class="splash"><img class="arrival-art" src="${art}" alt="아지트"></div>
+      <div class="splash"><img class="arrival-art" src="${art}" alt="">
+        <div class="splash-title"><strong>아지트</strong>내가 짓는 우리 동네 아지트</div>
+      </div>
       <section class="load-status"><span id="percent">0%</span><div role="progressbar"><i></i></div></section>
       <section class="beta-card login213">
         <h1>시작하기</h1>
@@ -149,7 +151,17 @@ export class Onboarding{
     if(profile){saveState(this.id,{profile});this.enter(profile);return}
     this.get("#preview213").hidden=true;
     if(!available("register")){
-      this.root.dataset.stage="login";this.error("새 캐릭터 생성은 서버 업데이트 후 가능해요. 기존 계정으로 로그인해 주세요.");
+      this.error("");
+      const card=this.get(".login213");
+      card.classList.add("registration-wait");
+      card.innerHTML=`
+        <h1>로그인 완료</h1>
+        <p role="status">서버 업데이트 확인이 필요해 새 캐릭터 생성이 잠시 중단됐어요. 잠시 후 다시 확인해 주세요.</p>
+        <button id="retry-registration">다시 확인</button>
+        <button id="switch-account">다른 계정으로 로그인</button>`;
+      this.get("#retry-registration").onclick=()=>location.reload();
+      this.get("#switch-account").onclick=()=>void this.signOut().catch(e=>this.error(e));
+      this.root.dataset.stage="login";
       return;
     }
     this.studio=new Studio(this.get<HTMLCanvasElement>(".studio213 canvas"));
