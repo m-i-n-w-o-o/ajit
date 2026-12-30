@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아이템 관리 도감 · 아지트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ede9df;color:#443c31;font:14px/1.45 system-ui,sans-serif}main{width:min(1140px,96%);margin:22px auto}header,.tools,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{margin:0 4px 18px}h1{font-size:26px;letter-spacing:-1px;margin:0}p{margin:4px 0;color:#655f52}small{color:#766a53}header>div{margin-right:auto}
+button,select,input[type=search],label{font:inherit;padding:9px 14px;background:linear-gradient(#fffcf7,#f4eee0);color:inherit;border:2px solid #fffcf5;border-radius:14px;box-shadow:0 3px 6px #46362114}
+button,label,select,input[type=checkbox]{cursor:pointer}button:hover,label:hover{background:#e1ebd8}
+#save{background:linear-gradient(#788c6a,#536749);color:white;font-weight:700;padding-inline:26px}
+article{background:#f6f0e3;border:6px solid #fbf7ed;border-radius:26px;box-shadow:inset 0 3px 3px white,inset 0 -6px 10px #84735830,0 16px 34px #3a342829;overflow:hidden}
+.tools,.bar{padding:12px 16px}.bar{padding-top:0}#search{flex:1;min-width:130px;background:#fffdf7}
+output{margin-left:auto;font-weight:bold;color:#566f49}section{overflow:auto;max-height:65dvh}
+table{border-collapse:separate;border-spacing:0;text-align:center;width:100%;min-width:640px}
+th{position:sticky;top:0;color:white;background:#5e7255;padding:10px 4px;z-index:1}th:first-child,td:first-child{text-align:left;padding-left:20px}
+td{border-bottom:1px solid #e2dacb;padding:7px 3px}tbody tr:hover{background:#e7ebdc}
+input[type=checkbox]{accent-color:#607653;width:19px;height:19px;vertical-align:middle}
+th input{accent-color:#aa5e35}td small{display:block;font-family:monospace}
+@media(max-height:500px){main{margin:5px auto}header{margin-bottom:6px}header p{display:none}.tools,.bar{padding:4px 10px}section{max-height:56dvh}}
+@media(max-width:600px){table{min-width:0;table-layout:fixed;font-size:11px}th:first-child,td:first-child{width:35%;padding-left:7px}td small{font-size:10px}th,td{padding:6px 0}th:nth-child(2),td:nth-child(2){display:none}thead input[type=checkbox]{display:block;margin:4px auto}th{font-size:10px;white-space:nowrap}td:first-child::after{content:attr(data-category);color:#716552}#search{min-width:100px}.tools,.bar{padding:8px}#count{font-size:11px}button,label,select,input[type=search]{padding:8px;font-size:13px}}
+</style>
+  <script type="module" crossorigin src="/ajit/preview/v3-phase1/assets/item-manager-BHmXwwAQ.js"></script>
+  <link rel="modulepreload" crossorigin href="/ajit/preview/v3-phase1/assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="modulepreload" crossorigin href="/ajit/preview/v3-phase1/assets/itemDistribution-Bf1Cgq2S.js">
+</head>
+<body><main><header><div><h1>아지트 · 아이템 관리 도감</h1><p>저장하면 이 브라우저의 미리보기에 반영돼요. 기존 보유품은 유지됩니다.</p></div>
+<button id="export">JSON 내보내기</button><label for="import">JSON 불러오기</label><input hidden type="file" id="import" accept=".json"><button id="save">저장</button></header>
+<article><div class="tools"><select id="category" aria-label="카테고리"><option value="">전체 카테고리</option></select>
+<input id="search" type="search" placeholder="아이템 이름 또는 ID 검색"><strong id="count"></strong></div>
+<div class="bar"><button id="all">전체 선택</button><button id="none">전체 해제</button><button id="reset">기본값</button><small>현재 검색 결과에만 적용</small><output></output></div>
+<section><table><thead><tr><th>아이템</th><th>분류</th></tr></thead><tbody></tbody></table></section></article>
+<p>여러 출처를 함께 선택할 수 있어요. 미선택은 신규 지급 중단입니다. 채굴에는 필드 채집이 포함되며 행운상자 교환은 상점에 속합니다. 운영자 전용 장비의 권한 제한은 유지됩니다.</p>
+</main></body></html>
