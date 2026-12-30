@@ -1283,6 +1283,7 @@ button{ -webkit-user-select:none; user-select:none; }
     requestAnimationFrame(function () {
       if (bubble.hidden) return;
       positionBubble(sender);
+      dismissOverlappingBubbles(sender);
     });
     setTimeout(function () {
       if (bubble.hidden || !bubble.classList.contains('show')) return;
