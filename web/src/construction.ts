@@ -1,3 +1,4 @@
+import {bridgeAim,bridgeSupported,bridgeMatrix,bridgeBox,roadWarning} from "./bridge";
 import {brickIcon} from "./clay";
 import {sound} from "./sound";
 import * as T from "three";
@@ -52,6 +53,7 @@ export class Construction {
   private target=-1;
   private hit=-1;
   private kind=bricks[0];
+  private linking=false;
   private rotated=false;
   private armed=false;
   private mode:"place"|"replace"|"remove"="place";
@@ -106,7 +108,7 @@ export class Construction {
       this.index.set(id,i);
       eachTile(id,key=>this.tiles.set(key,id));
     });
-    this.refresh();
+    this.linking=false;this.target=this.hit=-1;this.refresh();
   }
   private hide(){
     this.mode="place";this.status="";
@@ -127,6 +129,18 @@ export class Construction {
     this.marker.hidden=false;
     this.ray.setFromCamera(aim,camera);
     const ray=this.ray.ray;
+    const link=this.family.bridge;
+    const span=link&&bridgeAim(ray,link);
+    if(span&&link){
+      const {target,hit}=span;
+      if(this.linking&&!first&&target===this.target&&hit===this.hit)return;
+      this.linking=true;this.target=target;this.hit=hit;
+      this.status=target<0?"최고 높이에 도달했어요":bridgeBox(target,0,0).level<32?roadWarning:
+        !this.family.roofsReady?"양쪽 건물의 1층을 먼저 완성하세요":
+        !bridgeSupported(target,link.tiles,true)?"지붕 가장자리부터 이어서 쌓으세요":"";
+      this.refresh();return;
+    }
+    if(this.linking){this.linking=false;this.target=this.hit=-1;this.status=""}
     ray.origin.sub(new T.Vector3(plot.x,floorY,plot.z)).divide(size).add(new T.Vector3(FINE_X/2,0,FINE_Z/2));
     ray.direction.divide(size).normalize();
     this.lastView={camera,player};
@@ -156,13 +170,15 @@ export class Construction {
     this.world.house.showRoof(!visible);
     const replacing=this.mode!=="place";
     const turn=this.bar.querySelector<HTMLButtonElement>("[data-op=turn]")!;
-    turn.disabled=replacing;turn.setAttribute("aria-pressed",String(this.rotated));
+    turn.disabled=replacing||this.linking;turn.setAttribute("aria-pressed",String(this.rotated));
     const preview=replacing?this.hit:this.target;
     this.ghost.visible=visible&&preview>=0;
     if(!visible||!plot)return;
     if(this.ghost.visible){
       this.ghost.geometry=this.world.brickMeshes.get(this.kind)!.geometry;
-      this.ghost.matrix.makeTranslation(plot.x,0,plot.z).multiply(snapped(preview));
+      const link=this.family.bridge;
+      if(this.linking&&link)this.ghost.matrix.copy(bridgeMatrix(bridgeBox(preview,link.x,link.z)));
+      else this.ghost.matrix.makeTranslation(plot.x,0,plot.z).multiply(snapped(preview));
       if(replacing)this.ghost.matrix.scale(new T.Vector3(1.04,1.04,1.04));
       this.ghost.matrixWorldNeedsUpdate=true;
     }
@@ -188,6 +204,7 @@ export class Construction {
     }
     if(this.status)return this.status;
     if(this.target<0)return "바닥이나 벽돌을 조준하세요";
+    if(this.linking)return this.armed?"연결부 · 탭하여 쌓기":"벽돌을 선택하세요";
     if(!supported(this.target,this.tiles))return "바로 아래에 벽돌이 필요해요";
     return this.armed?(1+footprint(this.target).y)+"단 · 탭하여 쌓기":"벽돌을 선택하세요";
   }
@@ -198,12 +215,32 @@ export class Construction {
     const s=this.family.state;
     const id=op==="place"?this.target:this.hit,i=this.index.get(id);
     if(!this.family.ownsPlot()||s.plot!==this.plot||!this.bar.classList.contains("open"))return;
+    if(this.linking){
+      const link=this.family.bridge;
+      if(!link||id<0||!this.family.canBuild||!this.family.bridgeOwned())return this.inventory.notify("합병 상태와 건축 위치를 확인하세요");
+      const tiles=link.tiles,exists=Object.hasOwn(tiles,id);
+      if((op==="place")===exists||!bridgeSupported(id,tiles,this.family.roofsReady))
+        return this.inventory.notify(this.status||"지지되는 연결부를 조준하세요");
+      if(op==="remove"){
+        const copy={...tiles};delete copy[id];
+        if(Object.keys(copy).some(v=>!bridgeSupported(+v,copy,true)))return this.inventory.notify("연결된 벽돌부터 삭제하세요");
+        delete tiles[id];
+      }else{
+        const next=bricks.indexOf(this.kind);
+        if(tiles[id]===next)return this.inventory.notify("다른 재료를 선택하세요");
+        if(!this.inventory.consume(this.kind))return this.inventory.notify("가방의 재료를 확인하세요");
+        tiles[id]=next;sound.effect(this.kind);
+      }
+      this.family.save();return;
+    }
     if(op==="place"){
       if(footprint(id).y>=32*(this.family.floors+1))return this.inventory.notify("아래층 외벽 32단을 먼저 완성하세요");
       if(!this.ghost.visible||!supported(id,this.tiles)||i!==undefined||this.status)
         return this.inventory.notify(this.status||"쌓을 수 없는 칸이에요");
     }else if(i===undefined)return this.inventory.notify(this.prompt());
     if(op==="remove"&&i!==undefined){
+      const link=this.family.bridge;
+      if(link&&Object.keys(link.tiles).length&&footprint(id).y<32)return this.inventory.notify("연결부를 먼저 철거하세요");
       const above=new Set<number>();
       eachTile(id,key=>{
         const upper=this.tiles.get(key+FINE_X*FINE_Z);

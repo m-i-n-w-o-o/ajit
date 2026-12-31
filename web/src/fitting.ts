@@ -102,7 +102,7 @@ export class FittingRoom {
 
   async show(id:number,state:Wardrobe,money:number,accept:()=>void,free=false){
     await this.doll.ready;
-    const item={...samples[id],price:free?0:samples[id].price},next=wardrobe(state),owned=next.owned.includes(id);
+    const item=samples[id],next=wardrobe(state),owned=next.owned.includes(id);
     const active=next.equipped[item.slot]&&next.selected[item.slot]===id;
     next.selected[item.slot]=id;next.equipped[item.slot]=true;
     this.doll.mount(item.slot===6?item.style:undefined);
@@ -113,7 +113,7 @@ export class FittingRoom {
     d.innerHTML=`<div class="model" aria-label="좌우로 드래그해 회전"></div><section>
       <button class="dismiss" aria-label="닫기">×</button><small class="folder-title">미리 착용 · 좌우로 회전</small>
       <h2>${item.name}</h2><p>${item.option}</p><strong>${won(item.price)}</strong>
-      ${owned?"<p>보유 중</p>":`<h3>구매하시겠습니까?</h3><p>구매 후 잔액　${won(money-item.price)}</p>`}
+      ${owned?"<p>보유 중</p>":`<h3>구매하시겠습니까?</h3><p>${free?"운영자 · 결제 없음 · 잔액 그대로 ":"구매 후 잔액 "}${won(free?money:money-item.price)}</p>`}
       <footer><button>취소</button><button class="accept">${owned?(active?"해제":"장착"):"구매"}</button></footer></section>`;
     d.querySelectorAll("button:not(.accept)").forEach(b=>b.addEventListener("click",()=>d.close()));
     d.querySelector(".accept")!.addEventListener("click",()=>{d.close();accept()},{once:true});

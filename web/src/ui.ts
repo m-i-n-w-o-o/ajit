@@ -38,7 +38,7 @@ export class GameUI {
   private readonly handlers: UIHandlers;
   private snapshot!:GameSnapshot;
   private current="";
-  private category=0;
+  category=0;
   private selected=-1;
   private toastTimer = 0;
   private speechTimer = 0;

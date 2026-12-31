@@ -3,12 +3,14 @@ import type {AjitWorld} from "./world";
 
 // Shared with the street atlas. The paved plaza is a pedestrian zone.
 export const rings=[52,80,111];
-export function road(x:number,z:number){
+type Lane={x:number;z:number};
+export function road(x:number,z:number,links:Lane[]=[]){
   const r=Math.max(Math.abs(x),Math.abs(z));
-  return r<=40||Math.min(Math.abs(x),Math.abs(z))<=3||
+  return links.some(p=>Math.abs(x-p.x)<=1.5&&Math.abs(z-p.z)<=14)||r<=40||Math.min(Math.abs(x),Math.abs(z))<=3||
     rings.some(edge=>Math.abs(r-edge)<=(edge===111?1:3));
 }
 export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3,exact=false){
+  const links=world.plots.filter(p=>p.plotGroupId&&p.plotGroupId!==p.id).map(p=>({x:p.x-9,z:p.z}));
   const limit=world.limit,size=limit*2+1,total=size*size;
   const id=(x:number,z:number)=>(z+limit)*size+x+limit;
   const point=(i:number)=>new Vector3(i%size-limit,0,Math.floor(i/size)-limit);
@@ -39,14 +41,14 @@ export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3,exact=f
     for(const j of [i+1,i-1,i+size,i-size]){
       if(prev[j]!==-1)continue;
       const q=point(j);
-      if(Math.abs(q.x-p.x)>1||lanes&&!road(q.x,q.z)||!open(j)||!safe((p.x+q.x)/2,(p.z+q.z)/2))continue;
+      if(Math.abs(q.x-p.x)>1||lanes&&!road(q.x,q.z,links)||!open(j)||!safe((p.x+q.x)/2,(p.z+q.z)/2))continue;
       prev[j]=i;queue.push(j);
     }
   };
   let first=-1;
   for(let k=0;k<queue.length;k++){
     const i=queue[k],p=point(i);
-    if(road(p.x,p.z)){first=i;break}
+    if(road(p.x,p.z,links)){first=i;break}
     next(i,false);
   }
   if(first<0)return [];
@@ -74,7 +76,7 @@ export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3,exact=f
     const n=Math.max(1,Math.ceil(a.distanceTo(b)/.12));
     for(let i=0;i<=n;i++){
       const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
-      if(!road(x,z)||!safe(x,z))return false;
+      if(!road(x,z,links)||!safe(x,z))return false;
     }
     return true;
   };

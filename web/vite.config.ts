@@ -4,12 +4,14 @@ import { defineConfig } from "vite";
 
 // Stable across CI, Capacitor and Pages builds of the same sources.
 const hash=createHash("sha256");
-for(const file of ["index.html","package-lock.json","vite.config.ts",...readdirSync("src").sort().map(f=>"src/"+f)])
+for(const file of ["release.json","index.html","package-lock.json","vite.config.ts",...readdirSync("src").sort().map(f=>"src/"+f)])
   hash.update(readFileSync(file));
+const metadata=JSON.parse(readFileSync("release.json","utf8"));
+if(!Number.isSafeInteger(metadata.build)||metadata.build<1)throw Error("Invalid release build");
 const release={
   bundle:hash.digest("hex").slice(0,10),version:"1.0",
   minimumBuild:{ios:"1",android:"1"},
-  notes:"클레이 화면과 소리 설정, 자유 높이 건축, 채널별 이어하기가 추가됐어요."
+  build:metadata.build,notes:metadata.notes
 };
 
 export default defineConfig(({ mode }) => ({

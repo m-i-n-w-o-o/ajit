@@ -131,8 +131,8 @@ export async function loadProfile(id:string):Promise<Profile|undefined>{
   const cache=readState(id).profile;
   const gear=wardrobe({...row.equipped,...row.appearance,owned:row.items.filter((v:any)=>v.item_id.startsWith("i:")).map((v:any)=>+v.item_id.slice(2))});
   return {province:"경기도",city:"수원시",nickname:row.nickname,gender:row.appearance.gender,xp:row.xp,
-    serverId:channel,location:cache?.location,money:row.money,skinTickets:row.tickets,wardrobe:gear,
-    collection:{...cache?.collection,seen:cache?.collection?.seen??[],friends:cache?.collection?.friends??[],boxes:serverBoxes(row.items)},pack:row.pack,bank:row.bank,nameChanges:row.name_changes,hasMotorcycleLicense:row.has_motorcycle_license};
+    serverId:channel,location:cache?.location,money:row.money,skinTickets:row.tickets,ropes:row.items.find((i:{item_id:string})=>i.item_id==="s:rope")?.qty??0,wardrobe:gear,
+    collection:{...cache?.collection,seen:cache?.collection?.seen??[],friends:cache?.collection?.friends??[],boxes:serverBoxes(row.items)},pack:row.pack,bank:row.bank,nameChanges:row.name_changes,hasMotorcycleLicense:remote.admin||row.has_motorcycle_license};
 }
 export async function register(p:Profile){
   if(!remote.active)return;

@@ -1,5 +1,5 @@
 import {points,records,gmOnly} from "./classification";
-import {samples,operatorIds,slots} from "./gear";
+import {samples,operatorIds,slots,shopName} from "./gear";
 import {enabled} from "./itemDistribution";
 export * from "./gear";
 export const direct=(id:number)=>isAdmin()||enabled("i:"+id,"shop");
@@ -21,10 +21,10 @@ export function wardrobe(saved?:Wardrobe):Wardrobe{
 export function displayRack({owned,selected,equipped}:Wardrobe,category:number){
   if(category===4)return '<section id="appearance-shop"></section>';
   const card=(id:number)=>{
-    const {slot,name,price,option}=samples[id];
+    const {slot,price,option}=samples[id],name=shopName(id);
     const active=selected[slot]===id&&equipped[slot];
-    const label=active?"해제":owned.includes(id)?"장착":isAdmin()?"무료":price.toLocaleString("ko-KR")+"원";
-    return `<button data-sample="${id}" aria-pressed="${active}" title="${name} · ${option}" aria-label="${name} · ${option} · ${label}"><img data-thumb="${id}" alt=""><span class="price">${label}</span></button>`;
+    const label=price.toLocaleString("ko-KR")+"원";
+    return `<button data-sample="${id}" aria-pressed="${active}" title="${name} · ${option}" aria-label="${name} · ${option} · ${label} ${active?"해제":owned.includes(id)?"장착":"구매"}"><strong class="shop-name">${name}</strong><img data-thumb="${id}" alt=""><span class="price">${label}</span></button>`;
   };
   const groups=[[10,3,4,9,5],[2],[1,11,0,7,8],[6]];
 

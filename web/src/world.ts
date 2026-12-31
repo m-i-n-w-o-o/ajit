@@ -1,3 +1,4 @@
+import {passable} from "./bridge";
 import {facing,rotate,clearance,seats,sites,pads,gardenRows,gardenX} from "./frontage";
 import {rings} from "./navigation";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -54,7 +55,7 @@ export class AjitWorld {
   blocked(x:number,z:number,y=0,r=.34){
     if(Math.abs(x)>this.limit||Math.abs(z)>this.limit)return true;
     return this.obstacles.some(b=>{
-      if((b.bottom!==undefined&&b.bottom>y+2.1)||(b.node&&!b.node.visible)||(b.top!==undefined&&y>=b.top-.06))return false;
+      if(passable(b,y)||(b.node&&!b.node.visible))return false;
       const local=b.yaw?rotate(x-b.x,z-b.z,-b.yaw):null;
       const dx=Math.abs(local?.x??x-b.x),dz=Math.abs(local?.z??z-b.z);
       return b.circle?dx*dx+dz*dz<(b.w+r)**2:dx<b.w+r&&dz<b.d+r;
@@ -818,11 +819,13 @@ export class AjitWorld {
     }
     this.dust.instanceMatrix.needsUpdate=true;
   }
+  readonly connection=new THREE.Group();
   readonly lots=new THREE.Group()
   syncLots(f:import("./family").Family){
     this.scene.add(this.lots);
+    if(!this.connection.parent)this.scene.add(this.connection);
     for(let i=this.obstacles.length-1;i>=0;i--)if(this.obstacles[i].lot)this.obstacles.splice(i,1);
-    syncLots(this.lots,this.plots,f,this.brickMeshes,b=>this.obstacles.push({...b,lot:true}));
+    syncLots(this.lots,this.plots,f,this.brickMeshes,b=>this.obstacles.push({...b,lot:true}),this.connection);
   }
   paintPlot(plot:Plot,name:string){
     const pad=this.plotMeshes.get(plot.id)!;

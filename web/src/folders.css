@@ -232,3 +232,20 @@ body #fam.indexed section button[data-fam=me] svg:first-child{width:42px;height:
 #reconnect{width:min(90vw,420px);padding:24px;word-break:keep-all;text-wrap:balance;text-align:center;color:#483e2d;font-weight:700;line-height:1.6}
 #reconnect::backdrop{background:#26282088;backdrop-filter:blur(4px)}
 #reconnect button{border-radius:16px;padding:10px 24px;background:var(--moss);color:white;border:0}
+
+#overlay #panel .rack button[data-sample],#overlay #panel #supplies .stock button[data-do]{
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  justify-items:center;align-items:center;gap:2px;min-width:0;height:clamp(124px,36dvh,160px)
+}
+#overlay #panel .shop-name{display:block;white-space:normal;word-break:keep-all;font-size:clamp(11px,1.55vw,14px);line-height:1.15;text-align:center;max-width:100%}
+#overlay #panel .license-status{display:block;margin:4px 0 8px;color:#445c37;font-weight:bold}
+#overlay #panel #supplies .stock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#overlay #panel #supplies .stock h3{grid-column:1/-1}
+#overlay #panel #supplies .stock button[data-do]{width:100%;font-size:12px;height:108px;padding:5px}
+#overlay #panel #supplies .stock button img{height:100%;width:100%;object-fit:contain;min-height:0}
+#overlay #panel :is(#skin-ticket,#supplies .buy-rope,#supplies button[data-item-key]){
+  display:grid;justify-items:center;align-items:center;grid-template-rows:auto 62px auto;gap:4px;
+  width:100%;height:auto;padding:9px;color:#493d2e;background:var(--linen);box-shadow:var(--tile);border-radius:16px
+}
+#skin-ticket .tone-sample{width:82px;height:42px;border-radius:25px;background:linear-gradient(115deg,#ffeada 33%,#e9ac7a 33% 66%,#995e40 66%);box-shadow:var(--tile)}
+#supplies button[data-item-key] img{height:60px;width:60px;object-fit:contain}

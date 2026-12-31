@@ -69,6 +69,12 @@ const handlers: UIHandlers = {
   onEstate:()=>game?.family.estate(),
   onExchange:page=>game?.market.open(page),
   onShop:host=>{
+    if(game&&host.querySelector(".rack")&&ui.category===3){
+      const license=document.createElement("small");
+      license.className="license-status";
+      license.textContent="2종 소형 면허 · "+(game.hasMotorcycleLicense?"취득 완료":"미취득");
+      host.querySelector(".rack")!.before(license);
+    }
     const beauty=host.querySelector<HTMLElement>("#appearance-shop");
     if(beauty&&game)game.skinShop(beauty);
     const skin=host.querySelector<HTMLButtonElement>("[data-use-skin]");
@@ -137,7 +143,7 @@ class AjitGame {
   private activeTool = "호미";
   private readonly map:TownMap;
   private flying=false;
-  private hasMotorcycleLicense=false;
+  hasMotorcycleLicense=false;
   private motorSpeed=0;
   private mounted=false;
   private get vehicle(){
@@ -205,7 +211,7 @@ class AjitGame {
     if(!this.canVisit("shop",false))return "상점에 가까이 가야 이용할 수 있어요.";
     if(isAdmin())return available("adminShop")?"":"무료 구매는 상점 서버 업데이트 후 이용할 수 있어요.";
     if(!direct(id))return "상점 직판 상품이 아니에요. 도감에서 획득처를 확인하세요.";
-    if(item.slot===6&&!licensed(item.style,this.hasMotorcycleLicense))return "오토바이 면허를 먼저 취득하세요.";
+    if(item.slot===6&&!licensed(item.style,this.hasMotorcycleLicense||isAdmin()))return "오토바이 면허를 먼저 취득하세요.";
     return "";
   }
 
@@ -514,7 +520,7 @@ class AjitGame {
   start(profile:Profile):void{
     const {nickname,gender,city,xp,location}=profile;
     configureRole(remote.active&&remote.admin);this.player.setOperator(isAdmin());this.skinTickets=profile.skinTickets??0;
-    this.hasMotorcycleLicense=profile.hasMotorcycleLicense===true;
+    this.hasMotorcycleLicense=isAdmin()||profile.hasMotorcycleLicense===true;
     this.ropes=profile.ropes??0;this.wear=profile.ropeWear??0;
     this.work.stock=profile.furnishings??[];
     this.scene.add(this.rope);
@@ -617,8 +623,9 @@ class AjitGame {
           const row=(event instanceof CustomEvent?event.detail:null)??await rpc("my_profile");
           if(request!==revision)return;
           this.collection.boxes=serverBoxes(row.items);
+          this.ropes=row.items.find((i:{item_id:string})=>i.item_id==="s:rope")?.qty??0;
           this.bank.splice(0,this.bank.length,...row.bank);
-          this.money=row.money;this.hasMotorcycleLicense=row.has_motorcycle_license;this.skinTickets=row.tickets;
+          this.money=row.money;this.hasMotorcycleLicense=isAdmin()||row.has_motorcycle_license;this.skinTickets=row.tickets;
           this.pack.splice(0,this.pack.length,...row.pack);
           this.outfit.owned=row.items.filter((i:{item_id:string})=>i.item_id.startsWith("i:")).flatMap((v:{qty:number;item_id:string})=>Array(Math.min(v.qty,100)).fill(+v.item_id.slice(2)));
           this.outfit=wardrobe(this.outfit);
@@ -1097,7 +1104,7 @@ class AjitGame {
   private skinTickets=0;
   skinDialog(buy=false){
     if(!buy&&!this.skinTickets)return;
-    const {d,button,foot,p}=panel(skinChangeTicket.name,buy?"변경권 한 장을 "+won(isAdmin()?0:skinChangeTicket.price)+"에 구매할까요?":"적용하면 변경권 1장이 사용됩니다.");
+    const {d,button,foot,p}=panel(skinChangeTicket.name,buy?"변경권 한 장을 "+won(skinChangeTicket.price)+"에 구매할까요?":"적용하면 변경권 1장이 사용됩니다.");
     const pick=document.createElement("select");
     if(!buy){
       tones.forEach((name,i)=>pick.add(new Option(name,String(i))));
@@ -1123,7 +1130,7 @@ class AjitGame {
   }
   skinShop(host:HTMLElement){
     const skin=document.createElement("button");skin.id="skin-ticket";
-    skin.textContent="꾸미기·외형 · "+skinChangeTicket.name+" · "+won(isAdmin()?0:skinChangeTicket.price);
+    skin.innerHTML='<strong class="shop-name">'+skinChangeTicket.name+'</strong><span class="tone-sample" aria-hidden="true"></span><span>'+won(skinChangeTicket.price)+'</span>';
     skin.onclick=()=>this.skinDialog(true);host.prepend(skin);
   }
   extraShop(host:HTMLElement){
@@ -1134,20 +1141,39 @@ class AjitGame {
     for(const i of pool("shop",isAdmin())){
       const k=i.key;
       if(k.startsWith("i:")||k.startsWith("d:")||Object.hasOwn(goods,k)||["rope","family","rename"].includes(k))continue;
-      const b=document.createElement("button");b.textContent=i.name+" · "+won(isAdmin()?0:i.cost);b.dataset.itemKey=k;
-      b.onclick=()=>choose(i.name+" 1개 · "+won(isAdmin()?0:i.cost)+"에 구매할까요?",["취소","구매"],j=>{
+      const b=document.createElement("button");b.innerHTML='<strong class="shop-name">'+i.name+'</strong><img src="'+import.meta.env.BASE_URL+'thumbs/'+k.replaceAll(":","-")+'.webp" alt=""><span>'+won(i.cost)+'</span>';b.dataset.itemKey=k;
+      b.onclick=()=>choose(i.name+" 1개 · "+won(i.cost)+"에 구매할까요?",["취소","구매"],j=>{
         if(j!==1||!enabled(k,"shop")||!this.canVisit("shop"))return;
         if(!isAdmin()&&this.money<i.cost)return ui.toast("원화가 부족해요");
         this.receive(i);if(!isAdmin())this.money-=i.cost;this.applyGear();ui.toast(i.name+" 구매 완료");
       });host.append(b);
     }
   }
+  private async ropeAction(op:"buy"|"consume"){
+    try{
+      const row=await rpc("player_action",{op,sku:"s:rope"});
+      window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
+      return true;
+    }catch(e){
+      ui.toast((e as Error).message);
+      window.dispatchEvent(new Event("ajit:sync"));return false;
+    }
+  }
   ropeShop(host:HTMLElement){
     if(!enabled("rope","shop"))return;
     const b=document.createElement("button");b.className="buy-rope";
-    b.innerHTML='<span class="coil"></span>암벽 로프 · '+won(isAdmin()?0:2000)+'　보유 '+this.ropes;
-    b.onclick=()=>choose("암벽 로프 1개를 "+won(isAdmin()?0:2000)+"에 구매할까요?",["취소","구매"],i=>{
+    b.innerHTML='<strong class="shop-name">암벽 로프</strong><span class="coil"></span><span>'+won(2000)+' · 보유 '+this.ropes+'</span>';
+    b.onclick=()=>choose("암벽 로프 1개를 "+won(2000)+"에 구매할까요?",["취소","구매"],async i=>{
       if(i!==1||!enabled("rope","shop")||!this.canVisit("shop"))return;
+      if(remote.active){
+        if(b.disabled)return;
+        b.disabled=true;
+        if(await this.ropeAction("buy")){
+          b.lastElementChild!.textContent=won(2000)+" · 보유 "+this.ropes;
+          ui.toast("암벽 로프 구매 완료");
+        }
+        b.disabled=false;return;
+      }
       if(!isAdmin()&&this.money<2000)return ui.toast("원화가 부족해요");
       if(!isAdmin())this.money-=2000;this.ropes++;this.updateUI();
     });host.prepend(b);
@@ -1173,6 +1199,7 @@ class AjitGame {
     if(!this.miningNode)return false;
     if(this.tied){
       if(--this.wear<=0){
+        if(remote.active)void this.ropeAction("consume");
         this.ropes--;this.wear=this.ropes?10:0;
         if(!this.ropes){this.tied=this.rope.visible=false;ui.toast("로프가 소진됐어요. 일반 채굴로 전환해요.")}
       }
@@ -1342,6 +1369,7 @@ class AjitGame {
 
   private syncFamily(){
     const f=this.family;
+    f.reconcileBridge();
     if(f.plot)this.world.syncHouse(f.plot,f.state.wall,f.linked?.name??"",f.state.cells,f.state.legacyCount);
     else this.world.clearHouse();
     this.builtLevels=f.floors;
@@ -1401,6 +1429,9 @@ class AjitGame {
     // Transfer only objects that belong to this plot. Async world loads stay outside.
     this.borrowed=[this.world.plotMeshes.get(plot.id)!,this.world.plotSigns[plot.number-1],
       this.world.house.shell,this.world.joints,...this.world.brickMeshes.values(),this.player.root];
+    const other=this.family.neighbor;
+    if(other)this.borrowed.push(this.world.plotMeshes.get(other.id)!,this.world.plotSigns[other.number-1]);
+    this.borrowed.push(this.world.connection);
     this.buildScene.add(...this.borrowed);
     this.input.yaw=Math.atan2(x-plot.x,plot.z-z);
     this.eye.set(x,3.3,z);this.player.planning=true;this.route=undefined;
@@ -1430,7 +1461,7 @@ class AjitGame {
     const p=this.eye,s=Math.sin(input.yaw),c=Math.cos(input.yaw);
     const dx=-c*input.moveX+s*input.moveZ,dz=-s*input.moveX-c*input.moveZ;
     const {x,z}=p;
-    p.x=THREE.MathUtils.clamp(x+dx*dt*5,plot.x-11,plot.x+11);
+    p.x=THREE.MathUtils.clamp(x+dx*dt*5,(this.family.bridge?.a.x??plot.x)-11,(this.family.bridge?.b.x??plot.x)+11);
     p.z=THREE.MathUtils.clamp(z+dz*dt*5,plot.z-11,plot.z+11);
     p.y=THREE.MathUtils.clamp(p.y+this.lift*dt*6,floorY,MAX_BUILDING_HEIGHT+4);
     this.distanceMoved=0;
@@ -1503,7 +1534,7 @@ class AjitGame {
   }
   private askRappel(lot:Plot){
     this.edgeLock=this.doorPrompt=true;
-    choose("로프를 사용하여 1층으로 내려가시겠습니까?",["취소","내려가기"],i=>{
+    choose("로프를 사용하여 1층으로 내려가시겠습니까?",["취소","내려가기"],async i=>{
       this.doorPrompt=false;
       if(i!==1||!this.onRoof)return;
       if(!this.ropes)return ui.toast("상점에서 암벽 로프를 구매하세요.");
@@ -1512,7 +1543,10 @@ class AjitGame {
       const from=p.clone().setY(this.roofY);from[axis]=lot[axis]+sign*6.28;
       const to=this.world.safePosition(from.x,from.z,.13);
       if(to.distanceTo(from.clone().setY(to.y))>1)return ui.toast("다른 가장자리에서 내려가세요.");
-      this.ropes--;if(!this.ropes)this.wear=0;this.savePosition();
+      if(remote.active){
+        if(!await this.ropeAction("consume")||!this.onRoof)return;
+      }else this.ropes--;
+      if(!this.ropes)this.wear=0;this.savePosition();
       this.descent={from,to,time:0};this.ride(false);this.grounded=false;
       const hook=from.clone();hook[axis]-=sign*.47;
       this.rope.tie(hook,axis==="z"?0:Math.PI/2);

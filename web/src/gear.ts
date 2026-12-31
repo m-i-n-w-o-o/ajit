@@ -90,3 +90,13 @@ export function stats(w:Wardrobe){
   const value=(slot:number)=>w.equipped[slot]&&samples[w.selected[slot]]?.slot===slot?samples[w.selected[slot]]?.bonus??0:0;
   return statSlots.map(slot=>value(slot)+bonus);
 }
+
+// One category can contain three distinct pieces in the same set.
+export function shopName(id:number){
+  const item=samples[id];
+  const theme=item.number&&item.setId?themes[item.number-1]:
+    id>=377&&id<=392?themes[6+Math.floor((id-377)/2)]:undefined;
+  if(!theme)return item.name;
+  const part=["신발","상의","도구","모자","가방","날개","탈것","악세사리·장갑","악세사리·벨트","악세사리·목걸이","악세사리·안경","하의"][item.slot];
+  return theme+" "+part+" ("+(item.gender==="male"?"남":"여")+")";
+}

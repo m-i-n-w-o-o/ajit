@@ -1,3 +1,4 @@
+import {adjacent,pair,resolveMerge,type Merge} from "./bridge";
 import {countdown,departure,lockout} from "./membership";
 import {panel} from "./neighbours";
 import {town} from "./town";
@@ -36,7 +37,9 @@ export const stores:Store[]=[
 ].map(([name,couponTitle,discountText],i)=>({name,couponTitle,discountText,storeId:"local-"+i,qrPrefix:"AJIT-DEMO-"+i,consentStatus:"approved",storeType:"independent"}));
 
 type Coupon={id:string;issued:number;used:boolean};
+type Shell=Pick<FamilyState,"wall"|"cells"|"legacyCount"|"decor"|"finish">;
 export interface FamilyState {
+  merge?:Merge;annexes?:Record<string,Shell>;
   memberKeys?:Record<string,string>;ownerName?:string;levels?:Record<string,number>;
   decor?:import("./decor").Layout[];
   storedDecor?:number[];created?:boolean;warehouse?:number[];gridVersion?:number;settled?:number;net?:number;
@@ -91,7 +94,10 @@ export class Family {
   snapshot(plot:Plot):FamilyState|undefined{
     if(!plot.ownerId?.startsWith("ajit.phase1.fam."))return;
     const s=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
-    if(s)this.migrate(s);return s??undefined;
+    if(!s)return;
+    this.migrate(s);
+    if(s.plot!==plot.id)return {...s,plot:plot.id,wall:"",cells:undefined,decor:[],legacyCount:undefined,...s.annexes?.[plot.id]};
+    return s;
   }
   changeNickname(name:string){
     const old=this.nickname;
@@ -239,6 +245,41 @@ export class Family {
       }
     }
   }
+  get bridge(){
+    const s=this.state;
+    if(remote.active||!s.created||!s.merge||![s.merge.left,s.merge.right].includes(s.plot))return;
+    return resolveMerge(this.plots,s.merge);
+  }
+  bridgeOwned(){
+    const g=this.bridge;
+    return !!g&&[g.a,g.b].every(p=>localStorage.getItem(this.region+p.id)===p.ownerId);
+  }
+  get neighbor(){
+    const g=this.bridge;
+    return g&&(g.a===this.plot?g.b:g.a);
+  }
+  get roofsReady(){
+    const other=this.neighbor;
+    if(!other||!this.complete)return false;
+    const shell=this.state.annexes?.[other.id];
+    return !!shell&&finished(shell.cells??legacyCells(shell.wall.length))>0;
+  }
+  reconcileBridge(){
+    for(const p of this.plots)p.plotGroupId=p.id;
+    const g=this.bridge;
+    if(g){g.a.plotGroupId=g.b.plotGroupId=g.a.id;return}
+    if(this.state.merge&&!remote.active){
+      delete this.state.merge;
+      if(this.leader)localStorage.setItem(this.key,JSON.stringify(this.state));
+    }
+  }
+  private mergeControls(){
+    const p=this.plot;if(!p)return "";
+    if(this.bridge)return btn("split","합병 해제")+btn("switch-lot","다른 부지 건축 · "+this.neighbor!.number)+"<p>양쪽 1층 완공 후 천장부터 연결해요. 아래 길은 비워 둬요.</p>";
+    const options=this.plots.filter(q=>adjacent(p,q)&&q.ownerId===this.key);
+    return options.length?options.map(q=>btn("merge:"+q.id,"좌우 합병 · "+p.number+" + "+q.number)).join(""):
+      "<p>좌우 합병 · 같은 줄 18m 간격의 이웃 부지를 같은 팸이 소유해야 해요.</p>";
+  }
   get plot(){return this.plots.find(p=>p.id===this.state.plot)}
   isFinished(plot:Plot){
     if(!plot.ownerId?.startsWith("ajit.phase1.fam."))return false;
@@ -279,9 +320,10 @@ export class Family {
       const p=this.plot;
       if(!p||!this.ownsPlot())return;
       const owner=this.snapshot(p)!;
-      if(!owner.canBuild?.[this.nickname]||!owner.members.includes(this.nickname))return;
-      const {wall,cells,legacyCount,finish,warehouse,gridVersion,decor}=this.state;
-      localStorage.setItem(p.ownerId!,JSON.stringify(Object.assign(owner,{wall,cells,legacyCount,finish,warehouse,gridVersion,decor})));
+      if(!owner.canBuild?.[this.nickname]||!owner.members.includes(this.nickname)||owner.plot!==this.state.plot)return;
+      if(owner.merge?.left!==this.state.merge?.left||owner.merge?.right!==this.state.merge?.right)return;
+      const {wall,cells,legacyCount,finish,warehouse,gridVersion,decor,merge}=this.state;
+      localStorage.setItem(p.ownerId!,JSON.stringify(Object.assign(owner,{wall,cells,legacyCount,finish,warehouse,gridVersion,decor,merge})));
     }else localStorage.setItem(this.key,JSON.stringify(this.state));
     this.hooks.sync();
   }
@@ -443,6 +485,7 @@ export class Family {
       if(!s||(s.settled??0)>=c.round)continue;
       this.migrate(s);
       if(c.lost){
+        delete s.merge;delete s.annexes;
         for(const digit of s.wall)s.warehouse![+digit]++;
         const stock=s.storedDecor??=[];
         for(const floor of s.decor??[])for(const p of floor?.items??[])stock[p.id]=(stock[p.id]??0)+1;
@@ -578,7 +621,7 @@ export class Family {
       ${s.trade?"등록 상호명":"직접 팸명"} · ${s.approval?"승인 후 가입":"자유 가입"}
       <progress max="${BRICKS_PER_FLOOR}" value="${s.wall.length}"></progress>1층　${this.progress}<small>하루 375장 기준 한 달에 3층</small>
       <p>업체 · ${this.linked?.name??"미등록"}　간판 · ${this.linked?"노출":"없음"}</p></article>
-      <div>${this.storageInfo()}${btn("visit","부지 이동")}${btn("build","건설 진입")}</div>
+      <div>${this.mergeControls()}${this.storageInfo()}${btn("visit","부지 이동")}${btn("build","건설 진입")}</div>
       ${!this.complete&&TEMP_DEV_CONTROLS?btn("fill","[임시] 1층 완공 테스트"):""}
       ${btn("settings","팸 설정 · 가입 신청 "+s.requests.length+"건")}
       ${this.naming()}${btn("save","팸명 저장")}
@@ -600,6 +643,25 @@ export class Family {
     if(["join","create","buy"].includes(id)&&this.restricted())return;
     const s=this.state;
     this.remember();
+    if(id.startsWith("merge:")||id==="split"||id==="switch-lot"){
+      if(remote.active||!this.leader||!this.ownsPlot()||!this.plot)return;
+      this.occupancy();
+      if(id.startsWith("merge:")){
+        const other=this.plots.find(p=>p.id===id.slice(6));
+        if(!other||s.merge)return;
+        try{s.merge=pair(this.plot,other,this.key)}catch(e){return alert((e as Error).message)}
+      }else if(id==="split"){
+        if(!confirm("연결부의 벽돌을 제거하고 합병을 해제할까요?"))return;
+        delete s.merge;
+      }else{
+        const q=this.neighbor;if(!q||this.hooks.inside())return;
+        const {wall,cells,legacyCount,finish,decor}=s;
+        const shells=s.annexes??={};shells[s.plot]={wall,cells,legacyCount,finish,decor};
+        Object.assign(s,{wall:"",cells:undefined,legacyCount:undefined,finish:undefined,decor:[]},shells[q.id],{plot:q.id});
+        delete shells[q.id];
+      }
+      this.save();return this.manage();
+    }
     if(id==="idx-우편함"){this.dialog.close();return exchange("우편함")}
     if(id.startsWith("idx-"))return this.menu(id.slice(4));
     if(/^(deposit|withdraw)-/.test(id)&&this.leader&&s.created){
