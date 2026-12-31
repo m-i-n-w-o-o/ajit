@@ -1,0 +1,3 @@
+PASS draft: permissions, horizontal pair, reserved road, support, duplicate, JSON bypass and lease loss
+concurrent purchases [ 'fulfilled', 'rejected' ] { money: 100, qty: 1 }
+PASS direct write and insufficient funds blocked

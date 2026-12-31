@@ -1,0 +1,81 @@
+ready admin True
+login {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+237-current 844 True
+237-current 932 True
+237-current 667 True
+237-next 844 True
+237-next 932 True
+237-next 667 True
+repeat popup 0
+shop [True, 0, True]
+240-tab0 844 [147, 0]
+240-tab0 932 [147, 0]
+240-tab0 667 [147, 0]
+240-tab2 844 [200, 0]
+240-tab2 932 [200, 0]
+240-tab2 667 [200, 0]
+240-tab3 844 [5, 0]
+240-tab3 932 [5, 0]
+240-tab3 667 [5, 0]
+238-preview 844 True
+238-preview 932 True
+238-preview 667 True
+238-admin 구매 완료 · 시티 스쿠터 장착 0 {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:54': 1, 'brick': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1}}
+238-admin 844 True
+238-admin 932 True
+238-admin 667 True
+ready user True
+login {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+shop [True, 0, False]
+238-low 잔액이 부족해요. 0 {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+238-low 844 True
+238-low 932 True
+238-low 667 True
+238-license 오토바이 면허를 먼저 취득하세요. 0 {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+238-license 844 True
+238-license 932 True
+238-license 667 True
+238-restrict 상점 직판 상품이 아니에요. 도감에서 획득처를 확인하세요. 0 {'money': '0', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+238-restrict 844 True
+238-restrict 932 True
+238-restrict 667 True
+earned {'money': '10641', 'hits': 87}
+238-success 구매 완료 · 민트 봄 러너 장착 7641 {'money': '7641', 'role': 'user', 'has_motorcycle_license': False, 'owned': {'i:0': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1}}
+238-success 844 True
+238-success 932 True
+238-success 667 True
+restored [7641, [400, 396, 398, 0]]
+Final skin, stock and rope retest
+ready admin True
+login {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+current ok
+repeat popup 0
+shop [True, 0, True]
+240-tab1 844 [66, 0]
+240-tab1 932 [66, 0]
+240-tab1 667 [66, 0]
+240-tab4 844 [1, 0]
+240-tab4 932 [1, 0]
+240-tab4 667 [1, 0]
+skin ticket [1, 0]
+ropes [1, 0]
+brick {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'brick': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1, 's:rope': 1}}
+238-stock 844 True
+238-stock 932 True
+238-stock 667 True
+ready studio True
+fixture [7, 15, True]
+merged [19, True, True]
+entered True
+road ['기존 길은 1층에 지을 수 없어요 — 1층 천장 자리부터 쌓을 수 있어요', 1659281]
+aim ['', 1684620]
+placed [['1684620'], 199]
+collision [False, True, 3]
+241-crossing 844
+241-crossing 932
+241-crossing 667
+241-link 844
+241-link 932
+241-link 667
+loss [False, 0]
+console.error 0, pageerror 0

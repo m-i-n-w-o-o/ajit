@@ -1,0 +1,73 @@
+Migration hashes and app contract match
+PASS: active session, forced asset loss, repeat refused, data identical
+PASS: current contract, anon denied, 10 partial schemas
+RLS tables 18
+policies 13
+PASS 236: role, license, duplicate, 3h escrow, buyout, wishes, mail and expiry
+PASS draft: permissions, horizontal pair, reserved road, support, duplicate, JSON bypass and lease loss
+PASS
+✔ duplicate and overlapping lifecycle events count once from first departure (0.890065ms)
+✔ each distribution item has a packaged image (21.751698ms)
+✔ ASC price, product and catalogue identifiers (2.317463ms)
+✔ leave, succession, disband, second precision and unblock (2.864341ms)
+✔ iOS callback exact allowlist, rejection, retry, cold/warm duplicates (2.343321ms)
+✔ first beta launch resets only Ajit caches, once (5.835338ms)
+✔ provider order and nickname policy (5.520995ms)
+✔ guide restricts privileged questions even with spacing (1.269575ms)
+✔ one ticket for a different valid tone only (0.63598ms)
+✔ schema defaults and direct write guard (17.8737ms)
+✔ classification, source flags, locked wings and box draws (17214.057315ms)
+✔ 40 sets, seven parts, mixed gender, independent trousers and legacy top (2.864678ms)
+✔ S crafting commits only full six-part costs (1.62335ms)
+✔ ten-minute boundary, first and subsequent fees, guide assets (3.186992ms)
+✔ plaza symmetry, inverse transform and clearance (1.088212ms)
+✔ plaza roofs, approaches and reserve rings leave pedestrian corridors (3.846713ms)
+✔ registration-only items never enter distribution, stats or set bonuses (7.547481ms)
+✔ exam loans the same city scooter independently of ownership; stunt needs a bike (2.503305ms)
+✔ 220 deployments keep existing features but cannot initiate 236 transactions (0.485907ms)
+✔ distinct GM errors and no raw upstream diagnostics (0.281486ms)
+✔ two animated rocket jets enabled only in flight (25.805583ms)
+✔ legacy beta true and unknown versions never send new operations (14.469678ms)
+✔ partial contract overrides beta and only explicit true enables a feature (0.628058ms)
+✔ schema drift stops repeats without suppressing unrelated RPCs or business errors (0.337308ms)
+✔ centred cross, partial contact, no overhang without support and persistence (4.320402ms)
+✔ original running bond still builds around the doorway (40.518941ms)
+✔ complete, unique registry and independent switches including empty pools (38.241171ms)
+✔ KST boundary, displacement through three priorities, full refund and no double charge (11.920486ms)
+✔ strictly higher challenge, defence, then loss and relocation (4.262137ms)
+✔ invalid and duplicate bids never reserve funds (0.742315ms)
+✔ three courses of floors share the same collision, placement and snap cells (728.090195ms)
+✔ a duplicate or unrelated cell cannot compensate for a gap on any floor (185.16338ms)
+✔ shortcuts and curved corners stay on public roads away from lots and obstacles (141.636887ms)
+✔ Capacitor iOS PKCE session handoff and cold launch (563.689905ms)
+✔ wallet gates, spread, nominal box EV including required exchange costs (17.40965ms)
+✔ mining and field yields, auction increment and TTL (7.407075ms)
+✔ license ring buffer, disqualification and expired reservations (8.691049ms)
+✔ Sunday 20 KST, unique top ten, both prize policies and separate duo cooldown (1.247911ms)
+✔ updates compare source builds separately from dotted native minimums (5.227231ms)
+✔ 402 unique shop names preserve all theme and gender pairs (4.576563ms)
+✔ merge accepts only horizontal neighbours with the same current owner (0.782142ms)
+✔ clear public road, roof bearing, distinct ids and bridge ray (20.868506ms)
+✔ production, iOS and Android embed identical release metadata and emit the same JSON (2257.306791ms)
+✔ exam arc spacing, radius, bend and separation (68.584641ms)
+✔ shared deck vertices and stripe datums (57.378086ms)
+✔ arc progression, repeated contacts, no teleport (14.17162ms)
+✔ stunt frame continuity and 3D orientation (15.046979ms)
+✔ stunt nonlocal pairs and lane edge clearance (109.911683ms)
+✔ trestle beam boxes vs rideable deck surfaces (260.290795ms)
+✔ acceleration at apex, forward traversal and duo prize (3.357762ms)
+✔ Korean motorcycle test yard: four separate tasks, no overlapping lanes (126.846629ms)
+✔ practical exam: steer alternating sides, reject a straight run (9.952201ms)
+ℹ tests 52
+ℹ suites 0
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38023.971184
+Migration hashes and app contract match
+dist/assets/main-BLrqCnVW.css                            109.53 kB │ gzip:  26.20 kB
+dist/assets/main-Bt0MY989.js                           1,189.44 kB │ gzip: 354.43 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 15.35s
