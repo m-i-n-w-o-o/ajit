@@ -74,3 +74,9 @@ body dialog.exchange236 .exchange-item{font-size:13px;text-align:center;justify-
 .exchange236 img{width:58px;height:58px;object-fit:contain}
 .exchange236 input,.exchange236 select{border-radius:10px;padding:6px;max-width:100%;box-sizing:border-box;border:1px solid #dacdb9}
 .exchange236 label{width:100%}
+
+#rope-tools:not([hidden]){position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;z-index:9}
+#rope-tools button{padding:10px 15px;background:var(--leaf);color:white;border:2px solid var(--cream);border-radius:20px;box-shadow:var(--edge);font:700 13px system-ui;white-space:nowrap}
+#rope-tools #rope-cancel{background:var(--cream);color:var(--ink)}
+#overlay:has(#panel:not(.hidden)) #rope-tools{display:none}
+#overlay:has(#enter-build:not([hidden])) #rope-tools,body:has(#race-hint:not([hidden])) #rope-tools{top:calc(max(14px,env(safe-area-inset-top)) + 50px)}

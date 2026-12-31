@@ -1,3 +1,4 @@
+import {flightStep,ropePoint,type Passage} from "./traversal";
 import {shopNotice} from "./compatibility";
 import {unavailable} from "./compatibility";
 import {town} from "./town";
@@ -63,6 +64,8 @@ const overlay = document.querySelector<HTMLElement>("#overlay")!;
 let game: AjitGame | null = null;
 
 const handlers: UIHandlers = {
+  onFlight:()=>game?.toggleFlight(),
+  onRide:()=>game?.toggleRide(),
   onJump: () => game?.jump(),
   onEmote: (name) => game?.emote(name),
   onSell: (kind) => game?.sellResource(kind),
@@ -198,7 +201,7 @@ class AjitGame {
   get fitting(){return this.dressing??=new FittingRoom(this.gender)}
 
   canVisit(name:Service,notify=true){
-    const ok=!this.isBuilding&&!this.indoors&&this.world.distance(name,this.playerPosition)<=7;
+    const ok=!this.climb&&!this.isBuilding&&!this.indoors&&this.world.distance(name,this.playerPosition)<=7;
     if(!ok&&notify)ui.toast("가까이 가야 이용할 수 있어요");
     return ok;
   }
@@ -310,26 +313,37 @@ class AjitGame {
     this.applyGear();ui.toast("운영자 세트를 착용했어요");
   }
 
+  toggleRide(){if(!this.climb&&!this.circuit?.running)this.ride(!this.mounted)}
+  private suppressJump=false;
+  private launching=false;
   private flightControls(){
-    const allowed=(isAdmin()||hasWings(this.outfit))&&!this.indoors&&!this.onRoof;
+    const allowed=(isAdmin()||hasWings(this.outfit))&&!this.indoors&&!this.climb&&!this.isBuilding&&!this.circuit?.running;
     if(!allowed)this.flying=false;
     this.input.minPitch=this.flying?-1.15:.04;
     this.input.pitch=Math.max(this.input.pitch,this.input.minPitch);
     const ride=document.querySelector<HTMLButtonElement>("#ride")!;
-    ride.classList.toggle("hidden",!this.vehicle||this.indoors||this.flying);
+    ride.classList.toggle("hidden",!this.vehicle||this.indoors||this.flying||!!this.climb);
     ride.textContent=this.mounted?"하차":"탑승";
     const button=document.querySelector<HTMLButtonElement>("#fly")!;
     button.classList.toggle("hidden",!allowed);
+    const jump=document.querySelector<HTMLButtonElement>("#jump-button")!;
+    const label=this.flying?"상승":"점프";
+    jump.setAttribute("aria-label",label);jump.querySelector("small")!.textContent=label;
     button.disabled=!allowed;button.textContent=this.flying?"착지":"비행";
   }
 
-  private toggleFlight(){
-    if(!this.started||this.onRoof||this.indoors||(!isAdmin()&&!hasWings(this.outfit)))return;
+  toggleFlight(){
+    if(!this.started||this.climb||this.circuit?.running||this.transitioning||this.isBuilding||this.indoors||(!isAdmin()&&!hasWings(this.outfit)))return;
     if(!this.flying){
       this.ride(false);this.stopMining();this.standUp();this.player.setSeated(false);
       this.grounded=false;
-      this.altitude=Math.min(36,this.playerPosition.y+3);
-    }
+      this.onRoof=this.edgeLock=this.hatchLock=false;
+      const p=this.playerPosition;
+      this.altitude=Math.min(36,p.y+3);
+      // Separate the initial clearance from vertical speed integration.
+      p.y=Math.max(p.y,this.world.supportHeight(p.x,p.z,p.y+.06)+.38);
+      this.launching=true;
+    }else this.suppressJump=ui.jumping;
     this.flying=!this.flying;this.velocityY=0;
     this.flightControls();
   }
@@ -439,8 +453,8 @@ class AjitGame {
     overlay.addEventListener("click",e=>{
       if((e.target as Element).closest("#royal-set"))this.royalSet();
     });
-    document.querySelector("#fly")!.addEventListener("click",()=>this.toggleFlight());
-    document.querySelector("#ride")!.addEventListener("click",()=>this.ride(!this.mounted));
+    document.querySelector("#rope-climb")!.addEventListener("click",()=>this.useRope());
+    document.querySelector("#rope-cancel")!.addEventListener("click",()=>this.reverseClimb(true));
     document.querySelector("#more")!.addEventListener("click",()=>{ui.closePanel();this.family.menu()});
     document.querySelector("#exit-room")!.addEventListener("click",()=>this.askDoor());
     const arrange=document.createElement("button");arrange.id="arrange";arrange.textContent="가구 · 천장";
@@ -518,10 +532,11 @@ class AjitGame {
     await finish();
   }
 
+  private pendingRoof?:{x:number;y:number;z:number;spawn:THREE.Vector3};
   private savePosition=()=>{
     if(!this.started)return;
     const {x,y,z}=this.playerPosition;
-    const safe=!this.circuit?.running&&!this.onRoof&&!this.isBuilding&&!this.indoors&&this.grounded&&!this.seated&&!this.world.blocked(x,z,y);
+    const safe=!this.pendingRoof&&!this.circuit?.running&&!this.climb&&!this.isBuilding&&!this.indoors&&this.grounded&&!this.seated&&!this.world.blocked(x,z,y);
     try{
       this.family.recordLevel(this.level);
       const now=this.pausedAt??performance.now();
@@ -609,6 +624,11 @@ class AjitGame {
     this.player.wear(this.outfit,this.activeTool==="초급 곡괭이");
     if(location&&[location.x,location.y,location.z,location.yaw].every(Number.isFinite)){
       this.playerPosition.copy(this.world.safePosition(location.x,location.z,location.y));
+      // Live plot snapshots arrive after login. Never overwrite a saved roof
+      // with the empty pad while the first family refresh is in flight.
+      if(remote.active&&location.y>=floorY+STOREY-.01&&this.playerPosition.y<location.y-.1){
+        this.pendingRoof={...location,spawn:this.playerPosition.clone()};
+      }
       this.input.yaw=location.yaw;
       this.player.root.rotation.y=Number.isFinite(location.facing)?location.facing:0;
     }
@@ -676,7 +696,8 @@ class AjitGame {
   }
 
   jump(): void {
-    if (!this.started||this.descent) return;
+    if (!this.started||this.climb) return;
+    if(this.flying){this.altitude=Math.min(36,this.altitude+.75);return}
     if (this.seated) this.standUp();
     if (!this.grounded) return;
     if(this.miningNode)this.stopMining();
@@ -729,7 +750,7 @@ class AjitGame {
       id:this.family.key,guest:()=>this.neighbours?.passenger.replace("ajit.phase1.fam.","")||null,
       token:t=>{if(this.neighbours)this.neighbours.run=t},
       name:()=>this.nickname,style:()=>(isAdmin()||this.hasMotorcycleLicense)?this.vehicle?.style??0:0,
-      allowed:()=>!this.isBuilding&&!this.indoors&&!this.onRoof&&!this.transitioning&&!this.neighbours?.driver&&!this.market?.trading,
+      allowed:()=>!this.climb&&!this.isBuilding&&!this.indoors&&!this.onRoof&&!this.transitioning&&!this.neighbours?.driver&&!this.market?.trading,
       pay:delta=>{if(this.money+delta<0)return false;this.money+=delta;this.updateUI();return true},
       license:()=>{this.hasMotorcycleLicense=true;this.updateUI()},
       duo:()=>this.player.motor&&!!this.neighbours?.passenger,
@@ -745,7 +766,7 @@ class AjitGame {
     this.neighbours=new Neighbours(region,this.scene,this.person().id,this.player);
     this.tutor.root.position.copy(this.world.safePosition(-3,9,1));this.scene.add(this.tutor.root);tag(this.tutor.root,undefined,[]);
     this.neighbours.push=(x,z)=>{
-      if(this.circuit?.running||this.indoors||this.isBuilding||this.cool||this.onRoof||this.interrupted())return;
+      if(this.climb||this.circuit?.running||this.indoors||this.isBuilding||this.cool||this.onRoof||this.interrupted())return;
       const p=this.playerPosition,start=p.clone(),other=this.others.find(o=>o.userData.peer===this.market.trading);
       const v=new THREE.Vector3(x,0,z).clampLength(0,2).multiplyScalar(1-(isAdmin()?100:stats(this.outfit)[3])/100);
       this.world.slide(p,v.x,v.z);
@@ -880,8 +901,10 @@ class AjitGame {
 
   relocate(x: number, z: number, yaw?: number, pitch?: number, distance?: number): void {
     if (this.seated) this.standUp();
-    this.flying=false;this.flightControls();
-    this.playerPosition.set(x, this.world.supportHeight(x, z, 5), z);
+    if(this.climb?.pending)return;
+    if(this.climb){this.climb=undefined;this.rope.visible=false}
+    this.pendingRoof=undefined;this.onRoof=this.flying=false;this.flightControls();
+    this.playerPosition.set(x, this.world.supportHeight(x, z, 1), z);
     this.velocityY = 0; this.grounded = true; this.started = true;
     if (yaw !== undefined) this.input.yaw = yaw;
     if (pitch !== undefined) this.input.pitch = pitch;
@@ -966,7 +989,7 @@ class AjitGame {
   }
 
   toggleSit(): void {
-    if (!this.started) return;
+    if (!this.started||this.climb||this.flying) return;
     if (this.seated) { this.standUp(); return; }
     const bench = this.closestBench();
     if (bench) this.sitOn(bench);
@@ -986,7 +1009,7 @@ class AjitGame {
       const dx=end.x-start.x,dz=end.z-start.z,len=Math.hypot(dx,dz);
       for(;along<=len&&dots.count<1024;along+=1.04){
         const x=start.x+dx*along/len,z=start.z+dz*along/len;
-        dots.setMatrixAt(dots.count++,m.makeTranslation(x,this.world.supportHeight(x,z,5)+.025,z));
+        dots.setMatrixAt(dots.count++,m.makeTranslation(x,this.world.supportHeight(x,z,1)+.025,z));
       }
       along-=len;start=end;
       if(dots.count===1024)break;
@@ -998,7 +1021,7 @@ class AjitGame {
   private route?: {target?:THREE.Group;points:THREE.Vector3[]};
   private travel(x:number,z:number){
     if(this.circuit?.running)return;
-    if(this.onRoof||this.indoors||!this.grounded)return ui.toast("야외 지상에서 출발하세요");
+    if(this.climb||this.onRoof||this.indoors||!this.grounded)return ui.toast("야외 지상에서 출발하세요");
     this.stopMining();this.standUp();
     const goal=this.world.safePosition(x,z,0);
     goal.y=0;
@@ -1028,7 +1051,7 @@ class AjitGame {
       ray.setFromCamera(new THREE.Vector2(
         2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height
       ),this.camera);
-      if(this.indoors||this.onRoof)return;
+      if(this.climb||this.indoors||this.onRoof)return;
       const {staff,miningNodes,house}=this.world;
       if(this.circuit?.running||this.circuit?.hit(ray))return;
       const sign=ray.intersectObjects(this.world.plotSigns,true)[0];
@@ -1249,7 +1272,7 @@ class AjitGame {
   }
 
   mine(): void {
-    if(this.indoors||this.onRoof)return;
+    if(this.indoors||this.onRoof||this.climb)return;
     this.route=undefined;
     if(this.miningNode){this.stopMining();return}
     if(!this.started||!this.grounded)return;
@@ -1266,7 +1289,7 @@ class AjitGame {
     if(!this.player.hoe.children.length)return;
     this.stopMining();this.standUp();this.player.setSeated(false);
     const start=(use:boolean)=>{
-      if(!this.grounded||this.indoors||this.isBuilding||this.playerPosition.distanceTo(node.position)>4.7)return;
+      if(!this.grounded||this.climb||this.indoors||this.isBuilding||this.playerPosition.distanceTo(node.position)>4.7)return;
       this.miningNode=node;this.lastMineAt=-Infinity;
       this.strikes=5+Math.floor(Math.random()*6);this.blows=0;this.pushLimit=3+Math.floor(Math.random()*2);
       this.anchor.copy(node.position).addScaledVector(node.getWorldDirection(new THREE.Vector3()),.8);
@@ -1394,12 +1417,28 @@ class AjitGame {
     else this.world.clearHouse();
     this.builtLevels=f.floors;
     this.world.house.ceilings(this.builtLevels,f.state.decor??[]);
-    if(this.onRoof&&(!f.plot||!f.floors)){this.onRoof=false;this.rope.visible=false;this.descent=undefined;this.relocate(-21,23)}
+    if(this.onRoof&&f.plot&&this.builtLevels&&this.grounded){
+      if(Math.max(Math.abs(this.playerPosition.x-f.plot.x),Math.abs(this.playerPosition.z-f.plot.z))>5.86)this.onRoof=false;
+      else this.playerPosition.y=this.roofY;
+    }
+    if(this.onRoof&&(!f.plot||!f.floors)){this.onRoof=false;this.rope.visible=false;this.relocate(-21,23)}
     this.world.paintBuilding(finishes[f.state.finish??-1]?.[1]);
-    this.doors=this.world.plots.filter(p=>f.isFinished(p));
+    const roofs=this.world.plots.flatMap(p=>{
+      const levels=f.levelsAt(p);
+      return levels?[{...p,top:floorY+levels*STOREY}]:[];
+    });
+    this.doors=roofs;
     if(this.entry&&(this.entry.plot!==f.plot?.id||!f.canBuild))this.leaveBuild();
-    this.world.syncDoors(this.doors,f.plot);
+    this.world.syncDoors(roofs,f.plot);
     this.world.syncLots(f);
+    if(this.pendingRoof){
+      const loc=this.pendingRoof;
+      if(this.playerPosition.distanceTo(loc.spawn)<.1&&!this.flying&&!this.climb&&this.grounded){
+        this.playerPosition.copy(this.world.safePosition(loc.x,loc.z,loc.y));
+        this.player.root.position.copy(this.playerPosition);
+      }
+      this.pendingRoof=undefined;
+    }
     if(this.roomPlot){
       if(!f.canEnter(this.roomPlot.id)||this.roomLevel>=this.builtLevels)this.leaveRoom();
       else this.world.house.showRoom(this.layout);
@@ -1494,7 +1533,7 @@ class AjitGame {
   private roomLevel=0;
   private onRoof=false;
   private hatchLock=false;
-  private descent?:{from:THREE.Vector3;to:THREE.Vector3;time:number};
+  private climb?: Passage & {t:number;reverse:boolean;pending:boolean};
   private get layout(){return this.family.state.decor?.[this.roomLevel]??blank()}
   private builtLevels=0;
   private get roofY(){return floorY+this.builtLevels*STOREY}
@@ -1552,39 +1591,78 @@ class AjitGame {
       else{this.roomLevel=below;this.world.house.showRoom(this.layout);this.landOnStep()}
     }
   }
-  private askRappel(lot:Plot){
+  private askRappel(){
     this.edgeLock=this.doorPrompt=true;
-    choose("로프를 사용하여 1층으로 내려가시겠습니까?",["취소","내려가기"],async i=>{
+    choose("로프를 사용하여 1층으로 내려가시겠습니까?",["취소","내려가기"],i=>{
       this.doorPrompt=false;
-      if(i!==1||!this.onRoof)return;
-      if(!this.ropes)return ui.toast("상점에서 암벽 로프를 구매하세요.");
-      const p=this.playerPosition,dx=p.x-lot.x,dz=p.z-lot.z;
-      const axis=Math.abs(dx)>Math.abs(dz)?"x":"z",sign=Math.sign(p[axis]-lot[axis]);
-      const from=p.clone().setY(this.roofY);from[axis]=lot[axis]+sign*6.28;
-      const to=this.world.safePosition(from.x,from.z,.13);
-      if(to.distanceTo(from.clone().setY(to.y))>1)return ui.toast("다른 가장자리에서 내려가세요.");
-      if(remote.active){
-        if(!await this.ropeAction("consume")||!this.onRoof)return;
-      }else this.ropes--;
-      if(!this.ropes)this.wear=0;this.savePosition();
-      this.descent={from,to,time:0};this.ride(false);this.grounded=false;
-      const hook=from.clone();hook[axis]-=sign*.47;
-      this.rope.tie(hook,axis==="z"?0:Math.PI/2);
-      this.input.yaw=axis==="x"?sign*Math.PI/2:sign>0?Math.PI:0;
+      if(i===1&&this.onRoof){
+        if(!this.ropes)return ui.toast("상점에서 암벽 로프를 구매하세요.");
+        this.playerPosition.y=this.roofY;this.velocityY=0;this.grounded=true;
+        this.useRope();
+      }
     });
   }
-  private rappel(dt:number){
-    const d=this.descent!;d.time+=dt;
-    const t=Math.min(1,d.time/(1.4+d.from.y*.09));
-    this.playerPosition.lerpVectors(d.from,d.to,THREE.MathUtils.smoothstep(t,0,1));
+
+  private ropeRoute(){
+    if(!this.started||!this.grounded||this.indoors||this.isBuilding||this.flying||this.climb||
+      this.transitioning||this.circuit?.running||this.miningNode||this.seated||this.ropes<1||
+      this.neighbours?.driverDoll||this.market?.trading)return;
+    return this.world.ropeRoute(this.playerPosition);
+  }
+  private ropeControls(){
+    const bar=document.querySelector<HTMLElement>("#rope-tools")!;
+    const route=this.ropeRoute(),c=this.climb;
+    bar.hidden=!route&&!c;
+    if(bar.hidden)return;
+    const button=bar.querySelector<HTMLButtonElement>("#rope-climb")!;
+    const cancel=bar.querySelector<HTMLButtonElement>("#rope-cancel")!;
+    cancel.hidden=!c||c.pending;
+    button.disabled=!!c?.pending;
+    const label=c?.pending?"확인 중":c?c.reverse!==c.down?"계속 오르기":"내려가기":route?.down?"로프로 내려가기":"로프로 올라가기";
+    if(button.textContent!==label)button.textContent=label;
+  }
+  private useRope(){
+    if(this.climb)return this.reverseClimb(false);
+    const route=this.ropeRoute();
+    if(!route)return;
+    this.ride(false);this.route=undefined;this.player.setSeated(false);
+    this.climb={...route,t:route.down?1:0,reverse:false,pending:false};
+    this.onRoof=false;this.grounded=false;this.velocityY=0;
+    const {high,low}=route;
+    this.rope.tie(new THREE.Vector3(high.x,high.y,high.z),Math.atan2(low.x-high.x,low.z-high.z));
+    this.flightControls();this.ropeControls();
+  }
+  private reverseClimb(cancel:boolean){
+    const c=this.climb;
+    if(c&&!c.pending)c.reverse=cancel||!c.reverse;
+  }
+  private advanceRope(dt:number){
+    const c=this.climb!;
+    if(c.pending)return;
+    const down=c.down!==c.reverse;
+    c.t=THREE.MathUtils.clamp(c.t+(down?-1:1)*dt/(.75+(c.high.y-c.low.y)/6),0,1);
+    this.playerPosition.copy(ropePoint(c,c.t));
     this.player.root.position.copy(this.playerPosition);
-    if(t>=1){
-      this.descent=undefined;this.onRoof=this.rope.visible=false;this.velocityY=0;this.grounded=true;
-      this.doorLock=true;this.flightControls();this.savePosition();
-    }
+    if(c.t===(down?0:1))void this.finishRope(c);
+  }
+  private async finishRope(c:NonNullable<AjitGame["climb"]>){
+    c.pending=true;
+    const destination=c.down?c.low:c.high;
+    const start=c.down?c.high:c.low;
+    const valid=(p:typeof start)=>Math.abs(this.world.supportHeight(p.x,p.z,p.y+.06)-p.y)<.06&&!this.world.blocked(p.x,p.z,p.y);
+    let ok=!c.reverse&&this.ropes>0&&valid(destination);
+    if(ok&&remote.active)ok=await this.ropeAction("consume");
+    if(this.climb!==c)return;
+    if(ok&&!remote.active)this.ropes--;
+    if(!this.ropes)this.wear=0;
+    const p=ok?destination:start;
+    this.playerPosition.copy(valid(p)?p:this.world.safePosition(p.x,p.z,p.y));
+    this.player.root.position.copy(this.playerPosition);
+    this.climb=undefined;this.rope.visible=false;this.grounded=true;this.velocityY=0;
+    this.doorLock=true;this.flightControls();this.ropeControls();this.savePosition();
   }
   private async enterRoom(plot:Plot,level=0,fromRoof=false){
-    if(this.indoors||this.isBuilding||this.transitioning||!this.family.canEnter(plot.id))return;
+    if(this.climb||this.indoors||this.isBuilding||this.transitioning||!this.family.canEnter(plot.id))return;
     this.onRoof=false;this.roomLevel=level;
     this.transitioning=true;
     this.updateAim();
@@ -1646,7 +1724,9 @@ class AjitGame {
   private updateMovement(input: ReturnType<InputController["frame"]>, dt: number): number {
     this.distanceMoved=0;
     if(this.transitioning)return 0;
-    if(this.descent){this.rappel(dt);return 0}
+    if(this.climb){this.advanceRope(dt);return 0}
+    if(!ui.jumping)this.suppressJump=false;
+    let pitchRate=0;
     if(this.doorLock&&!this.doorPrompt){
       const p=this.playerPosition;
       if(this.indoors?Math.abs(p.x)>1.2||p.z<this.world.house.halfZ-1.6:
@@ -1661,7 +1741,7 @@ class AjitGame {
         this.route=undefined;this.stopMining();return 0;
       }
     }
-    if(intentLength)this.route=undefined;
+    if(intentLength){this.pendingRoof=undefined;this.route=undefined}
     if(intentLength||input.jumpPressed)this.market?.cancelTrade();
     if(this.route?.target&&this.grounded&&this.playerPosition.distanceTo(this.route.target.position)<3.6)this.mine();
     const waypoint=this.route?.points[0];
@@ -1697,7 +1777,7 @@ class AjitGame {
         this.motorSpeed=intentLength?Math.min(bike.maxSpeed,this.motorSpeed+bike.accel*dt):0;
         speed=this.motorSpeed*this.speedMultiplier;
       }
-      if(this.flying&&input.moveZ&&Math.abs(input.pitch)>.001)this.altitude=this.playerPosition.y+Math.sin(input.pitch)*input.moveZ*speed*dt;
+      if(this.flying&&!this.launching)pitchRate=Math.sin(input.pitch)*input.moveZ*speed;
       const {x,z}=this.playerPosition;
       let dx=moveX*speed*dt,dz=moveZ*speed*dt;
       if(waypoint){
@@ -1717,14 +1797,21 @@ class AjitGame {
         if(this.roomLevel===0&&this.playerPosition.z>this.world.house.halfZ-1&&Math.abs(this.playerPosition.x)<1&&!this.doorLock)this.askDoor();
       }else if(this.onRoof){
         const lot=this.family.plot!,p=this.playerPosition;
-        p.x=THREE.MathUtils.clamp(x+dx,lot.x-5.42,lot.x+5.42);
-        p.z=THREE.MathUtils.clamp(z+dz,lot.z-5.42,lot.z+5.42);
-        if((p.x!==x+dx||p.z!==z+dz)&&(!this.grounded||input.jumpPressed)&&!this.doorPrompt&&!this.edgeLock)this.askRappel(lot);
-        if(Math.max(Math.abs(p.x-lot.x),Math.abs(p.z-lot.z))<5.18)this.edgeLock=false;
+        const side=Math.sign(dx);
+        if(side&&this.grounded&&(x+dx-lot.x)*side>5.42&&
+            this.world.bridgeAt(lot.x+side*5.87,z+dz,this.roofY)){
+          this.onRoof=false;
+          this.world.slide(p,dx,dz);
+        }else{
+          p.x=THREE.MathUtils.clamp(x+dx,lot.x-5.42,lot.x+5.42);
+          p.z=THREE.MathUtils.clamp(z+dz,lot.z-5.42,lot.z+5.42);
+          if((p.x!==x+dx||p.z!==z+dz)&&(!this.grounded||input.jumpPressed)&&!this.doorPrompt&&!this.edgeLock)this.askRappel();
+          if(Math.max(Math.abs(p.x-lot.x),Math.abs(p.z-lot.z))<5.18)this.edgeLock=false;
+        }
       }else{
         if(!this.miningNode||dx||dz)this.world.slide(this.playerPosition,dx,dz);
         this.collide(dt,dx,dz);
-        for(const plot of this.doors){
+        if(!this.flying&&this.playerPosition.y<1)for(const plot of this.doors){
           const threshold=plot.z+5.96;
           if(Math.abs(this.playerPosition.x-plot.x)>.67||z<threshold||this.playerPosition.z>=threshold)continue;
           this.playerPosition.z=threshold;
@@ -1752,10 +1839,13 @@ class AjitGame {
     const { x, z } = this.playerPosition;
     if(this.flying){
       const floor=this.world.supportHeight(x,z,this.playerPosition.y+.15);
-      this.altitude=THREE.MathUtils.clamp(this.altitude,floor+.38,36);
-      const rise=THREE.MathUtils.clamp(this.altitude-this.playerPosition.y,-18*dt,18*dt);
-      this.velocityY=dt?rise/dt:0;
-      this.playerPosition.y=Math.max(floor+.38,this.playerPosition.y+rise);
+      const next=flightStep(this.playerPosition.y,this.altitude,floor,dt,pitchRate,ui.jumping||input.jumpHeld);
+      const limit=this.world.ceilingLimit(this.playerPosition);
+      this.altitude=Math.min(limit,next.altitude);
+      next.y=Math.min(limit,next.y);
+      if(next.y>=this.altitude-.001)this.launching=false;
+      this.velocityY=dt?(next.y-this.playerPosition.y)/dt:0;
+      this.playerPosition.y=next.y;
       this.player.root.position.copy(this.playerPosition);
       return intentLength;
     }
@@ -1779,9 +1869,14 @@ class AjitGame {
           this.playerPosition.y = landTop;
           this.velocityY = 0;
           this.grounded = true;
-          if(ui.jumping)this.jump();
+          if(ui.jumping&&!this.suppressJump)this.jump();
         }
       }
+    }
+    const home=this.family.plot;
+    if(!this.onRoof&&!this.indoors&&home&&this.builtLevels&&this.grounded&&Math.abs(this.playerPosition.y-this.roofY)<.01&&
+      Math.max(Math.abs(x-home.x),Math.abs(z-home.z))<=5.42&&this.family.canEnter(home.id)){
+      this.onRoof=true;this.hatchLock=true;
     }
     this.passages();
     this.player.root.position.copy(this.playerPosition);
@@ -1889,7 +1984,7 @@ class AjitGame {
 
   private nearOwnPlot(): boolean {
     const plot=this.family.plot;
-    if(this.indoors||this.onRoof||!plot)return false;
+    if(this.climb||this.indoors||this.onRoof||!plot)return false;
     return Math.abs(this.playerPosition.x - plot.x) <= 9.2 && Math.abs(this.playerPosition.z - plot.z) <= 9.2;
   }
 
@@ -1974,6 +2069,7 @@ class AjitGame {
         const p=people.find(v=>v.id===root.userData.peer);if(p)tag(root,p,names);
       }
     }
+    this.ropeControls();
     this.seat(now);
     if(this.rope.visible)this.rope.follow(this.player.waist(),this.player.root.rotation.y,now);
     if(this.circuit?.running)this.circuit.camera(this.camera,this.playerPosition);else this.updateCamera(input);

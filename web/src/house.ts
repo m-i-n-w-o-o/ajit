@@ -1,3 +1,4 @@
+import {slabHalf} from "./traversal";
 import {finished,STOREY,center,DX,DZ,DY,LAYER,floorY} from "./grid";
 import * as T from "three";
 import type {Plot} from "./types";
@@ -7,13 +8,18 @@ function box(parent:T.Object3D,color:string,w:number,h:number,d:number,x:number,
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color}));
   m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
 }
-export function ceiling(group:T.Group,color:string,base:number,layout:Layout,half=5.86,pitch=1.02){
+export function ceiling(group:T.Group,color:string,base:number,layout:Layout,half=slabHalf,pitch=1.02){
   const h=base+STOREY-.09;
   const slab=(x:number,z:number,w:number,d:number)=>{
     if(w>.001&&d>.001)box(group,color,w,.18,d,x,h,z);
   };
   if(layout.hole===undefined){slab(0,0,2*half,2*half);return}
   const p=cellAt(layout.hole),x=p.x*pitch,z=p.z*pitch,a=pitch/2;
+  // Exterior hatch is closed between passages. Interior stairwells stay open.
+  if(group.name!=="ceiling"&&half===slabHalf){
+    box(group,"#91734f",pitch,.12,pitch,x,h+.03,z);
+    box(group,"#594c42",.32,.025,.08,x,h+.10,z);
+  }
   for(const side of [-1,1]){
     slab((x+side*(half+a))/2,0,half-side*x-a,2*half);
     slab(x,(z+side*(half+a))/2,2*a,half-side*z-a);

@@ -99,24 +99,27 @@ function build(scene:T.Scene,i:number){
   const center=display.centerX[i];
   for(const dx of display.postOffsets){
     const x=center+dx;
-    beam({x,y:-group.position.y,z:display.postZ},{x,y:2.15,z:display.postZ},.18,frame);
-    casing(x,2,.21,.38,.48,.18);
+    beam({x,y:-group.position.y,z:display.postZ},{x,y:display.postTop,z:display.postZ},.18,frame);
+    casing(x,1.46,0,.38,.23,.25);
   }
-  casing(center,3.3,.10,6.62,3.55,.16,back);
+  const {width:w,height:h,frame:r,frameDepth:d,y}=display;
+  casing(center,y,0,w,h,display.caseDepth,back);
   for(const sign of [-1,1]){
-    casing(center,3.3+sign*1.73,.04,6.66,.13,.22);
-    casing(center+sign*3.265,3.3,.04,.13,3.33,.22);
+    casing(center,y+sign*(h+r)/2,0,w+2*r,r,d);
+    casing(center+sign*(w+r)/2,y,0,r,h,d);
   }
   const c=document.createElement("canvas");c.width=1536;c.height=800;
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   const board=new T.Mesh(new T.PlaneGeometry(display.width,display.height),new T.MeshBasicMaterial({map:texture,side:T.FrontSide,toneMapped:false}));
-  board.rotation.y=display.yaw;board.position.set(center,3.3,display.z);group.add(board);
+  board.rotation.y=display.yaw;board.position.set(center,y,display.z);
+  const rear=new T.Mesh(new T.PlaneGeometry(w,h),board.material);
+  rear.position.set(center,y,display.rearZ);group.add(board,rear);
   for(const [material,parts] of batches){
     group.add(new T.Mesh(mergeGeometries(parts),material));
     for(const g of parts)g.dispose();
   }
   let prev="";
-  return {board,paint:(b:Journal)=>{
+  return {board,rear,paint:(b:Journal)=>{
     const lines=[arenas[i].name,i?"주간 기록 · "+STUNT_PRIZE_MODE:"최근 합격자",...b.records.slice(0,3).map((v,n)=>(i?n+1+"위 ":"")+v.name+"  "+(v.ms/1000).toFixed(2)+"초"),b.message||"탭하여 접수 · 1,000원"];
     if(lines.join()===prev)return;prev=lines.join();
     while(lines.length<6)lines.splice(-1,0,"");
@@ -243,7 +246,7 @@ export class Circuit{
   private read(i:number):Journal{return JSON.parse(localStorage.getItem(this.scope+i)??"null")??journal(Date.now())}
   private store(i:number,b:Journal){localStorage.setItem(this.scope+i,JSON.stringify(b));this.boards[i].paint(b)}
   hit(ray:T.Raycaster){
-    const i=this.boards.findIndex(v=>ray.intersectObject(v.board).length);
+    const i=this.boards.findIndex(v=>ray.intersectObjects([v.board,v.rear],false).length);
     if(i<0)return false;this.show(i);return true;
   }
   show(i:number){

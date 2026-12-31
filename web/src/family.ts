@@ -281,13 +281,10 @@ export class Family {
       "<p>좌우 합병 · 같은 줄 18m 간격의 이웃 부지를 같은 팸이 소유해야 해요.</p>";
   }
   get plot(){return this.plots.find(p=>p.id===this.state.plot)}
-  isFinished(plot:Plot){
-    if(!plot.ownerId?.startsWith("ajit.phase1.fam."))return false;
-    if(plot.ownerId===this.key)return this.state.plot===plot.id&&this.complete;
-    try{
-      const other:FamilyState=JSON.parse(localStorage.getItem(plot.ownerId)??"null");
-      return other?.plot===plot.id&&finished(other.cells??legacyCells(other.wall.length))>0;
-    }catch{return false}
+  levelsAt(plot:Plot){
+    if(plot===this.plot)return this.floors;
+    const state=this.snapshot(plot);
+    return state?finished(state.cells??legacyCells(state.wall.length)):0;
   }
   // Local preview only. Resolve the owner from the channel, not the caller.
   canEnter(plotId:string){

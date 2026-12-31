@@ -1,3 +1,7 @@
+import {covers,courses,doorKey,routeToEdge,roofGeometry,type Surface,type Point} from "./traversal";
+import {display,boardTop} from "./board";
+import {arenas} from "./circuit";
+import {thickness} from "./tracks";
 import {passable} from "./bridge";
 import {facing,rotate,clearance,seats,sites,pads,gardenRows,gardenX} from "./frontage";
 import {rings} from "./navigation";
@@ -19,7 +23,7 @@ const PLOT_SIZE = 14;
 const BRICKS_PER_MATERIAL = 16_000;
 const SEAT_TOP = 0.685;
 const FACILITY_FLOOR = 0.22;
-interface Surface { x: number; z: number; hx?: number; hz?: number; r?: number; top: number }
+
 export interface Bench { seats?:Bench[]; x: number; z: number; seatY: number; facing: number }
 
 export class AjitWorld {
@@ -44,7 +48,7 @@ export class AjitWorld {
     ...[-1,1].map(side=>new THREE.BoxGeometry(.034,.93,1).translate(side*.483,0,0))
   ]),new THREE.MeshStandardMaterial({color:"#c9c9c2",roughness:1}),BRICKS_PER_MATERIAL);
   readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
-  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean;bottom?:number;yaw?:number}>=[];
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean;level?:number;bottom?:number;yaw?:number}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
@@ -88,7 +92,7 @@ export class AjitWorld {
         p.z=THREE.MathUtils.clamp(p.z,-this.limit,this.limit);
         let pushed=false;
         for(const b of this.obstacles){
-          if((b.bottom!==undefined&&b.bottom>p.y+2.1)||(b.node&&!b.node.visible)||(b.top!==undefined&&p.y>=b.top-.06))continue;
+          if(passable(b,p.y)||(b.node&&!b.node.visible))continue;
           const local=b.yaw?rotate(p.x-b.x,p.z-b.z,-b.yaw):null;
           const x=local?.x??p.x-b.x,z=local?.z??p.z-b.z;
           const px=b.w+.34-Math.abs(x),pz=b.d+.34-Math.abs(z);
@@ -129,14 +133,31 @@ export class AjitWorld {
     let h=this.baseGround(x,z);
     for(const s of this.surfaces){
       if(s.top>maxTop||s.top<=h)continue;
-      if(s.r!==undefined){if((x-s.x)**2+(z-s.z)**2<=s.r*s.r)h=s.top}
-      else if(Math.abs(x-s.x)<=s.hx!&&Math.abs(z-s.z)<=s.hz!)h=s.top;
+      if(covers(s,x,z))h=s.top;
     }
-    for(const b of this.obstacles)if(b.lot&&b.top&&b.top>h&&b.top<=maxTop&&Math.abs(x-b.x)<b.w+.22&&Math.abs(z-b.z)<b.d+.22)h=b.top;
+    for(const b of this.obstacles)if(b.lot&&b.top&&b.top>h&&b.top<=maxTop&&Math.abs(x-b.x)<=b.w&&Math.abs(z-b.z)<=b.d)h=b.top;
     return h;
   }
 
+  // Low ceilings are not launch pads. Keep headroom under eaves, the
+  // gateway and suspended bridges until the player clears the overhang.
+  ceilingLimit(p:Point){
+    let limit=36;
+    for(const b of this.obstacles){
+      if(b.bottom===undefined||b.bottom<=p.y+2.1||b.bottom>=limit+2.11)continue;
+      if(covers({x:b.x,z:b.z,hx:b.w+.34,hz:b.d+.34,yaw:b.yaw,top:b.bottom},p.x,p.z))limit=b.bottom-2.11;
+    }
+    return limit;
+  }
+
+  bridgeAt(x:number,z:number,y:number){
+    return this.obstacles.some(b=>b.level===32&&b.bottom!==undefined&&Math.abs(b.bottom-y)<.01&&
+      Math.abs(x-b.x)<=b.w&&Math.abs(z-b.z)<=b.d);
+  }
+  ropeRoute(p:Point){return routeToEdge(this.surfaces,p,this)}
+
   nearestBench(position:THREE.Vector3,maxDistance=2.35):Bench|null{
+    if(position.y>SEAT_TOP+.35)return null;
     let best:Bench|null=null,distance=maxDistance;
     for(const b of this.benches){
       const d=Math.hypot(position.x-b.x,Math.max(0,Math.abs(position.z-b.z)-1.25));
@@ -151,7 +172,16 @@ export class AjitWorld {
     this.buildFacilities();
     this.buildPlots();
     // The race controllers move riders directly. Pedestrians stay behind the spectator line.
-    for(const x of [-87,87])this.block(x,74,14,31);
+    arenas.forEach(({x,z},i)=>{
+      // Keep the lane closed. The spectator pocket ends beside the start gate.
+      const dx=display.centerX[i],cx=x+dx;
+      this.block(x,73,14,29);
+      this.block(x-Math.sign(dx)*3,88.5,8,2);
+      const top=boardTop+(i?thickness:.06);
+      this.addRectSurface(cx,z,display.width/2+display.frame,display.frameDepth/2,top);
+      for(const offset of display.postOffsets)this.block(cx+offset,z,.18,.18,top);
+      this.obstacles.push({x:cx,z,w:display.width/2+display.frame,d:display.frameDepth/2,top,bottom:top-display.height-2*display.frame});
+    });
     this.buildClimbRocks();
     this.buildMiningNodes();
     this.buildTrees();
@@ -306,12 +336,15 @@ export class AjitWorld {
     }
     for(const sign of [-1,1])for(const z of gardenRows){
       const x=sign*gardenX,seat=z+5,lamp=z-4;
-      this.block(x,z,2,4);this.block(x,seat,.9,3,SEAT_TOP);this.round(x,lamp,.14);
+      this.block(x,z,2,4,.81);this.block(x,seat,.9,3,SEAT_TOP);this.round(x,lamp,.14,undefined,4.385);
+      this.addRectSurface(x,z,1,2,.81);
+      this.addRectSurface(x,lamp,.275,.275,4.385);
       this.addRectSurface(x,seat,.36,1.45,SEAT_TOP);
       this.benches.push({x,z:seat,seatY:SEAT_TOP,facing:facing(x,seat),seats:seats(x,seat,facing(x,seat),3,SEAT_TOP)});
       this.addBox("planter",x,.41,z,2,.8,4,"#eadfc9");
       for(const dz of [-1,0,1]){
         const hedge=new THREE.Mesh(new THREE.IcosahedronGeometry(.93,2),this.mat(dz?"#79a040":"#90b83a"));
+        this.round(x,z+dz,.83,undefined,2.05);this.addCircleSurface(x,z+dz,.83,2.05);
         hedge.position.set(x,1.12,z+dz);hedge.castShadow=true;this.scene.add(hedge);
       }
       const pole=new THREE.Mesh(new THREE.CylinderGeometry(.064,.112,4,10),this.mat("#344345"));
@@ -341,6 +374,18 @@ export class AjitWorld {
     // Shop doorway stays open so the player can walk in; the bank entrance remains closed.
     if(!isShop)this.block(centerX,centerZ,15,12);
     this.orient(group,first);
+    for(const b of this.obstacles.slice(first))b.top=4.68;
+    const yaw=group.rotation.y;
+    const roof=(hx:number,hz:number,top:number,dz:number)=>{
+      const offset=rotate(0,dz,yaw);
+      this.surfaces.push({x:centerX+offset.x,z:centerZ+offset.z,hx,hz,top,yaw});
+    };
+    roof(8.05,6.5,4.68,-.12);
+    roof(7.725,6.175,4.98,-.12);
+    if(isShop){
+      const eave=rotate(0,-.12,yaw);
+      this.obstacles.push({x:centerX+eave.x,z:centerZ+eave.z,w:8.05,d:6.5,yaw,bottom:4.01,top:4.68});
+    }
     const slab = new THREE.Mesh(new THREE.BoxGeometry(15, 0.22, 12), this.mat("#ddd5c6"));
     slab.position.y = 0.11;
     slab.receiveShadow = true;
@@ -397,7 +442,7 @@ export class AjitWorld {
       this.scene.add(npc);
       const badge=this.makeLabel(isShop?"보람":"윤슬");badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:isShop?"shop":"bank",npc,character});
-      this.round(npc.position.x,npc.position.z,.42,npc);
+      this.round(npc.position.x,npc.position.z,.42,npc,2.1);
     });
     if(isShop)return;
     const labelSprite=this.makeLabel(label,false);group.add(labelSprite);
@@ -424,12 +469,18 @@ export class AjitWorld {
       const scaled = new THREE.Box3().setFromObject(outer);
       outer.position.set(-(scaled.min.x + scaled.max.x) / 2, FACILITY_FLOOR - scaled.min.y, -(scaled.min.z + scaled.max.z) / 2);
       group.add(outer);
+      // The cutaway GLB has no ceiling. Match the fallback shell footprint.
+      for(const [w,h,d,y,color] of [[16.1,.2,13,4.58,"#45576a"],[15.45,.30,12.35,4.83,"#718494"]] as const){
+        const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(color));
+        m.position.set(0,y,-.12);m.castShadow=m.receiveShadow=true;
+        group.add(m);this.fadeables.push(m);
+      }
       outer.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.castShadow = true; o.receiveShadow = true;
         this.fadeables.push(o);
       });
-      labelSprite.position.set(0, FACILITY_FLOOR + targetHeight + 0.52, 2.2);
+      labelSprite.position.set(0,5.65,2.2);
       labelSprite.scale.set(2.5, 1.06, 1);
       const counterLocalX=0,counterLocalZ=5.35,counterY=.42;
       // Counter meshes are children of the facility group, so they take local coordinates.
@@ -470,6 +521,7 @@ export class AjitWorld {
   }
 
   distance(service:Service,p:THREE.Vector3){
+    if(p.y>2.5)return Infinity;
     const {x,z}=this.facilities.get(service)!.position;
     const agent=service!=="shop"&&service!=="bank";
     const wall=clearance(p.x,p.z,x,z,agent?5.5:7.5,agent?4:6);
@@ -477,6 +529,12 @@ export class AjitWorld {
     return clerk?Math.min(wall,Math.hypot(clerk.x-p.x,clerk.z-p.z)):wall;
   }
 
+  private officeRoof(g:THREE.Group){
+    const {x,y,z}=g.position;
+    this.block(x,z,11,8.6,y+courses[0].top);
+    this.orient(g,this.obstacles.length-1);
+    for(const c of courses)this.surfaces.push({...c,x,z,top:y+c.top,yaw:g.rotation.y});
+  }
   private buildFacilities(): void {
     const office=estate();
     this.facilities.set("estate",office);
@@ -484,15 +542,26 @@ export class AjitWorld {
     for(const obj of [this.landmark,office])obj.traverse(m=>{
       if(m instanceof THREE.Mesh)this.fadeables.push(m);
     });
-    for(const side of [-1,1])this.block(side*7.15,-24,9.7,6.1);
-    this.block(office.position.x,office.position.z,11,8.6);this.orient(office,this.obstacles.length-1);
+    for(const side of [-1,1])this.block(side*7.15,-24,9.7,6.1,4.64);
+    this.addRectSurface(0,-24,12,3.25,4.64);
+    this.obstacles.push({x:0,z:-24,w:2.3,d:3,top:4.64,bottom:4.39});
+    for(let j=-11;j<=11;j++)if(Math.abs(j)>7){
+      this.block(j,-24,.82,6.25,5.37);this.addRectSurface(j,-24,.41,3.125,5.37);
+    }
+    for(let level=0;level<2;level++){
+      const y=4.64+level*3.15,w=14-level*2;
+      this.obstacles.push({x:0,z:-24,w:(w-1)/2,d:2.15,bottom:y,top:y+2.30});
+      for(let k=0;k<9;k++)this.addRectSurface(0,-24,(w+3-k*1.04)/2,4-k*.44,y+2.30+.14*k);
+      this.addRectSurface(0,-24,(w-4)/2,.215,y+3.55);
+    }
+    this.officeRoof(office);
     void attendant(false).then(character=>{
       const npc=character.root;
       npc.name="estate-agent";
       const p=office.localToWorld(new THREE.Vector3(1.5,0,5.5));npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=office.rotation.y;
       const badge=this.makeLabel("다온");badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:"estate",npc,character});this.scene.add(npc);
-      this.round(npc.position.x,npc.position.z,.42,npc);
+      this.round(npc.position.x,npc.position.z,.42,npc,2.1);
     });
     this.addFacility("resource-shop-open", ...sites.shop, "#ad8968", "상점");
     this.addFacility("plaza-bank-open", ...sites.bank, "#779186", "은행");
@@ -500,12 +569,12 @@ export class AjitWorld {
       ["auction","경매장","이든",...sites.auction,"#685675"],["furniture","나무결 가구","소담",...sites.furniture,"#995c3b"]
     ] as const){
       const shop=estate(title,paint);shop.position.set(x,.04,z);shop.name=service;
-      this.facilities.set(service,shop);this.scene.add(shop);this.block(x,z,11,8.6);this.orient(shop,this.obstacles.length-1);
+      this.facilities.set(service,shop);this.scene.add(shop);this.officeRoof(shop);
       shop.traverse(m=>{if(m instanceof THREE.Mesh)this.fadeables.push(m)});
       void attendant(true).then(character=>{
         const npc=character.root;const p=shop.localToWorld(new THREE.Vector3(0,0,5.5));npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=shop.rotation.y;
         const badge=this.makeLabel(name);badge.position.y=2.52;npc.add(badge);
-        this.staff.push({service,npc,character});this.scene.add(npc);this.round(npc.position.x,npc.position.z,.42,npc);
+        this.staff.push({service,npc,character});this.scene.add(npc);this.round(npc.position.x,npc.position.z,.42,npc,2.1);
       });
     }
     // Empty marked pads reserve future public facilities without imposing a closed town layout.
@@ -555,7 +624,9 @@ export class AjitWorld {
       board.name="sign-"+id;board.userData.plot=id;this.plotSigns.push(board);
       board.position.set(plot.x-4.8,1.26,plot.z+7.26);
       this.scene.add(board);
-      this.block(board.position.x,board.position.z,1.52,.18);
+      this.block(board.position.x,board.position.z,1.52,.18,1.725);
+      this.addRectSurface(board.position.x,board.position.z,.76,.09,1.725);
+      board.userData.surface=this.surfaces.at(-1);
       board.attach(this.addBox("plot-post",board.position.x,.55,board.position.z,.14,1.1,.14,"#845e44"));
       this.addRectSurface(plot.x,plot.z,PLOT_SIZE/2,PLOT_SIZE/2,.13);
       for(const sign of [-1,1]){
@@ -836,7 +907,7 @@ export class AjitWorld {
     const oldMat=board.material as THREE.MeshBasicMaterial;
     oldMat.map?.dispose();oldMat.dispose();
     board.material=(board.children[0] as THREE.Mesh).material=face.material;
-    board.userData.text=board.children[0].userData.text=name||String(plot.number);face.geometry.dispose();board.scale.x=name?2:1;
+    board.userData.text=board.children[0].userData.text=name||String(plot.number);face.geometry.dispose();board.scale.x=name?2:1;board.userData.surface.hx=.76*board.scale.x;
     (pad.material as THREE.MeshStandardMaterial).color.set(name?"#74b69c":"#c59e6c");
     const old=pad.getObjectByName("family-name") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>|undefined;
     if(old){
@@ -859,18 +930,20 @@ export class AjitWorld {
 
   private neighbours=new THREE.Group();
   private doorKey="";
-  syncDoors(plots:Plot[],own?:Plot){
-    const key=[own?.id,...plots.map(p=>p.id)].join("/");
+  syncDoors(plots:(Plot & {top:number})[],own?:Plot){
+    const key=doorKey(plots,own?.id);
     if(this.doorKey===key)return;
     this.doorKey=key;
+    for(let i=this.surfaces.length-1;i>=0;i--)if(this.surfaces[i].roof)this.surfaces.splice(i,1);
     this.neighbours.clear();
     this.scene.add(this.neighbours);
     for(let i=this.obstacles.length-1;i>=0;i--){
       if(this.obstacles[i].finished)this.obstacles.splice(i,1);
     }
     for(const plot of plots){
-      this.obstacles.push({x:plot.x,z:plot.z,w:5.55,d:5.55,finished:true});
-      if(plot===own)continue;
+      const {solid,slab}=roofGeometry(plot);
+      this.obstacles.push(solid);this.surfaces.push(slab);
+      if(plot.id===own?.id)continue;
       const exterior=this.house.shell.clone();
       exterior.position.set(plot.x,0,plot.z);
       exterior.visible=true;

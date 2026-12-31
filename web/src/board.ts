@@ -1,5 +1,7 @@
-// The town is at lower world Z. Keep the posts behind the casing.
-export const display={yaw:Math.PI,z:0,postZ:.26,centerX:[5,-5],postOffsets:[-2,2],width:6.4,height:3.33};
+// The town is at lower world Z. Both posts end below the active display.
+export const display={yaw:Math.PI,z:-.15,rearZ:.15,postZ:0,postTop:1.57,caseDepth:.26,frameDepth:.34,frame:.13,y:3.3,centerX:[5,-5],postOffsets:[-2,2],width:6.4,height:3.33};
+
+export const boardTop=display.y+display.height/2+display.frame;
 
 export function matrix(c:HTMLCanvasElement,lines:string[]){
   const mask=document.createElement("canvas");

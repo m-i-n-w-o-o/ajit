@@ -46,7 +46,9 @@ export function bridgeSupported(id:number,tiles:Merge["tiles"],bothComplete:bool
   }
   return false;
 }
-export function passable(b:{bottom?:number;top?:number},y:number){
+export function passable(b:{bottom?:number;top?:number;level?:number},y:number){
+  // The first bridge course rests on the roof, one brick above the slab.
+  if(b.level===32&&b.bottom!==undefined&&y>=b.bottom-.01)return true;
   return b.bottom!==undefined&&b.bottom>y+2.1||b.top!==undefined&&y>=b.top-.06;
 }
 

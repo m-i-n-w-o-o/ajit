@@ -3,6 +3,7 @@ export interface InputFrame {
   moveZ: number;
   running: boolean;
   jumpPressed: boolean;
+  jumpHeld: boolean;
   interactPressed: boolean;
   yaw: number;
   pitch: number;
@@ -46,7 +47,7 @@ export class InputController {
       const key = event.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "e"].includes(key)) event.preventDefault();
       this.pressed.add(key);
-      if (key === " ") this.jumpPressed = true;
+      if (key === " "&&!event.repeat) this.jumpPressed = true;
       if (key === "e") this.interactPressed = true;
     }, { passive: false });
     window.addEventListener("keyup", (event) => this.pressed.delete(event.key.toLowerCase()));
@@ -160,6 +161,7 @@ export class InputController {
       moveZ,
       running: this.pressed.has("shift"),
       jumpPressed: this.jumpPressed,
+      jumpHeld: this.pressed.has(" "),
       interactPressed: this.interactPressed,
       yaw: this.yaw,
       pitch: this.pitch,

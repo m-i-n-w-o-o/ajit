@@ -1,3 +1,4 @@
+import {courses} from "./traversal";
 import {sites} from "./frontage";
 import * as T from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
@@ -92,6 +93,7 @@ export function estate(title="아지트 부동산",trim="#345f59"){
   box("#efdcc3",0,2,0,11,4,8);
   box(trim,0,4.17,0,11.6,.34,8.6);
   box("#f8f0de",0,4.46,0,10.9,.24,7.92);
+  for(const [i,c] of courses.entries())box(i%2?trim:"#52665d",0,c.top-.075,0,2*c.hx,.15,2*c.hz);
   for(const x of [-3.32,0,3.32]){
     box("#476262",x,1.50,4.09,2.92,2.78,.11);
     box("#a3dce0",x,1.6,4.23,2.69,2.34,.1);

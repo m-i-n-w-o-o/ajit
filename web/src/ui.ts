@@ -10,6 +10,8 @@ import { EMOTES, type EmoteName } from "./character";
 import type { GameSnapshot, ResourceKind } from "./types";
 
 export interface UIHandlers {
+  onFlight:()=>void;
+  onRide:()=>void;
   onJump: () => void;
   onEmote: (name: EmoteName) => void;
   onSell: (kind: ResourceKind) => void;
@@ -112,6 +114,7 @@ export class GameUI {
         <button id="emote-button" class="action-button emote-action" aria-label="이모트"><span>${clay("smile")}</span><small>이모트</small></button>
       <div id="emote-palette" class="emote-palette hidden">${emotes}</div>
 
+      <div id="rope-tools" hidden><button id="rope-climb">로프로 올라가기</button><button id="rope-cancel" hidden>취소</button></div>
       <section id="chat-dock" class="chat-dock" data-size="0" aria-label="실시간 채팅">
         <div id="chat-controls"><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
         <button id="chat-light" aria-label="채팅 배경 밝기" aria-controls="chat-light-panel" aria-expanded="false">밝기</button>
@@ -142,12 +145,14 @@ export class GameUI {
   private bind(): void {
     // Secondary touches don't reliably synthesize clicks in mobile Safari.
     const actions: Record<string,()=>void>={
+      fly:this.handlers.onFlight,ride:this.handlers.onRide,
       "jump-button":this.handlers.onJump,
       "emote-button":()=>this.root.querySelector("#emote-palette")?.classList.toggle("hidden"),
       "sit-button":this.handlers.onSitToggle
     };
     for(const [id,activate] of Object.entries(actions)){
       const button=this.root.querySelector<HTMLButtonElement>("#"+id)!;
+      const enabled=()=>!button.disabled&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible";
       if(id==="jump-button"){
         const release=(e:PointerEvent)=>{if(this.jumpPointer===e.pointerId)this.jumpPointer=null};
         button.addEventListener("pointerup",release);
@@ -157,14 +162,14 @@ export class GameUI {
         document.addEventListener("visibilitychange",()=>{if(document.hidden)this.jumpPointer=null});
       }
       button.addEventListener("pointerdown",event=>{
-        if(event.button!==0)return;
+        if(event.button!==0||!enabled())return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
         if(id==="jump-button")this.jumpPointer=event.pointerId;
         activate();
       });
       // Retain keyboard and assistive activation without replaying a pointer tap.
-      button.addEventListener("click",event=>{if(event.detail===0)activate()});
+      button.addEventListener("click",event=>{if(event.detail===0&&enabled())activate()});
     }
     this.root.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
