@@ -13,10 +13,11 @@ export async function mailBadge(host:HTMLElement){
 type Tab="경매장"|"등록"|"구매 희망"|"우편함"|"아이템 선택하기";
 export function exchange(tab:Tab="경매장"){
   const {d,p,foot,button}=panel(tab,"");
-  d.classList.add("exchange236");
+  d.classList.add("exchange236","oak");
+  const close=button("×");close.setAttribute("aria-label","닫기");d.prepend(close);
   const nav=document.createElement("nav"),grid=document.createElement("section");
   p.before(nav);foot.before(grid);
-  button("닫기");
+
   let busy=false,version=0;
   const add=(el:HTMLElement,label:string,click:()=>void)=>{
     const b=document.createElement("button");b.textContent=label;b.onclick=click;el.append(b);return b;
@@ -31,6 +32,7 @@ export function exchange(tab:Tab="경매장"){
     if(key&&byKey.has(key)){
       const img=document.createElement("img");img.src=thumb(key);img.alt="";img.loading="lazy";a.append(img);
     }
+    if(!key){const coin=document.createElement("span");coin.textContent="🪙";a.append(coin)}
     const name=document.createElement("strong");name.textContent=key?byKey.get(key)?.name??key:"원화";
     const small=document.createElement("small");small.textContent=info;a.append(name,small);grid.append(a);return a;
   };
@@ -80,14 +82,23 @@ export function exchange(tab:Tab="경매장"){
         });
       }
     };
+    // Keep the three selection stages visible with the first available group.
+    if(category.length>1){category.selectedIndex=1;category.dispatchEvent(new Event("change"))}
+    if(grade.length>1){grade.selectedIndex=1;grade.dispatchEvent(new Event("change"))}
   }
   async function show(next:Tab){
     const rev=++version;tab=next;
-    d.querySelector("h2")!.textContent=next;d.querySelector(".filters")?.remove();
+    d.dataset.exchange=next;
+    d.querySelector("h2")!.textContent=next==="아이템 선택하기"?"아이템 도감":next==="경매장"?"아지트 경매장":next;
+    foot.replaceChildren();
+    foot.append(p);d.querySelector(".filters")?.remove();
     grid.replaceChildren();p.textContent="";nav.replaceChildren();
     for(const key of ["아이템 선택하기","경매장","등록","구매 희망","우편함"] as const)
-      add(nav,key,()=>void show(key)).disabled=key===tab;
-    if(tab==="아이템 선택하기")return catalog();
+      add(nav,key==="아이템 선택하기"?"도감":key,()=>void show(key)).disabled=key===tab;
+    if(tab==="아이템 선택하기"){
+      p.textContent="종류와 등급을 고른 뒤 아이템을 선택하세요.";
+      return catalog();
+    }
     if(!remote.active||!available("commerce")){p.textContent="온라인 거래 서버 업데이트 후 이용할 수 있어요.";return}
     try{
       await rpc("market_action",{op:"refresh"});
@@ -104,7 +115,8 @@ export function exchange(tab:Tab="경매장"){
         const {data,error}=await db.from(tab==="우편함"?"parcels":tab==="경매장"?"exchange_lots":"purchase_wishes").select("*");
         if(rev!==version)return;
         if(error)throw Error("목록을 불러오지 못했어요.");
-        if(tab==="우편함"&&data.length)action(nav,"모두 받기","all",()=>({}));
+        if(tab==="우편함"&&data.length)action(foot,"모두 받기","all",()=>({}));
+        if(tab==="우편함")p.textContent="미수령 우편 "+data.length+"건 · 보유 "+won(me.money);
         for(const v of data){
           const ref=()=>({target:v.id});
           if(tab==="우편함"){

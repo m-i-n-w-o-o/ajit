@@ -24,7 +24,7 @@ export interface MiningNode {
 }
 
 export interface GameSnapshot {
-  skinTickets?:number;ticket?:boolean;
+  bag:import("./bag").Bag;ropes:number;renamePass:boolean;skinTickets?:number;ticket?:boolean;
   boxes:number[];plot:string;progress:string;packSize:number;
   level: number;
   xp: number;

@@ -1,4 +1,4 @@
-import {exchange} from "./exchange";
+import {thumb,exchange} from "./exchange";
 import {unavailable} from "./compatibility";
 import {countdown} from "./membership";
 import {available,db,remote,rpc} from "./online";
@@ -11,7 +11,10 @@ const name=(s:string)=>byKey.get(s)?.name??s;
 export async function town(tab:string,peer="",refresh=true){
   if(tab==="경매장")return exchange();
   const {d,p,button,foot}=panel("온라인 · "+tab,"동기화 중…");
-  button("닫기");
+  d.classList.add("oak","town-view");
+  d.dataset.town=tab;d.querySelector("h2")!.textContent=tab==="거래"?"1:1 거래":"우리 팸";
+  const close=button("×");close.setAttribute("aria-label","닫기");d.prepend(close);
+  foot.append(p);
   const host=document.createElement("section");foot.before(host);
   const line=(text:string)=>{
     const el=document.createElement("p");el.textContent=text;host.append(el);
@@ -30,13 +33,13 @@ export async function town(tab:string,peer="",refresh=true){
       }catch(e){p.textContent=(e as Error).message;b.disabled=false}
     });
     if(op==="family"&&!available("createFamily")){b.disabled=true;b.textContent="팸 개설 · "+unavailable}
-    const form=document.createElement("div");form.className="town-action";
+    const form=document.createElement("div");form.className="town-action";form.dataset.op=op;
     if(quantity)form.append(input);form.append(b);host.append(form);
   };
   try{
     if(refresh)await rpc("market_action",{op:"refresh"});
     const me=await rpc("my_profile");
-    p.textContent=channel+" · "+won(me.money);
+    p.textContent=(me.nickname||channel)+" · 보유 "+won(me.money);
     const items=me.items.filter((i:{item_id:string})=>byKey.has(i.item_id));
     for(const v of items)pick.add(new Option(name(v.item_id)+" × "+v.qty,v.item_id));
     if(tab==="팸·부지"){
@@ -81,7 +84,19 @@ export async function town(tab:string,peer="",refresh=true){
         const left=v.user_a===remote.id;
         for(const first of [left,!left]){
           const offer=first?v.offer_a:v.offer_b;
-          line((first===left?"내 거래":"상대방")+" · "+(Object.entries(offer).map(([id,n])=>name(id)+" × "+n).join(", ")||"없음")+((first?v.approve_a:v.approve_b)?" ✓":""));
+          const side=document.createElement("article"),title=document.createElement("strong");
+          title.textContent=(first===left?"내 거래":"상대방")+" · "+((first?v.approve_a:v.approve_b)?"승인 완료":"승인 대기");
+          side.append(title);
+          for(const [id,n] of Object.entries(offer)){
+            const slot=document.createElement("div");
+            if(byKey.has(id)){
+              const img=document.createElement("img");img.alt="";img.src=thumb(id);slot.append(img);
+            }
+            slot.append(id==="cash"?won(Number(n)):name(id)+" × "+n);
+            side.append(slot);
+          }
+          while(side.childElementCount<5)side.append(document.createElement("div"));
+          host.append(side);
         }
         host.append(pick);if(items.length)row("조건 변경","offer",v.id,()=>pick.value,1);
         row("승인","approve",v.id,()=>v.revision);row("거절","cancel",v.id);

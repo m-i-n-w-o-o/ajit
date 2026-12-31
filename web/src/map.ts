@@ -1,3 +1,4 @@
+import {rings} from "./navigation";
 import {arenas} from "./circuit";
 import type {AjitWorld} from "./world";
 import type {Family} from "./family";
@@ -16,12 +17,12 @@ export class TownMap {
   private staffCount=-1;
   private position="";
   constructor(private world:AjitWorld,private travel:(x:number,z:number)=>void){
-    this.modal.id="town-map";
-    this.modal.innerHTML='<div class="atlas"></div><section><header>동네 지도<button aria-label="지도 닫기">×</button></header><p>지도나 장소를 탭하면 달려가요</p><nav></nav></section>';
+    this.modal.id="town-map";this.modal.classList.add("oak");
+    this.modal.innerHTML='<h2>동네 지도</h2><button aria-label="지도 닫기">×</button><div class="atlas"></div><footer><nav></nav></footer>';
     document.body.append(this.modal);
     this.large=this.modal.querySelector(".atlas")!;
     this.mini.onclick=()=>this.modal.showModal();
-    this.modal.querySelector("header button")!.addEventListener("click",()=>this.modal.close());
+    this.modal.querySelector("button")!.addEventListener("click",()=>this.modal.close());
     this.modal.onclick=e=>{
       const button=(e.target as Element).closest<HTMLElement>("[data-place]");
       const pin=this.places.find(p=>p.id===button?.dataset.place);
@@ -62,8 +63,17 @@ export class TownMap {
       // Spread labels into free rows; retain the dots at their actual coordinates.
       const rows=[new Set<number>(),new Set<number>()];
       const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-      svg.setAttribute("viewBox","0 0 234 234");
-      map.append(svg);
+      svg.setAttribute("viewBox","0 0 234 234");svg.setAttribute("preserveAspectRatio","none");
+      if(!small){
+        for(const edge of rings){
+          const ring=document.createElementNS("http://www.w3.org/2000/svg","rect");
+          ring.setAttribute("x",String(117-edge));ring.setAttribute("y",String(117-edge));
+          ring.setAttribute("width",String(2*edge));ring.setAttribute("height",String(2*edge));
+          ring.setAttribute("rx","6");ring.setAttribute("fill","none");ring.setAttribute("stroke","#fae0ac");
+          ring.setAttribute("stroke-width",edge===111?"2":"4");svg.append(ring);
+        }
+      }
+      map.prepend(svg);
       for(const p of this.places){
         const dot=document.createElement("span");
         dot.className="pin "+p.kind;dot.style.left=pct(p.x);dot.style.top=pct(p.z);

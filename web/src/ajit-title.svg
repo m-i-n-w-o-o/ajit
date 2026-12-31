@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 187">
+ <defs>
+  <linearGradient id="clay" x2="0" y2="1">
+   <stop stop-color="#ffbc7b"/><stop offset=".4" stop-color="#f59951"/><stop offset="1" stop-color="#cc5c28"/>
+  </linearGradient>
+  <path id="letters" d="M93 87a31 51 0 1 1-62 0 31 51 0 1 1 62 0 M130 32V148 M130 84H155 M200 46H272 M237 46Q239 98 196 133 M235 88L276 131 M309 32V148 M426 41H357V135H428 M358 87H421"/>
+ </defs>
+ <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <use href="#letters" stroke="#8b4824" stroke-width="56" y="9"/>
+  <use href="#letters" stroke="#fff6df" stroke-width="55"/>
+  <use href="#letters" stroke="#9e471f" stroke-width="35" y="3"/>
+  <use href="#letters" stroke="#ffc794" stroke-width="33" y="-1"/>
+  <use href="#letters" stroke="url(#clay)" stroke-width="30" y="1"/>
+ </g>
+</svg>

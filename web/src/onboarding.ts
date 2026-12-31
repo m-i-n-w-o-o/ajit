@@ -28,7 +28,7 @@ export class Onboarding{
     this.root.id="arrival";this.root.dataset.stage="loading";
     this.root.innerHTML=`
       <div class="splash"><img class="arrival-art" src="${art}" alt="">
-        <div class="splash-title"><strong>아지트</strong>내가 짓는 우리 동네 아지트</div>
+        <div class="splash-title"><strong>아지트</strong><span>내가 짓는 우리 동네 아지트</span></div>
       </div>
       <section class="load-status"><span id="percent">0%</span><div role="progressbar"><i></i></div></section>
       <section class="beta-card login213">

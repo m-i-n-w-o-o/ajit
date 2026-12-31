@@ -128,13 +128,9 @@ export class Market{
           if(!g.owned.includes(id)&&g.selected[slot]===id){g.selected[slot]=-1;g.equipped[slot]=false}
         }
       }else if(n>0){
-        const limit=bricks.includes(k as Kind)?100:10;
-        let left=n;
-        while(left){
-          let stack=h.pack.find(s=>s.kind===k&&s.amount<limit);
-          if(!stack){stack={kind:k as Kind,amount:0};h.pack.push(stack)}
-          const count=Math.min(limit-stack.amount,left);stack.amount+=count;left-=count;
-        }
+        const stack=h.pack.find(s=>s.kind===k);
+        if(stack)stack.amount+=n;
+        else h.pack.push({kind:k as Kind,amount:n});
       }else{
         let left=-n;
         for(const s of h.pack)if(s.kind===k){const use=Math.min(left,s.amount);s.amount-=use;left-=use}
@@ -192,10 +188,8 @@ export class Market{
       add(delta,b.mail[this.me]??{});delete b.mail[this.me];
       const next=this.inventory();add(next,delta);
       check(Object.values(next).every(n=>Number.isSafeInteger(n)&&n>=0),"보유 수량 또는 잔액이 부족해요");
-      if(import.meta.env.VITE_AJIT_MODE==="server"){
-        const needed=kinds.reduce((count,k)=>count+Math.ceil((next[k]??0)/(bricks.includes(k)?100:10)),0);
-        check(needed<=this.h.capacity(),"가방을 비우고 다시 시도하세요.");
-      }
+      const count=(inventory:Items)=>Object.keys(inventory).filter(key=>key!=="cash"&&inventory[key]>0).length;
+      check(count(next)<=Math.max(count(this.inventory()),this.h.capacity()),"가방을 비우고 다시 시도하세요.");
       b.people[this.me]=this.h.person();
       localStorage.setItem(this.key,JSON.stringify(b));
       this.apply(delta);this.h.save();

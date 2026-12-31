@@ -22,5 +22,5 @@ export const folders:Record<string,string[][]>={
  bank:[["scale","입출고"],["vault","보관함"],["hammer","경매장"]]
 };
 export function folderTabs(view:string,index:number){
- return folders[view].map(([key,label],i)=>'<button data-folder="'+i+'" aria-pressed="'+(i===index)+'" aria-label="'+label+'" title="'+label+'">'+relief(key)+(view==="bag"?label:"")+'</button>').join("");
+ return folders[view].map(([key,label],i)=>'<button data-folder="'+i+'" aria-pressed="'+(i===index)+'" aria-label="'+label+'" title="'+label+'">'+relief(key) +label+'</button>').join("");
 }

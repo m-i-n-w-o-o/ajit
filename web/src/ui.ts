@@ -1,3 +1,5 @@
+import {expandBag} from "./bagDialog";
+import {usedSlots} from "./bag";
 import {setMenu} from "./chatMenu";
 import {chatBus,remote,rpc} from "./online";
 import {folders,folderTabs,relief} from "./folderIcons";
@@ -201,6 +203,7 @@ export class GameUI {
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
       if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");this.root.querySelector("#panel-body")!.scrollTop=0;return}
+      if(d.action==="bag-expand"&&this.snapshot)return expandBag(this.snapshot.bag,this.snapshot.money);
       if(d.action==="expand"){this.handlers.onExpand();return}
       if (button.dataset.panel) { this.openPanel(button.dataset.panel); return; }
       if (button.id === "panel-close") { this.closePanel(); return; }
@@ -447,27 +450,40 @@ export class GameUI {
     const body = this.root.querySelector<HTMLElement>("#panel-body")!;
     this.root.querySelector("#emote-palette")?.classList.add("hidden");
     if(this.current!==name){body.scrollTop=0;this.category=0;this.selected=-1}
-    this.current=name;panel.dataset.view=name;
+    this.current=name;panel.dataset.view=name;panel.classList.toggle("oak",["bank","bag","shop"].includes(name));
     const sheet=name==="bag"||name==="bank";
     panel.classList.toggle("sheet",sheet); panel.classList.toggle("dual",name==="bank");
     const views: Record<string, { title: string; kicker: string; content: string }> = {
       bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected,this.category):""},
-      bank:{kicker:"",title:"은행",content:name==="bank"?inventory(this.snapshot,true,-1,this.category):""},
-      shop:{kicker:this.city+" 광장",title:"상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category)+(this.category===1?`<section id="supplies"><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권 · 50,000원"}</button>
+      bank:{kicker:"",title:"아지트 은행",content:name==="bank"?inventory(this.snapshot,true,-1,this.category):""},
+      shop:{kicker:this.city+" 광장",title:"아지트 상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category)+(this.category===1?`<section id="supplies"><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권 · 50,000원"}</button>
         <h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div></section>`:""):""},
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
       ranking: { kicker: this.city+" · 1채널", title: this.city+" 채널 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
     };
     const view = views[name] ?? views.shop;
-    title.textContent = view.title; kicker.textContent = view.kicker; if(sheet)title.insertAdjacentHTML("afterbegin",icon(name)+" ");
+    title.textContent = view.title; kicker.textContent = view.kicker; if(sheet||name==="shop")title.insertAdjacentHTML("afterbegin",icon(name)+" ");
     body.innerHTML=view.content+(name==="shop"||name==="bank"?'<small class="currency">게임 내 가상 재화·현금 환전 불가</small>':"");
     panel.querySelector("nav.folders")!.innerHTML=folders[name]?folderTabs(name,this.category):
       '<button aria-pressed="true">'+icon(name==="ranking"?"star":"report")+view.title+'</button>';
     const s=this.snapshot;
-    panel.querySelector("#pack-meter")!.innerHTML=name==="bag"?
-      `<button data-pack-jump="top">${relief("bag")}가방　${s.backpack.length} / ${s.packSize}</button>
-      <progress value="${s.backpack.length}" max="${s.packSize}"></progress><strong>🪙 ${won(s.money)}</strong>`:"";
+    const used=usedSlots(s);
+    panel.querySelector("#pack-meter")!.innerHTML=sheet||name==="shop"?
+      `<strong>보유 ${name==="bank"?"현금 ":""}${won(s.money)}</strong>`+
+      (name==="bag"?`<button data-pack-jump="top">칸 ${used}/${s.packSize}</button>
+        <progress value="${used}" max="${s.packSize}"></progress><button class="coral" data-action="bag-expand">+ 확장</button>`:
+      name==="bank"?"자원 입출고 · 보관함":'아이템을 선택해 미리 입어 보세요'):"";
     panel.classList.remove("hidden");
+    if(name==="bag"){
+      const search=body.querySelector<HTMLInputElement>(".bag-tools input[type=search]")!;
+      const worn=body.querySelector<HTMLInputElement>(".bag-tools input[type=checkbox]")!;
+      const filter=()=>{
+        for(const card of body.querySelectorAll<HTMLElement>(".bag-card")){
+          card.hidden=!card.textContent?.includes(search.value.trim())||worn.checked&&!card.querySelector(".worn236");
+        }
+      };
+      search.oninput=worn.onchange=filter;
+    }
     if(name==="shop"||name==="bag")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
     reportButton?.addEventListener("click", () => {

@@ -1,3 +1,4 @@
+import {readBag} from "./bag";
 import {CapabilityGate,permissions,type Feature} from "./compatibility";
 import {Capacitor} from "@capacitor/core";
 import {App} from "@capacitor/app";
@@ -122,6 +123,9 @@ export async function forgot(email:string){
   if(error)throw Error("이메일 주소와 연결 상태를 확인하세요.");
   return "비밀번호 재설정 메일을 확인하세요.";
 }
+export function serverGear(items:{item_id:string;qty:number}[]){
+  return items.filter(v=>v.item_id.startsWith("i:")).flatMap(v=>Array(Math.min(v.qty,100)).fill(+v.item_id.slice(2)));
+}
 export function serverBoxes(items:{item_id:string;qty:number}[]){
   return Array.from({length:5},(_,i)=>items.find(v=>v.item_id==="b:"+(i+1))?.qty??0);
 }
@@ -131,9 +135,9 @@ export async function loadProfile(id:string):Promise<Profile|undefined>{
   remote.admin=row.role==="admin";configureRole(remote.admin);
   if(!row.nickname)return;
   const cache=readState(id).profile;
-  const gear=wardrobe({...row.equipped,...row.appearance,owned:row.items.filter((v:any)=>v.item_id.startsWith("i:")).map((v:any)=>+v.item_id.slice(2))});
+  const gear=wardrobe({...row.equipped,...row.appearance,owned:serverGear(row.items)});
   return {province:"경기도",city:"수원시",nickname:row.nickname,gender:row.appearance.gender,xp:row.xp,
-    serverId:channel,location:cache?.location,money:row.money,skinTickets:row.tickets,ropes:row.items.find((i:{item_id:string})=>i.item_id==="s:rope")?.qty??0,wardrobe:gear,
+    bag:readBag(row),serverId:channel,location:cache?.location,money:row.money,skinTickets:row.tickets,ropes:row.items.find((i:{item_id:string})=>i.item_id==="s:rope")?.qty??0,wardrobe:gear,
     collection:{...cache?.collection,seen:cache?.collection?.seen??[],friends:cache?.collection?.friends??[],boxes:serverBoxes(row.items)},pack:row.pack,bank:row.bank,nameChanges:row.name_changes,hasMotorcycleLicense:remote.admin||row.has_motorcycle_license};
 }
 export async function register(p:Profile){

@@ -3,7 +3,7 @@ import {shopNotice} from "./compatibility";
 import {unavailable} from "./compatibility";
 import {town} from "./town";
 import {Capsule} from "./robot";
-import {refreshContract,reportedVersion,available,serverBoxes,db,remote,rpc} from "./online";
+import {refreshContract,reportedVersion,available,serverGear,serverBoxes,db,remote,rpc} from "./online";
 import {takeTicket,tones,skinChangeTicket} from "./beta";
 import {panel} from "./neighbours";
 import {Circuit} from "./arena";
@@ -53,6 +53,8 @@ import "./clay.css";
 import "./folders.css";
 import "./workshop.css";
 import "./rpg.css";
+import "./oak.css";
+import {capacity,readBag,usedSlots} from "./bag";
 import {Rope,choose} from "./rope";
 import {Workshop} from "./workshop";
 import {STOREY} from "./grid";
@@ -229,6 +231,7 @@ class AjitGame {
     if(!canUse(id))return "운영자 전용 장비예요.";
     if(this.outfit.owned.includes(id))return "";
     if(!this.canVisit("shop",false))return "상점에 가까이 가야 이용할 수 있어요.";
+    if(this.used>=this.packSize)return "가방을 비우고 다시 시도하세요.";
     if(isAdmin())return available("adminShop")?"":null;
     if(!direct(id))return "상점 직판 상품이 아니에요. 도감에서 획득처를 확인하세요.";
     if(item.slot===6&&!licensed(item.style,this.hasMotorcycleLicense||isAdmin()))return "오토바이 면허를 먼저 취득하세요.";
@@ -386,6 +389,7 @@ class AjitGame {
     const dest=fromBank?this.pack:this.bank;
     const item=source[index];
     if(!item)return;
+    if(fromBank&&!this.room(item.kind))return ui.toast("가방을 비우고 다시 시도하세요.");
     if(remote.active)return void this.bankMove(fromBank,item.kind);
     const moved=this.store(dest,fromBank?this.packSize:this.capacity,item.kind,item.amount);
     item.amount-=moved;
@@ -411,8 +415,12 @@ class AjitGame {
     camera:[number,number,number];plot:string
   };
   private previousCamera=[Math.PI,.34,8];
-  private get packSize(){return 20+this.bonus(4)}
-  private bonus(slot:number){return this.equipped[slot]?samples[this.outfit.selected[slot]]?.bonus??0:0}
+  private bag=readBag();
+  private get packSize(){return capacity(this.bag)}
+  private get used(){
+    return usedSlots({backpack:this.pack,wardrobe:this.outfit,boxes:this.collection.boxes,ropes:this.ropes,
+      ticket:this.family?.personal.ticket,skinTickets:this.skinTickets,renamePass:this.renamePass});
+  }
   private lastMineAt = -Infinity;
   private lastInteractAt = 0;
   private fpsFrames = 0;
@@ -562,10 +570,12 @@ class AjitGame {
     this.collection=profile.collection??fresh();
     this.money=profile.money??this.money;
     this.pack.push(...profile.pack??[]);this.bank.push(...profile.bank??[]);
+    this.bag=remote.active&&profile.bag?profile.bag:readBag();
     this.expansions=profile.expansions??0;
     this.starterBricks=!!profile.starterBricks;
 
     this.family=new Family(profile,this.world.plots,{
+      openPanel:name=>ui.openPanel(name),level:()=>this.level,
       assistant:()=>this.planGM(""),
       transfer:(i,n)=>{
         if(i>=bricks.length){this.work.stock[i-6]=(this.work.stock[i-6]??0)+n;return true}
@@ -662,12 +672,13 @@ class AjitGame {
         try{
           const row=(event instanceof CustomEvent?event.detail:null)??await rpc("my_profile");
           if(request!==revision)return;
+          this.bag=readBag(row);
           this.collection.boxes=serverBoxes(row.items);
           this.ropes=row.items.find((i:{item_id:string})=>i.item_id==="s:rope")?.qty??0;
           this.bank.splice(0,this.bank.length,...row.bank);
           this.money=row.money;this.hasMotorcycleLicense=isAdmin()||row.has_motorcycle_license;this.skinTickets=row.tickets;
           this.pack.splice(0,this.pack.length,...row.pack);
-          this.outfit.owned=row.items.filter((i:{item_id:string})=>i.item_id.startsWith("i:")).flatMap((v:{qty:number;item_id:string})=>Array(Math.min(v.qty,100)).fill(+v.item_id.slice(2)));
+          this.outfit.owned=serverGear(row.items);
           this.outfit=wardrobe(this.outfit);
           this.player.wear(this.outfit);this.updateUI();
         }catch{ui.toast("서버 동기화가 지연되고 있어요.")}
@@ -1355,8 +1366,7 @@ class AjitGame {
   }
 
   private room(kind:ResourceKind){
-    const limit=this.stackLimit(kind);
-    return Math.max(0,this.packSize-this.pack.length)*limit+this.pack.filter(s=>s.kind===kind).reduce((n,s)=>n+Math.max(0,limit-s.amount),0);
+    return this.pack.some(s=>s.kind===kind)||this.used<this.packSize?Number.MAX_SAFE_INTEGER:0;
   }
 
   emote(name: EmoteName): void {
@@ -1989,6 +1999,13 @@ class AjitGame {
   }
 
   private store(list:ResourceStack[],limit:number,kind:ResourceKind,amount:number){
+    if(list===this.pack){
+      if(this.room(kind)<amount)return 0;
+      const existing=list.find(s=>s.kind===kind);
+      if(existing)existing.amount+=amount;
+      else list.push({kind,amount});
+      return amount;
+    }
     let left=amount;
     const max=this.stackLimit(kind);
     while(left>0){
@@ -2018,7 +2035,7 @@ class AjitGame {
     for(const id of this.outfit.owned)if(!this.collection.seen.includes(id))this.collection.seen.push(id);
     this.savePosition();
     void this.photo?.refresh(this.outfit,undefined,isAdmin());
-    const snapshot: GameSnapshot = {skinTickets:this.skinTickets, ticket:this.family?.personal.ticket, boxes:this.collection.boxes, plot:this.family?.plot?.id??"",progress:this.family?.progress??"",packSize:this.packSize, level: this.level, xp: this.xp, money: this.money, backpack: this.pack, bank: this.bank, capacity:this.capacity,wardrobe:this.outfit,equipped:this.equipped,activeTool: this.activeTool };
+    const snapshot: GameSnapshot = {bag:this.bag,ropes:this.ropes,renamePass:this.renamePass,skinTickets:this.skinTickets, ticket:this.family?.personal.ticket, boxes:this.collection.boxes, plot:this.family?.plot?.id??"",progress:this.family?.progress??"",packSize:this.packSize, level: this.level, xp: this.xp, money: this.money, backpack: this.pack, bank: this.bank, capacity:this.capacity,wardrobe:this.outfit,equipped:this.equipped,activeTool: this.activeTool };
     ui.update(snapshot);
   }
 

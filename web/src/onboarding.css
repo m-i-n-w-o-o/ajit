@@ -10,13 +10,16 @@
 #arrival:not([data-stage=create]) .creation {display:none}
 .splash {position:absolute;inset:0;background:#c4dff3;overflow:hidden}
 .arrival-art {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 55%}
+
 .splash-title {
-  position:absolute;top:max(3.5vh,env(safe-area-inset-top));right:max(6vw,env(safe-area-inset-right));width:auto;max-width:62%;
-  display:flex;align-items:flex-end;justify-content:center;flex-direction:column;text-align:right;
-  background:none;color:#173a52;font-weight:600;font-size:clamp(12px,3vh,17px);gap:2px;
-  text-shadow:0 1px 0 #ffffffb0,0 0 14px #ffffffc4;pointer-events:none
+  position:absolute;top:max(6vh,env(safe-area-inset-top));right:max(8vw,env(safe-area-inset-right));
+  width:min(31vw,65vh);display:grid;justify-items:center;gap:1.4vh;pointer-events:none;
+  filter:drop-shadow(0 3px 2px #65361952)
 }
-.splash-title strong {font-size:clamp(30px,10.5vh,64px);font-weight:900;letter-spacing:-.07em;line-height:1.1}
+.splash-title strong{font-size:0;width:100%;aspect-ratio:460/187;background:url(./ajit-title.svg) center/contain no-repeat}
+.splash-title span{font:900 min(2.05vw,4.2vh)/1.25 system-ui;color:#61391e;letter-spacing:-.05em;
+  border-radius:99px;padding:.55vh 1.7vw;background:linear-gradient(#fffdf1,#ffebc8);
+  box-shadow:inset 0 1px white,0 2px #b78655;white-space:nowrap}
 .load-status {position:absolute;inset:auto 0 0;padding:48px max(8vw,calc(50vw - 210px),env(safe-area-inset-right)) calc(max(10px,env(safe-area-inset-bottom)) + 6px) max(8vw,calc(50vw - 210px),env(safe-area-inset-left));background:linear-gradient(transparent,#0e1a2238);color:white;text-align:center;font-size:12px;font-weight:600;text-shadow:0 1px 4px #0e1a2266;pointer-events:none}
 .load-status [role=progressbar] {height:4px;border-radius:8px;margin:8px auto 0;max-width:420px;background:#ffffffb8;overflow:hidden;box-shadow:0 1px 4px #0e1a2233}
 .load-status i {display:block;width:0;height:100%;background:#207844;border-radius:8px;transition:width .28s ease}

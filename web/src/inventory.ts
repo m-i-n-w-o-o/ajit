@@ -1,4 +1,5 @@
-import {samples} from "./wardrobe";
+import {usedSlots} from "./bag";
+import {samples,shopName,slots} from "./wardrobe";
 import {goods,bricks,expansionPrices,won} from "./economy";
 import type {GameSnapshot,ResourceStack} from "./types";
 
@@ -47,23 +48,37 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:n
       <strong>${goods[item.kind][0]}<small>${item.amount.toLocaleString()}개</small></strong>
       <span class="price">${won(goods[item.kind][1])} / 개</span>
       <button data-move="${i}" data-bank="${!!category}">${category?"꺼내기":"보관"}</button></div>`).join("");
-    return `<div class="ledger-head"><strong>${category?"보관함":"은행 · 입고"}　${source.length} / ${category?s.capacity:s.packSize}</strong><span class="price">${won(s.money)}</span></div>
+    return `<div class="balances"><div>보유 현금<strong>${won(s.money)}</strong></div><div>${category?"은행 보관함":"내 가방"}<strong>${category?s.bank.length:usedSlots(s)} / ${category?s.capacity:s.packSize}칸</strong></div></div>
       ${rows||"<p>보관 중인 자원이 없어요.</p>"}
       <button class="primary-button wide" data-action="deposit">일괄 보관</button>
       <button class="expand" data-action="expand" ${s.capacity>=130?"disabled":""}>${s.capacity>=130?"확장 완료":"+10칸 · "+won(expansionPrices[(s.capacity-100)/10])}　${(s.capacity-100)/10} / 3</button>`;
   }
   const rows:string[]=[];
-  if(s.skinTickets&&!category)rows.push('<button data-use-skin title="피부색 변경권 사용">🎟 피부색 변경권 × '+s.skinTickets+'</button>');
-  if(s.ticket&&!category)rows.push('<button data-use-pass title="팸 만들기 구매권 사용">'+picture("family",1)+'</button>');
-  if(!category||category===2)s.backpack.forEach(({kind,amount},i)=>rows.push(`<button title="${goods[kind][0]}" data-inspect="${i}">${picture(kind,amount)}</button>`));
-  if(!category||category===1)for(const id of new Set(s.wardrobe.owned))rows.push(`<button data-sample="${id}" title="${samples[id].name} · ${samples[id].option}">${picture("i:"+id,s.wardrobe.owned.filter(v=>v===id).length)}${s.wardrobe.selected[samples[id].slot]===id&&s.equipped[samples[id].slot]?'<small class="worn236">착용 중</small>':""}</button>`);
-  if(!category||category===3)s.boxes.forEach((n,i)=>{if(n)rows.push(`<button data-box="${i+1}" title="+${i+1} 행운상자">${picture("b:"+(i+1),n)}</button>`)});
-  const equip=[3,10,1,2,0,5].map((slot,i)=>{
-    const id=s.wardrobe.selected[slot],on=s.equipped[slot]&&id>=0;
-    return `<button aria-label="${["모자","안경","옷","도구","신발","날개"][i]}" data-gear="${slot}" aria-pressed="${!!on}" ${id>=0||slot<3?"":"disabled"}>${on?picture("i:"+id,1):[relief("hat"),'<svg viewBox="0 0 32 32" stroke="currentColor" fill="none"><circle cx="9" cy="18" r="6"/><circle cx="23" cy="18" r="6"/><path d="M15 18H17M3 18L7 8H10M29 18L25 8H22"/></svg>',relief("coat"),icon("tool"),icon("shoes"),icon("wing")][i]}</button>`;
-  }).join("");
+  const card=(action:string,image:string,title:string,n:number,detail:string,worn=false)=>{
+    rows.push(`<button class="bag-card" ${action}><span>${image}</span><strong>${title}</strong>
+      <small>수량 × ${n.toLocaleString()} · ${detail}</small>${worn?'<em class="worn236">착용 중</em>':""}</button>`);
+  };
+  const thumb=(key:string)=>'<img alt="" src="'+import.meta.env.BASE_URL+'thumbs/'+key+'.webp">';
+  if(!category){
+    if(s.skinTickets)card("data-use-skin",thumb("basic-0"),"피부색 변경권",s.skinTickets,"사용");
+    if(s.ticket)card("data-use-pass",thumb("family"),"팸 만들기 구매권",1,"사용");
+    if(s.ropes)card("disabled",thumb("rope"),"암벽 로프",s.ropes,"등반 · 채굴");
+    if(s.renamePass)card("disabled",thumb("rename"),"팸명 변경권",1,"팸 관리");
+  }
+  if(!category||category===2){
+    const totals=new Map<ResourceStack["kind"],number>();
+    for(const {kind,amount} of s.backpack)totals.set(kind,(totals.get(kind)??0)+amount);
+    for(const [kind,n] of totals)if(n)card('data-inspect="'+s.backpack.findIndex(v=>v.kind===kind)+'"',thumb(kind),goods[kind][0],n,"재료");
+  }
+  if(!category||category===1)for(const id of new Set(s.wardrobe.owned)){
+    const slot=samples[id].slot;
+    card('data-sample="'+id+'"',thumb('i-'+id),shopName(id),s.wardrobe.owned.filter(v=>v===id).length,
+      slots[slot],s.wardrobe.selected[slot]===id&&s.equipped[slot]);
+  }
+  if(!category||category===3)s.boxes.forEach((n,i)=>{
+    if(n)card('data-box="'+(i+1)+'"',thumb("b-"+(i+1)),"+"+(i+1)+" 행운상자",n,"열기");
+  });
   const item=s.backpack[selected];
-  return `<div class="closet"><canvas id="mannequin" width="300" height="300"></canvas>${equip}</div>
-    <div class="stacks">${rows.join("")}${"<i></i>".repeat(Math.max(0,20-rows.length))}</div>
-    ${item?`<div class="inspect">${goods[item.kind][0]} · ${won(goods[item.kind][1])} <button data-move="${selected}">은행 보관</button><button data-inspect="-1">닫기</button></div>`:""}`;
+  return '<div class="bag-tools"><input type="search" placeholder="아이템 검색" aria-label="아이템 검색"><label><input type="checkbox"> 착용 중만</label></div>'+(item?`<div class="inspect">${goods[item.kind][0]} · ${won(goods[item.kind][1])} <button data-move="${selected}">은행 보관</button><button data-inspect="-1">닫기</button></div>`:"")+
+    '<div class="bag-list">'+(rows.join("")||"<p>보유한 아이템이 없어요.</p>")+'</div>';
 }
