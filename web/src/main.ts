@@ -1,7 +1,8 @@
+import {shopNotice} from "./compatibility";
 import {unavailable} from "./compatibility";
 import {town} from "./town";
 import {Capsule} from "./robot";
-import {available,serverBoxes,db,remote,rpc} from "./online";
+import {refreshContract,reportedVersion,available,serverBoxes,db,remote,rpc} from "./online";
 import {takeTicket,tones,skinChangeTicket} from "./beta";
 import {panel} from "./neighbours";
 import {Circuit} from "./arena";
@@ -203,13 +204,29 @@ class AjitGame {
   }
 
   private shopping=false;
+  private shopStatus(){
+    const {d,p,button}=panel("운영자 무료 구매",shopNotice(reportedVersion));
+    button("닫기");
+    const retry=button("서버 상태 다시 확인",async()=>{
+      retry.disabled=true;
+      try{
+        await refreshContract();
+        if(!d.open)return;
+        if(isAdmin()&&available("adminShop")){
+          d.close();ui.toast("무료 구매가 연결됐어요. 다시 선택해 주세요.");
+        }else p.textContent=shopNotice(reportedVersion);
+      }catch{p.textContent=shopNotice(null)}
+      finally{retry.disabled=false}
+    });
+  }
+
   private checkItem(id:number){
     const item=samples[id];
     if(!item)return "상품 정보를 찾지 못했어요.";
     if(!canUse(id))return "운영자 전용 장비예요.";
     if(this.outfit.owned.includes(id))return "";
     if(!this.canVisit("shop",false))return "상점에 가까이 가야 이용할 수 있어요.";
-    if(isAdmin())return available("adminShop")?"":"무료 구매는 상점 서버 업데이트 후 이용할 수 있어요.";
+    if(isAdmin())return available("adminShop")?"":null;
     if(!direct(id))return "상점 직판 상품이 아니에요. 도감에서 획득처를 확인하세요.";
     if(item.slot===6&&!licensed(item.style,this.hasMotorcycleLicense||isAdmin()))return "오토바이 면허를 먼저 취득하세요.";
     return "";
@@ -217,6 +234,7 @@ class AjitGame {
 
   async tryOn(id:number){
     const why=this.checkItem(id);
+    if(why===null)return this.shopStatus();
     if(why)return ui.toast(why);
     if(this.shopping)return ui.toast("구매를 처리 중이에요.");
     if(remote.active&&!this.outfit.owned.includes(id)){
@@ -230,6 +248,7 @@ class AjitGame {
   private async sample(id:number){
     if(this.shopping)return ui.toast("구매를 처리 중이에요.");
     const why=this.checkItem(id);
+    if(why===null)return this.shopStatus();
     if(why)return ui.toast(why);
     this.shopping=true;
     const item=samples[id];
@@ -269,7 +288,8 @@ class AjitGame {
 
   private async royalSet(){
     if(!this.canVisit("shop"))return;
-    if(!isAdmin()||!available("adminShop"))return ui.toast(unavailable);
+    if(!isAdmin())return ui.toast(unavailable);
+    if(!available("adminShop"))return this.shopStatus();
     if(remote.active){
       try{
         for(const id of operatorIds)if(!this.outfit.owned.includes(id)){

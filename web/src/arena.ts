@@ -1,3 +1,4 @@
+import {display,matrix} from "./board";
 import {unavailable} from "./compatibility";
 import {practical,practicalLength,practicalStep,practicalLine,coneStations,taskAt,exams,tasks,license,stunt,at,point,ribbon,guard,stripe,deck,surface,trestles,steer,examLength,runIn,lead,half,thickness,type V,type Frame,type Section} from "./tracks";
 import {available,db,remote,rpc} from "./online";
@@ -90,11 +91,26 @@ function build(scene:T.Scene,i:number){
     }
     for(const side of [-1,1])beam(point(at(path,runIn-.12),side*.64,.03),point(at(path,runIn+.4),0,.03),.06,gold);
   }else for(let s=2;s<end-1;s+=s<8?3:5.9)arrow(s);
-  for(const s of [-1,1])beam({x:-5+2*s,y:-group.position.y,z:0},{x:-5+2*s,y:4,z:0},.15);
-  const c=document.createElement("canvas");c.width=768;c.height=400;
-  const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;
-  const board=new T.Mesh(new T.PlaneGeometry(6.4,3.33),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,toneMapped:false}));
-  board.position.set(-5,3.3,0);group.add(board);
+  const frame=mat("#26333e"),back=mat("#384754");
+  function casing(x:number,y:number,z:number,w:number,h:number,d:number,m=frame){
+    const box=new T.BoxGeometry(w,h,d).translate(x,y,z);
+    box.deleteAttribute("uv");add(m,box);
+  }
+  const center=display.centerX[i];
+  for(const dx of display.postOffsets){
+    const x=center+dx;
+    beam({x,y:-group.position.y,z:display.postZ},{x,y:2.15,z:display.postZ},.18,frame);
+    casing(x,2,.21,.38,.48,.18);
+  }
+  casing(center,3.3,.10,6.62,3.55,.16,back);
+  for(const sign of [-1,1]){
+    casing(center,3.3+sign*1.73,.04,6.66,.13,.22);
+    casing(center+sign*3.265,3.3,.04,.13,3.33,.22);
+  }
+  const c=document.createElement("canvas");c.width=1536;c.height=800;
+  const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+  const board=new T.Mesh(new T.PlaneGeometry(display.width,display.height),new T.MeshBasicMaterial({map:texture,side:T.FrontSide,toneMapped:false}));
+  board.rotation.y=display.yaw;board.position.set(center,3.3,display.z);group.add(board);
   for(const [material,parts] of batches){
     group.add(new T.Mesh(mergeGeometries(parts),material));
     for(const g of parts)g.dispose();
@@ -103,8 +119,8 @@ function build(scene:T.Scene,i:number){
   return {board,paint:(b:Journal)=>{
     const lines=[arenas[i].name,i?"주간 기록 · "+STUNT_PRIZE_MODE:"최근 합격자",...b.records.slice(0,3).map((v,n)=>(i?n+1+"위 ":"")+v.name+"  "+(v.ms/1000).toFixed(2)+"초"),b.message||"탭하여 접수 · 1,000원"];
     if(lines.join()===prev)return;prev=lines.join();
-    const ctx=c.getContext("2d")!;ctx.fillStyle="#243e39";ctx.fillRect(0,0,c.width,c.height);
-    lines.forEach((v,n)=>{ctx.fillStyle=n?"#fef5cc":"#b9edc5";ctx.font="bold "+(n?41:50)+"px sans-serif";ctx.fillText(v,32,62+61*n,710)});texture.needsUpdate=true;
+    while(lines.length<6)lines.splice(-1,0,"");
+    matrix(c,lines);texture.needsUpdate=true;
   }};
 }
 // Full-size exam yard, outside the village footprint. No scaled-down gates,

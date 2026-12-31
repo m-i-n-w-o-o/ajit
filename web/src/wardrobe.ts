@@ -24,7 +24,7 @@ export function displayRack({owned,selected,equipped}:Wardrobe,category:number){
     const {slot,price,option}=samples[id],name=shopName(id);
     const active=selected[slot]===id&&equipped[slot];
     const label=price.toLocaleString("ko-KR")+"원";
-    return `<button data-sample="${id}" aria-pressed="${active}" title="${name} · ${option}" aria-label="${name} · ${option} · ${label} ${active?"해제":owned.includes(id)?"장착":"구매"}"><strong class="shop-name">${name}</strong><img data-thumb="${id}" alt=""><span class="price">${label}</span></button>`;
+    return `<button data-sample="${id}" aria-pressed="${active}" title="${name} · ${option}" aria-label="${name} · ${option} · ${label} ${active?"해제":owned.includes(id)?"장착":"구매"}"><strong class="shop-name"${name.length>=14?' data-long':""}>${name}</strong><img data-thumb="${id}" alt=""><span class="price">${label}</span></button>`;
   };
   const groups=[[10,3,4,9,5],[2],[1,11,0,7,8],[6]];
 

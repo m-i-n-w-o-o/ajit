@@ -1,0 +1,63 @@
+Chromium · local PostgreSQL · 844×390 / 932×430 / 667×375
+#242 [button id, offsetParent present, top] and arrow.bottom - form.bottom in px
+844 closed [[['chat-room', False, 0], ['chat-light', False, 0], ['chat-hide', False, 0], ['chat-dock-handle', False, 0], ['fold-chat', True, 319]], 0]
+844 open [[['chat-room', True, 143], ['chat-light', True, 187], ['chat-hide', True, 231], ['chat-dock-handle', True, 275], ['fold-chat', True, 319]], 0]
+controls 중간 50%
+932 closed [[['chat-room', False, 0], ['chat-light', False, 0], ['chat-hide', False, 0], ['chat-dock-handle', False, 0], ['fold-chat', True, 359]], 0]
+932 open [[['chat-room', True, 183], ['chat-light', True, 227], ['chat-hide', True, 271], ['chat-dock-handle', True, 315], ['fold-chat', True, 359]], 0]
+controls 크게 50%
+667 closed [[['chat-room', False, 0], ['chat-light', False, 0], ['chat-hide', False, 0], ['chat-dock-handle', False, 0], ['fold-chat', True, 304]], 0]
+667 open [[['chat-room', True, 128], ['chat-light', True, 172], ['chat-hide', True, 216], ['chat-dock-handle', True, 260], ['fold-chat', True, 304]], 0]
+controls 작게 50%
+chat-modes [['building', '▲', 292, 'visible', True], ['top', 76], ['racing', '▲', 0, 'visible', False], ['indoors', '▲', 359, 'visible', True], ['text', '▲', 359, 'auto'], ['panel', 'hidden']]
+chat-modes [['building', '▲', 332, 'visible', True], ['top', 116], ['racing', '▲', 0, 'visible', False], ['indoors', '▲', 399, 'visible', True], ['text', '▲', 399, 'auto'], ['panel', 'hidden']]
+chat-modes [['building', '▲', 277, 'visible', True], ['top', 61], ['racing', '▲', 0, 'visible', False], ['indoors', '▲', 344, 'visible', True], ['text', '▲', 344, 'auto'], ['panel', 'hidden']]
+#240  [shop-name count, failures including >2 lines or overlap with image/price]
+240-tab0 844 [147, 0]
+240-tab0 932 [147, 0]
+240-tab0 667 [147, 0]
+240-tab1 844 [60, 0]
+240-tab1 932 [60, 0]
+240-tab1 667 [60, 0]
+240-tab2 844 [200, 0]
+240-tab2 932 [200, 0]
+240-tab2 667 [200, 0]
+240-tab3 844 [5, 0]
+240-tab3 932 [5, 0]
+240-tab3 667 [5, 0]
+240-tab4 844 [1, 0]
+240-tab4 932 [1, 0]
+240-tab4 667 [1, 0]
+#243 local 220 → 241 for admin, 220 for user
+login {'money': '0', 'role': 'admin', 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+still 상점 서버 스키마가 아직 최신이 아니에요. (서버 220 · 필요 241) 운영 DB 업데이트 후 무료 구매가 열려요. {'money': '0', 'role': 'admin', 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+243-admin 구매 완료 · 시티 스쿠터 장착 0 {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:54': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1}}
+royal {'money': '0', 'role': 'admin', 'has_motorcycle_license': False, 'owned': {'i:45': 1, 'i:46': 1, 'i:47': 1, 'i:48': 1, 'i:49': 1, 'i:54': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1}}
+login {'money': '0', 'role': 'user', 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+243-low 잔액이 부족해요. 0 {'money': '0', 'role': 'user', 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+243-license 오토바이 면허를 먼저 취득하세요. 0 {'money': '0', 'role': 'user', 'owned': {'i:396': 1, 'i:398': 1, 'i:400': 1}}
+earned {'money': '3443', 'hits': 120}
+243-paid 구매 완료 · 민트 봄 러너 장착 443 {'money': '443', 'role': 'user', 'owned': {'i:0': 1, 'i:396': 1, 'i:398': 1, 'i:400': 1}}
+#244 0 license, 1 stunt. tap = count of open dialogs
+844 0 front
+tap 1
+844 0 back
+844 0 far
+844 1 front
+tap 1
+844 1 back
+844 1 far
+932 0 front
+932 0 back
+932 1 front
+932 1 back
+667 0 front
+667 0 back
+667 1 front
+667 1 back
+667 0 x+.86,y-.3,z-8.1
+667 1 x+.86,y-.3,z-8.1
+844 슈퍼바이크
+932 슈퍼바이크
+667 슈퍼바이크
+Final browser sessions: console errors 0, page errors 0

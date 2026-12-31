@@ -43,9 +43,7 @@ body #town-map{max-width:calc(100vw - 24px - env(safe-area-inset-left) - env(saf
 #overlay #chat-controls{left:auto;right:calc(100% + 6px);bottom:0}
 #overlay #chat-light-panel{left:52px;right:auto}
 #overlay #chat-controls #fold-chat{font-size:19px}
-#overlay #chat-dock.fold-chat{height:0;min-height:0;padding:0;background:none;box-shadow:none}
-#overlay #chat-dock.fold-chat>:not(#chat-controls),#overlay #chat-dock.fold-chat #chat-controls>:not(#fold-chat){display:none}
-#overlay #chat-dock.fold-chat #chat-controls{display:grid}
+#overlay #chat-controls:has(> #fold-chat[aria-expanded="false"]) > :not(#fold-chat){display:none}
 body #overlay #toast.visible{z-index:100;pointer-events:none}
 body #fam.indexed section .rewards236{
  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;margin:10px 0

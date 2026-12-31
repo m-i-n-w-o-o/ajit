@@ -238,6 +238,7 @@ body #fam.indexed section button[data-fam=me] svg:first-child{width:42px;height:
   justify-items:center;align-items:center;gap:2px;min-width:0;height:clamp(124px,36dvh,160px)
 }
 #overlay #panel .shop-name{display:block;white-space:normal;word-break:keep-all;font-size:clamp(11px,1.55vw,14px);line-height:1.15;text-align:center;max-width:100%}
+#overlay #panel .shop-name[data-long]{font-size:11px;letter-spacing:-.3px;word-break:normal;text-wrap:balance}
 #overlay #panel .license-status{display:block;margin:4px 0 8px;color:#445c37;font-weight:bold}
 #overlay #panel #supplies .stock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #overlay #panel #supplies .stock h3{grid-column:1/-1}

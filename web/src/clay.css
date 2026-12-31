@@ -118,7 +118,7 @@
 #brick-tray svg{display:block;margin:auto;max-width:100%;height:25px}
 #brick-tray [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--clay);background:#ffdbb1}
 #overlay.building #chat-dock{
-  top:max(8px,env(safe-area-inset-top));bottom:auto;left:var(--left);transform:none;
+  top:auto;bottom:max(98px,env(safe-area-inset-bottom));left:calc(var(--left) + 52px);transform:none;
   width:min(260px,calc(50vw - var(--left) - 58px))
 }
 #overlay.building #chat-dock-log{max-height:calc(100dvh - 250px)}
@@ -183,7 +183,6 @@ body dialog.gm-plan{background:#faf4e7;color:#342f26;width:min(460px,85vw);max-h
 #chat-controls .chat-dock-chevron{display:none}
 #chat-light-panel:not([hidden]){position:absolute;top:44px;right:52px;width:min(200px,var(--dock));padding:4px 10px;display:flex;align-items:center;background:#536347;border-radius:14px;box-shadow:var(--soft-edge);pointer-events:auto}
 #chat-light-panel output{width:40px;text-align:right}
-#overlay.building #chat-controls{top:0;bottom:auto}
 body #overlay #chat-dock.text-only{width:var(--dock)}
-body #overlay #chat-dock.text-only #chat-controls{display:grid}
+body #overlay #chat-dock.text-only #chat-controls{display:grid;pointer-events:auto}
 #overlay #chat-dock-log{border-radius:14px}

@@ -46,10 +46,12 @@ async function listen(){
 const gate=new CapabilityGate();
 export const available=(feature:Feature)=>!remote.active||gate.allowed.has(feature);
 let revision=0;
-async function refreshContract(){
+export let reportedVersion:number|null=null;
+export async function refreshContract(){
   const run=++revision;
   const [legacy,contract]=await Promise.all([db.rpc("beta_ready"),db.rpc("ajit_capabilities")]);
   if(run!==revision)return;
+  reportedVersion=!contract.error&&Number.isInteger(contract.data?.contract_version)?contract.data.contract_version:null;
   gate.allowed=permissions(contract.error?null:contract.data,legacy.data===true);
 }
 document.addEventListener("visibilitychange",()=>{
@@ -112,7 +114,7 @@ export const auth:AuthAdapter={
   },
   async signOut(){
     localStorage.removeItem(pendingKey);await db.auth.signOut({scope:"local"});
-    revision++;gate.allowed.clear();remote.ready=false;remote.id="";remote.admin=false;configureRole(false);await previewAuth.signOut();
+    revision++;reportedVersion=null;gate.allowed.clear();remote.ready=false;remote.id="";remote.admin=false;configureRole(false);await previewAuth.signOut();
   }
 };
 export async function forgot(email:string){

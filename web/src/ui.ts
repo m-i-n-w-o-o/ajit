@@ -1,3 +1,4 @@
+import {setMenu} from "./chatMenu";
 import {chatBus,remote,rpc} from "./online";
 import {folders,folderTabs,relief} from "./folderIcons";
 import {clay} from "./clay";
@@ -112,13 +113,14 @@ export class GameUI {
       <div id="emote-palette" class="emote-palette hidden">${emotes}</div>
 
       <section id="chat-dock" class="chat-dock" data-size="0" aria-label="실시간 채팅">
-        <div id="chat-controls"><button id="fold-chat" aria-label="채팅 접기" aria-expanded="true">▾</button><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
+        <div id="chat-controls"><select id="chat-room" aria-label="채팅 종류"><option>전체</option><option>팸채팅</option><option>귓속말</option></select>
         <button id="chat-light" aria-label="채팅 배경 밝기" aria-controls="chat-light-panel" aria-expanded="false">밝기</button>
         <div id="chat-light-panel" hidden><input type="range" id="chat-shade" aria-label="채팅 배경 불투명도" min="0" max="100"><output id="chat-percent"></output></div>
         <button id="chat-hide" aria-label="채팅 감추기">감추기</button>
         <button id="chat-dock-handle" class="chat-dock-handle" aria-label="채팅창 크기 조절">
           <span class="chat-dock-grip"></span><span class="chat-dock-title">채팅</span><span id="chat-dock-size" class="chat-dock-size">작게</span><span class="chat-dock-chevron">▾</span>
         </button>
+        <button id="fold-chat" aria-label="채팅 메뉴 펼치기" aria-expanded="false">▲</button>
         </div>
         <div id="chat-show"><button id="chat-open">열기</button><button id="chat-text">채팅만 보기</button></div>
         <div id="chat-dock-log" class="chat-dock-log" aria-live="polite"></div>
@@ -230,11 +232,6 @@ export class GameUI {
     };
     const chat=this.root.querySelector<HTMLElement>("#chat-dock")!;
     const fold=chat.querySelector<HTMLButtonElement>("#fold-chat")!;
-    fold.onclick=()=>{
-      const folded=chat.classList.toggle("fold-chat");
-      fold.textContent=folded?"▸":"▾";fold.setAttribute("aria-expanded",String(!folded));
-      fold.setAttribute("aria-label",folded?"채팅 펼치기":"채팅 접기");
-    };
     const slider=chat.querySelector<HTMLInputElement>("#chat-shade")!;
     const light=chat.querySelector<HTMLButtonElement>("#chat-light")!;
     const panel=chat.querySelector<HTMLElement>("#chat-light-panel")!;
@@ -242,6 +239,15 @@ export class GameUI {
       panel.hidden=!open;light.setAttribute("aria-expanded",String(open));
       if(open)slider.focus({preventScroll:true});
     };
+    const closeMenu=()=>{setMenu(fold);showLight(false)};
+    fold.onclick=()=>fold.getAttribute("aria-expanded")==="true"?closeMenu():setMenu(fold,true);
+    window.addEventListener("pageshow",closeMenu);
+    new MutationObserver(closeMenu).observe(this.root.querySelector("#panel")!,{attributes:true,attributeFilter:["class"]});
+    document.addEventListener("visibilitychange",closeMenu);
+    new MutationObserver(entries=>{
+      if(entries.some(e=>["building","racing","indoors"].some(k=>
+        this.root.classList.contains(k)!==(e.oldValue??"").split(" ").includes(k))))closeMenu();
+    }).observe(this.root,{attributes:true,attributeFilter:["class"],attributeOldValue:true});
     light.onclick=()=>showLight(panel.hidden);
     document.addEventListener("pointerdown",e=>{
       if(!panel.hidden&&!panel.contains(e.target as Node)&&e.target!==light)showLight(false);
@@ -250,7 +256,7 @@ export class GameUI {
       if(e.key==="Escape"&&!panel.hidden){showLight(false);light.focus();e.stopPropagation()}
     },true);
     const mode=(v:string)=>{
-      showLight(false);
+      closeMenu();
       chat.classList.toggle("folded",v!=="full");
       chat.classList.toggle("text-only",v==="text");
       localStorage.setItem("ajit.chat.mode",v);

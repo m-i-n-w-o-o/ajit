@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "prebuild": "node ../supabase/tests/preflight.mjs",
-    "verify:release": "node ../supabase/tests/preflight.mjs && node ../supabase/tests/upgrade.mjs && node ../supabase/tests/beta.mjs && node --test tests/*.test.mjs && npm run build",
+    "verify:release": "node ../supabase/tests/preflight.mjs && node ../supabase/tests/upgrade.mjs && node ../supabase/tests/draft241.mjs && node ../supabase/tests/beta.mjs && node --test tests/*.test.mjs && npm run build",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "build:ios": "npm run build -- --mode ios",

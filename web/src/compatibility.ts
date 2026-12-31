@@ -44,3 +44,9 @@ export class CapabilityGate{
     return result;
   }
 }
+
+export function shopNotice(version:number|null){
+  if(version===null)return "상점 서버 상태를 확인할 수 없어요. 연결 후 다시 확인해 주세요.";
+  return (version<schemaVersion?"상점 서버 스키마가 아직 최신이 아니에요.":"상점 서버의 무료 구매 기능이 준비되지 않았어요.")+
+    " (서버 "+version+" · 필요 "+schemaVersion+") 운영 DB 업데이트 후 무료 구매가 열려요.";
+}
