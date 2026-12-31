@@ -3,10 +3,13 @@ export interface Surface {x:number;z:number;hx?:number;hz?:number;r?:number;top:
 export const slabHalf=5.86;
 export const doorKey=(roofs:{id:string;top:number}[],own?:string)=>JSON.stringify([own,roofs.map(r=>[r.id,r.top])]);
 
+function localOffset(s:Surface,x:number,z:number){
+  return s.yaw?rotate(x-s.x,z-s.z,-s.yaw):{x:x-s.x,z:z-s.z};
+}
+
 export function covers(s:Surface,x:number,z:number){
-  const dx=x-s.x,dz=z-s.z;
-  if(s.r!==undefined)return dx*dx+dz*dz<=s.r*s.r;
-  const p=s.yaw?rotate(dx,dz,-s.yaw):{x:dx,z:dz};
+  const p=localOffset(s,x,z);
+  if(s.r!==undefined)return p.x*p.x+p.z*p.z<=s.r*s.r;
   return Math.abs(p.x)<=s.hx!&&Math.abs(p.z)<=s.hz!;
 }
 
@@ -22,8 +25,8 @@ export function flightStep(y:number,target:number,floor:number,dt:number,pitchRa
 
 export type Point={x:number;y:number;z:number};
 export type Passage={high:Point;low:Point;down:boolean};
-export function edge(s:Surface,p:Point){
-  const yaw=s.yaw??0,v=rotate(p.x-s.x,p.z-s.z,-yaw);
+export function edge(s:Surface,p:Point,v=localOffset(s,p.x,p.z)){
+  const yaw=s.yaw??0;
   const a=s.hx??s.r!,b=s.hz??s.r!;
   const clamp=(x:number,w:number)=>Math.max(-w,Math.min(w,x));
   const axis=Math.abs(v.x)-a>Math.abs(v.z)-b?"x":"z";
@@ -55,9 +58,12 @@ type PointXZ={x:number;z:number;top:number};
 export function routeToEdge(surfaces:Surface[],p:Point,world:{supportHeight:(x:number,z:number,max:number)=>number;blocked:(x:number,z:number,y:number)=>boolean}):Passage|undefined{
     let best:Passage|undefined,score=Infinity;
     for(const s of surfaces){
-      if(s.top<.54||s.top<p.y-.05||Math.abs(p.x-s.x)>(s.hx??s.r!)+1.5||Math.abs(p.z-s.z)>(s.hz??s.r!)+1.5)continue;
+      if(s.top<.54||s.top<p.y-.05)continue;
+      // Test the same local axes as the rim, including rotated rectangular eaves.
+      const offset=localOffset(s,p.x,p.z);
+      if(Math.abs(offset.x)>(s.hx??s.r!)+1.5||Math.abs(offset.z)>(s.hz??s.r!)+1.5)continue;
       const down=Math.abs(p.y-s.top)<.05&&covers(s,p.x,p.z);
-      const e=edge(s,p);
+      const e=edge(s,p,offset);
       if(e.distance>1.5||(!down&&(s.top-p.y<.5||covers(s,p.x,p.z))))continue;
       const hi=down?p:e.inside;
       const top=world.supportHeight(hi.x,hi.z,Infinity);

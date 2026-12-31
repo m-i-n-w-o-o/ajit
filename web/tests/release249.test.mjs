@@ -4,6 +4,7 @@ import {Mesh,MeshBasicMaterial,PlaneGeometry,Raycaster,Vector3} from "three";
 import {courses,covers,doorKey,flightStep,roofGeometry,routeToEdge,ropePoint,slabHalf} from "../src/traversal.ts";
 import {legacyCells,endCourse,floorY,STOREY,finished} from "../src/grid.ts";
 import {passable,bridgeBox,bridgeCell} from "../src/bridge.ts";
+import {facing,sites} from "../src/frontage.ts";
 import {boardTop,display} from "../src/board.ts";
 
 test("complete roofs use actual floors, including the fifth, and invalidate the door cache",()=>{
@@ -81,3 +82,31 @@ test("rope traversal reverses without mining wear and rejects blocked or distant
   assert.equal(routeToEdge([slab],{...p,z:8},world),undefined);
   assert.equal(routeToEdge([slab],p,{...world,blocked:()=>true}),undefined);
 });
+
+for(const service of ["estate","auction","furniture"]){
+  const [x,z]=sites[service],yaw=facing(x,z);
+  const roof=courses.map(c=>({...c,x,z,yaw,top:c.top+.04}));
+  const world={
+    supportHeight(px,pz,max){
+      return Math.max(.04,...roof.filter(s=>s.top<=max&&covers(s,px,pz)).map(s=>s.top));
+    },
+    blocked:()=>false
+  };
+  for(const [side,dx,dz] of [["N",0,-1],["S",0,1],["E",1,0],["W",-1,0]]){
+    test(`${service} ${side}: climb and descend rotated eaves`,()=>{
+      // After the quarter turn the long axis runs along world Z.
+      const extent=dz?5.95:4.55;
+      const point=gap=>({x:x+dx*(extent+gap),z:z+dz*(extent+gap),y:.04});
+      const up=routeToEdge(roof,point(.65),world);
+      assert.equal(up?.down,false);
+      assert.deepEqual(up.low,point(.65));
+      assert.equal(up.high.y,roof[0].top);
+      const down=routeToEdge(roof,up.high,world);
+      assert.equal(down?.down,true);
+      assert.deepEqual(down.high,up.high);
+      assert.ok(Math.hypot(down.low.x-point(.64).x,down.low.z-point(.64).z)<1e-8);
+      assert.equal(down.low.y,.04);
+      assert.equal(routeToEdge(roof,point(1.51),world),undefined);
+    });
+  }
+}
