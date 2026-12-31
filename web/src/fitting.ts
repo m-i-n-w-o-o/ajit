@@ -100,7 +100,7 @@ export class FittingRoom {
     next();
   }
 
-  async show(id:number,state:Wardrobe,money:number,accept:()=>void,free=false){
+  async show(id:number,state:Wardrobe,money:number,accept?:()=>void,free=false){
     await this.doll.ready;
     const item=samples[id],next=wardrobe(state),owned=next.owned.includes(id);
     const active=next.equipped[item.slot]&&next.selected[item.slot]===id;
@@ -113,10 +113,10 @@ export class FittingRoom {
     d.innerHTML=`<div class="model" aria-label="좌우로 드래그해 회전"></div><section>
       <button class="dismiss" aria-label="닫기">×</button><small class="folder-title">미리 착용 · 좌우로 회전</small>
       <h2>${item.name}</h2><p>${item.option}</p><strong>${won(item.price)}</strong>
-      ${owned?"<p>보유 중</p>":`<h3>구매하시겠습니까?</h3><p>${free?"운영자 · 결제 없음 · 잔액 그대로 ":"구매 후 잔액 "}${won(free?money:money-item.price)}</p>`}
-      <footer><button>취소</button><button class="accept">${owned?(active?"해제":"장착"):"구매"}</button></footer></section>`;
+      ${!accept?"<p>경매장 착용 미리보기</p>":owned?"<p>보유 중</p>":`<h3>구매하시겠습니까?</h3><p>${free?"운영자 · 결제 없음 · 잔액 그대로 ":"구매 후 잔액 "}${won(free?money:money-item.price)}</p>`}
+      <footer><button>${accept?"취소":"닫기"}</button>${accept?`<button class="accept">${owned?(active?"해제":"장착"):"구매"}</button>`:""}</footer></section>`;
     d.querySelectorAll("button:not(.accept)").forEach(b=>b.addEventListener("click",()=>d.close()));
-    d.querySelector(".accept")!.addEventListener("click",()=>{d.close();accept()},{once:true});
+    if(accept)d.querySelector(".accept")!.addEventListener("click",()=>{d.close();accept()},{once:true});
     const view=d.querySelector<HTMLElement>(".model")!,canvas=this.renderer.domElement;
     view.append(canvas);d.showModal();
     const render=()=>{

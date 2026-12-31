@@ -1,0 +1,19 @@
+Migration hashes and app contract match
+PASS: active session, forced asset loss, repeat refused, data identical
+220 → 241 rehearsal: catalog preservation, guards, free admin purchase, user denials and rollback passed
+PASS: current contract, anon denied, 10 partial schemas
+✔ 250 buttons, stick and camera release only their own pointer; pinch and desktop controls stay independent (13.130335ms)
+✔ 251 first bid, increment, balance, buyout and leader refund match commerce_action (317.790815ms)
+✔ 251 categories use catalog groups (1.777604ms)
+ℹ tests 80
+ℹ suites 0
+ℹ pass 80
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21298.804864
+Migration hashes and app contract match
+dist/assets/main-DQIYEVI0.css                            133.84 kB │ gzip:  31.35 kB
+dist/assets/main-dztnARwj.js                           1,213.67 kB │ gzip: 363.94 kB
+✓ built in 9.00s

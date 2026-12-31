@@ -1,3 +1,4 @@
+import {bindHold} from "./input";
 import {expandBag} from "./bagDialog";
 import {usedSlots} from "./bag";
 import {setMenu} from "./chatMenu";
@@ -47,8 +48,8 @@ export class GameUI {
   private selected=-1;
   private toastTimer = 0;
   private speechTimer = 0;
-  private jumpPointer:number|null=null;
-  get jumping(){return this.jumpPointer!==null}
+  private jumpHeld=()=>false;
+  get jumping(){return this.jumpHeld()}
   private chatSize = 0;
   private readonly messages: ChatEntry[] = [{ name: "운영안내", text: "이곳은 로컬 미리보기 채팅입니다." }];
 
@@ -155,21 +156,8 @@ export class GameUI {
     for(const [id,activate] of Object.entries(actions)){
       const button=this.root.querySelector<HTMLButtonElement>("#"+id)!;
       const enabled=()=>!button.disabled&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible";
-      if(id==="jump-button"){
-        const release=(e:PointerEvent)=>{if(this.jumpPointer===e.pointerId)this.jumpPointer=null};
-        button.addEventListener("pointerup",release);
-        button.addEventListener("pointercancel",release);
-        button.addEventListener("lostpointercapture",release);
-        window.addEventListener("blur",()=>this.jumpPointer=null);
-        document.addEventListener("visibilitychange",()=>{if(document.hidden)this.jumpPointer=null});
-      }
-      button.addEventListener("pointerdown",event=>{
-        if(event.button!==0||!enabled())return;
-        event.preventDefault();
-        button.setPointerCapture(event.pointerId);
-        if(id==="jump-button")this.jumpPointer=event.pointerId;
-        activate();
-      });
+      const held=bindHold(button,enabled,activate);
+      if(id==="jump-button")this.jumpHeld=held;
       // Retain keyboard and assistive activation without replaying a pointer tap.
       button.addEventListener("click",event=>{if(event.detail===0&&enabled())activate()});
     }

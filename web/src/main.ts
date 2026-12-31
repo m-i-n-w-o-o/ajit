@@ -54,6 +54,7 @@ import "./folders.css";
 import "./workshop.css";
 import "./rpg.css";
 import "./oak.css";
+import "./auction.css";
 import {capacity,readBag,usedSlots} from "./bag";
 import {Rope,choose} from "./rope";
 import {Workshop} from "./workshop";
@@ -684,6 +685,10 @@ class AjitGame {
         }catch{ui.toast("서버 동기화가 지연되고 있어요.")}
       };
       window.addEventListener("ajit:sync",sync);
+      window.addEventListener("ajit:try-lot",event=>{
+        const id=(event as CustomEvent<number>).detail;
+        if(samples[id])void this.fitting.show(id,this.outfit,this.money).catch(()=>ui.toast("미리보기를 열 수 없어요."));
+      });
       const live=db.channel("town-events");
       for(const table of ["deals","plots","license_passes","stunt_scores"])
         live.on("postgres_changes",{schema:"public",event:"*",table},()=>{if(table==="deals")ui.toast("거래 상태가 변경됐어요.");void sync()});

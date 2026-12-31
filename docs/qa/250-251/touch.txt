@@ -1,0 +1,21 @@
+auction [x, y, width, height, overflowX, overflowY, clipped labels, title/tab overlap, broken images]
+start/right/left/end [jump held, flying, joystick X, joystick Y, camera yaw (rad), player Y (m), zoom (m)]
+auction 844 [110, 27.453125, 624, 347.09375, 0, 0, 0, False, 0]
+auction 932 [122, 29.65625, 688, 382.6875, 0, 0, 0, False, 0]
+auction 667 [63.3671875, 26.625, 540.265625, 333.75, 0, 0, 0, False, 0]
+prices 8400 보유 현금 10,000원
+입찰가
+−
++
+입찰하기
+즉시 구입
+my bids 1
+own 1
+start [True, False, 0, 0, 3.141592653589793, 0.52, 8]
+right [True, False, 1.0000000000000002, 0, 3.554092653589793, 0.81625, 8]
+left [True, False, -1.0000000000000002, 0, 2.8790926535897934, 1.06875, 8]
+end [False, False, 0, 0, 2.8790926535897934, 1.06875, 8]
+start [True, True, 0, 0, 2.8790926535897934, 1.06875, 8]
+right [True, True, 1.0000000000000002, 0, 3.2915926535897935, 1.96875, 8]
+left [True, True, -1.0000000000000002, 0, 2.6165926535897936, 2.86875, 8]
+end [False, True, 0, 0, 2.6165926535897936, 2.86875, 8]

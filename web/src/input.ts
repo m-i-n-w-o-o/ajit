@@ -24,7 +24,7 @@ export class InputController {
   private readonly pressed = new Set<string>();
   private readonly pointers = new Map<number, PointerTrack>();
   private joystickId: number | null = null;
-  private cameraId: number | null = null;
+
   private joystickX = 0;
   private joystickY = 0;
   private jumpPressed = false;
@@ -51,11 +51,14 @@ export class InputController {
       if (key === "e") this.interactPressed = true;
     }, { passive: false });
     window.addEventListener("keyup", (event) => this.pressed.delete(event.key.toLowerCase()));
-    window.addEventListener("blur", () => {
+    const reset=()=>{
+      this.jumpPressed=this.interactPressed=false;
       this.pressed.clear();
       this.resetJoystick(); this.joystickId=null;
       this.pointers.clear(); this.previousPinch=0;
-    });
+    };
+    window.addEventListener("blur",reset);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)reset()});
 
     this.joystick.addEventListener("pointerdown", (event) => {
       event.preventDefault();
@@ -69,23 +72,21 @@ export class InputController {
       if (event.pointerId === this.joystickId) this.updateJoystick(event.clientX, event.clientY);
     });
     this.joystick.addEventListener("pointerup", (event) => this.releasePointer(event.pointerId));
-    this.joystick.addEventListener("lostpointercapture",event=>this.releasePointer(event.pointerId));
+    this.joystick.addEventListener("lostpointercapture",event=>{if(event.target===event.currentTarget)this.releasePointer(event.pointerId)});
     this.joystick.addEventListener("pointercancel", (event) => this.releasePointer(event.pointerId));
 
     for(const type of ["gesturestart","gesturechange","gestureend","touchmove"]){
       this.canvas.addEventListener(type,event=>event.preventDefault(),{passive:false});
     }
-    this.canvas.addEventListener("lostpointercapture",event=>this.releasePointer(event.pointerId));
+    this.canvas.addEventListener("lostpointercapture",event=>{if(event.target===event.currentTarget)this.releasePointer(event.pointerId)});
     this.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     this.canvas.addEventListener("pointerdown", (event) => {
       if ((event.target as HTMLElement).closest("button, .stick-base")) return;
       if (event.pointerType === "mouse") {
         if (event.button !== 2) return;
-        this.cameraId = event.pointerId;
         this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind: "mouse-camera" });
       } else {
         this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind: "camera" });
-        this.cameraId = event.pointerId;
         this.updatePinchDistance();
       }
       this.canvas.setPointerCapture(event.pointerId);
@@ -137,10 +138,12 @@ export class InputController {
   }
 
   private releasePointer(id: number): void {
+    const track=this.pointers.get(id);
+    if(!track)return;
     this.pointers.delete(id);
     if (id === this.joystickId) { this.joystickId = null; this.resetJoystick(); }
-    if (id === this.cameraId) this.cameraId = null;
-    this.updatePinchDistance();
+
+    if(track.kind==="camera")this.updatePinchDistance();
   }
 
   private resetJoystick(): void {
@@ -171,4 +174,28 @@ export class InputController {
     this.interactPressed = false;
     return output;
   }
+}
+
+// One capture owner per button. A second finger must not replace the first
+// or toggle flight again. Only canvas contacts participate in pinch zoom.
+export function bindHold(button:HTMLButtonElement,enabled:()=>boolean,activate:()=>void){
+  let owner:number|null=null;
+  const clear=()=>{owner=null};
+  const release=(event:PointerEvent)=>{
+    if(event.target===button&&event.pointerId===owner)clear();
+  };
+  button.addEventListener("pointerdown",event=>{
+    if(event.button!==0||!enabled())return;
+    event.preventDefault();
+    if(owner!==null)return;
+    button.setPointerCapture(event.pointerId);
+    owner=event.pointerId;
+    activate();
+  });
+  button.addEventListener("pointerup",release);
+  button.addEventListener("pointercancel",release);
+  button.addEventListener("lostpointercapture",release);
+  window.addEventListener("blur",clear);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)clear()});
+  return ()=>owner!==null;
 }
