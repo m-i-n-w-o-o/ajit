@@ -2,8 +2,15 @@ import {slabHalf} from "./traversal";
 import {finished,STOREY,center,DX,DZ,DY,LAYER,floorY} from "./grid";
 import * as T from "three";
 import type {Plot} from "./types";
-import {decorate,cellAt,blank,type Layout} from "./decor";
+import {cozyRoom} from "./cozy";
+import {slideRoom} from "./roomMotion";
+import {stair,STEPS,pitch,decorate,cellAt,blank,type Layout} from "./decor";
 
+export function disposePart(o:T.Object3D){
+  if(o instanceof T.Mesh&&!o.userData.cached&&!(o instanceof T.InstancedMesh)){
+    o.geometry.dispose();o.material.dispose();
+  }
+}
 function box(parent:T.Object3D,color:string,w:number,h:number,d:number,x:number,y:number,z:number){
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color}));
   m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
@@ -25,28 +32,23 @@ export function ceiling(group:T.Group,color:string,base:number,layout:Layout,hal
     slab(x,(z+side*(half+a))/2,2*a,half-side*z-a);
   }
 }
-// Repeating fine plaster grain with faint trowel marks.
-function plaster(){
-  const tile=document.createElement("canvas");
-  tile.width=tile.height=256;
-  const ctx=tile.getContext("2d")!;
-  ctx.fillStyle="#c9c9c6";ctx.fillRect(0,0,256,256);
-  for(let i=0;i<14000;i++){
-    ctx.fillStyle=i%2?"#ffffff25":"#413e3614";
-    ctx.fillRect(Math.random()*256,Math.random()*256,i%30===0?10:1,1);
-  }
-  const texture=new T.CanvasTexture(tile);
-  texture.colorSpace=T.SRGBColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;
-  texture.repeat.set(6,1.25);
-  return new T.MeshStandardMaterial({map:texture,roughness:1});
-}
-export const ROOM_HALF=12;
 export class House {
   readonly shell=new T.Group();
   readonly sign=new T.Group();
-  readonly door=new T.Group();
   readonly roomScene=new T.Scene();
-  private interior=new T.Group()
+  private walls:T.Group[]=[];
+  private solids:T.Box3[]=[];
+  private risers:T.Box3[]=[];
+  private roomKey="";
+  cutaway(camera:T.Vector3){
+    for(const wall of this.walls)wall.visible=camera.dot(wall.position)<wall.position.lengthSq();
+  }
+  slide(pos:T.Vector3,dx:number,dz:number){
+    // Adjacent treads are walkable. Stop at the side of taller risers
+    // unless the entire avatar can pass under the stringer.
+    const blocked=this.risers.filter(b=>b.max.y>pos.y+.32&&b.min.y<pos.y+2.10);
+    slideRoom(pos,dx,dz,this.solids.concat(blocked),this.halfX,this.halfZ);
+  }
   halfX=10
   halfZ=10
   resize(cells:number[]){
@@ -57,7 +59,7 @@ export class House {
     }
     const half=(span:number)=>Math.max(3.5,Math.min(10,span/Math.SQRT2));
     this.halfX=half(r-l+DX);this.halfZ=half(t-b+DZ);
-    this.interior.scale.set(this.halfX/ROOM_HALF,STOREY/5,this.halfZ/ROOM_HALF);
+
   }
   private roof=new T.Group();
   private fixtures=new T.Group();
@@ -65,19 +67,34 @@ export class House {
   private roofColor="#44594d";
   private signature="";
   showRoom(layout:Layout){
-    const previous=this.furnishings.getObjectByName("ceiling");
-    previous?.children.forEach(c=>{if(c instanceof T.Mesh){c.geometry.dispose();c.material.dispose()}});
+    const signature=JSON.stringify([layout,this.halfX,this.halfZ]);
+    if(this.roomKey===signature)return;
+    this.roomKey=signature;
+    this.furnishings.traverse(disposePart);
     const underside=new T.Group();underside.name="ceiling";
-    ceiling(underside,"#e9e4da",0,layout,this.halfX,(this.halfX-.72)/5);
+    ceiling(underside,"#e9e4da",0,layout,this.halfX,pitch(this.halfX));
     // Only the underside is visible; the overhead camera sees the room through it.
     for(const face of underside.children)if(face instanceof T.Mesh){
       face.geometry.clearGroups();
       face.geometry.setDrawRange(18,6);
     }
     this.furnishings.clear();this.furnishings.add(underside);this.roomScene.add(this.furnishings);
-    decorate(this.furnishings,layout,this.halfX);
+    this.walls=cozyRoom(this.furnishings,layout,this.halfX,this.halfZ);
+    this.solids=decorate(this.furnishings,layout,this.halfX);
+    for(const bounds of this.solids){
+      const c=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+      const shadow=new T.Mesh(new T.PlaneGeometry(size.x+.55,size.z+.55),new T.MeshBasicMaterial({
+        transparent:true,depthWrite:false,map:this.contact,opacity:.38}));
+      shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,.012,c.z);this.furnishings.add(shadow);
+    }
+    const stride=pitch(this.halfX);
+    this.risers=layout.items.filter(v=>stair(v.id)).map(v=>{
+      const y=v.step*STOREY/STEPS;
+      return new T.Box3().setFromCenterAndSize(new T.Vector3(v.x*stride,y-.27,v.z*stride),
+        new T.Vector3(stride*.88,.54,stride*.88));
+    });
     if(layout.hole!==undefined){
-      const {x,z}=cellAt(layout.hole),d=(this.halfX-.72)/5;
+      const {x,z}=cellAt(layout.hole),d=pitch(this.halfX);
       for(const a of [-1,1]){
         box(this.furnishings,"#997954",.09,.1,d,x*d+a*d/2,STOREY-.1,z*d);
         box(this.furnishings,"#997954",d,.1,.09,x*d,STOREY-.1,z*d+a*d/2);
@@ -89,6 +106,7 @@ export class House {
     if(sig===this.signature)return;
     this.signature=sig;
     for(const c of this.roof.children)if(c instanceof T.Mesh){c.geometry.dispose();c.material.dispose()}
+    this.fixtures.traverse(disposePart);
     this.roof.clear();this.fixtures.clear();
     for(let i=0;i<levels;i++){
       const layout=layouts[i]??blank(),base=floorY+i*STOREY;
@@ -96,6 +114,12 @@ export class House {
       ceiling(this.roof,this.roofColor,base,layout);
     }
   }
+  private contact=(()=>{
+    const c=document.createElement("canvas");c.width=c.height=64;
+    const ctx=c.getContext("2d")!,gradient=ctx.createRadialGradient(32,32,4,32,32,32);
+    gradient.addColorStop(0,"#70401a");gradient.addColorStop(1,"#70401a00");
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);return new T.CanvasTexture(c);
+  })();
   private board=document.createElement("canvas");
   private texture=new T.CanvasTexture(this.board);
   constructor(scene:T.Scene){
@@ -103,20 +127,7 @@ export class House {
     scene.add(s);s.visible=false;s.name="fam-house";
     this.roof.name="roof";s.add(this.roof);
     this.fixtures.name="facade";s.add(this.fixtures);
-    // Continuous backing behind the finished wall, cut out around the door.
-    const core=new T.Group();core.name="wall-backing";s.add(core);
-    const cement="#c9c9c2";
-    box(core,cement,11.18,5.78,.08,0,3,-5.53);
-    for(const side of [-1,1]){
-      box(core,cement,.08,5.78,11.18,side*5.53,3,0);
-      box(core,cement,4.69,5.78,.08,side*3.245,3,5.53);
-    }
-    box(core,cement,1.84,2.92,.08,0,4.43,5.53);
-    for(const x of [-1,1])box(this.door,"#805139",.18,3.17,.25,x,1.71,5.65);
-    box(this.door,"#805139",2.2,.18,.28,0,3.16,5.65);
-    box(this.door,"#364841",1.86,3,.07,0,1.63,5.5);
-    box(this.door,"#f6cc74",.09,.48,.12,.6,1.53,5.62);
-    s.add(this.door,this.sign);
+    s.add(this.sign);
     this.sign.name="local-store-sign";
     this.sign.visible=false;
     this.board.width=1024;this.board.height=192;
@@ -127,32 +138,17 @@ export class House {
     back.position.set(0,4.13,5.68);back.rotation.y=Math.PI;
     this.sign.add(face,back);
     box(this.sign,"#173f36",5.76,1.2,.16,0,4.13,5.77);
-    const room=this.interior;this.roomScene.add(room);
-    this.roomScene.background=new T.Color("#e4edea");
-    room.add(new T.HemisphereLight(0xfffcf3,0xe4ddca,2));
-    const sun=new T.DirectionalLight(0xffefd2,1.65);sun.position.set(6,10,3);room.add(sun);
-    const h=ROOM_HALF;
-    for(let i=0;i<2*h;i++)box(room,i%2?"#dfba91":"#e7c69e",2*h,.12,1,0,-.06,i-h+.5);
-    const finish=plaster();
-    const wall=(length:number,x:number,z:number,turn=0)=>{
-      const panel=new T.Mesh(new T.BoxGeometry(length,5,.2),finish);
-      panel.position.set(x,2.5,z);panel.rotation.y=turn;room.add(panel);
-    };
-    wall(2*h,0,-h);
-    for(const x of [-h,h])wall(2*h,x,0,Math.PI/2);
-    for(let x=-9;x<=9;x+=6){
-      box(room,"#7b604b",4.6,3,.15,x,2.75,-h+.2);
-      for(const dx of [-1.08,1.08])box(room,"#b6e1ed",2.05,2.6,.18,x+dx,2.75,-h+.23);
-    }
-    for(const sign of [-1,1])wall(h-1,sign*(h+1)/2,h);
-    box(room,"#286952",2,.04,1.8,0,.015,h-1);
+    const room=this.roomScene;
+    room.background=new T.Color("#f4e9d4");
+    room.add(new T.HemisphereLight(0xfff7e9,0xe6d5bd,1.8));
+    const sun=new T.DirectionalLight(0xffedce,1.6);sun.position.set(6,10,3);room.add(sun);
   }
   paintRoof(color?:string){
     this.roofColor=color??"#44594d";
     for(const top of this.roof.children)if(top instanceof T.Mesh)top.material.color.set(this.roofColor);
   }
   showRoof(visible:boolean){
-    this.roof.visible=true;this.shell.getObjectByName("wall-backing")!.visible=visible;
+    this.roof.visible=true;this.fixtures.visible=visible;
   }
   update(plot:Plot,amount:number,label:string,cells:number[]){
     const levels=finished(cells);

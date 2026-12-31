@@ -1,3 +1,4 @@
+import {oakShell,casement} from "./joinery";
 import {covers,courses,doorKey,routeToEdge,roofGeometry,type Surface,type Point} from "./traversal";
 import {display,boardTop} from "./board";
 import {arenas} from "./circuit";
@@ -443,27 +444,17 @@ export class AjitWorld {
     fixture(.21,.34,.23,1.96,1.51,-2,"#383838");
 
     this.scene.add(group);
-    const cream="#f1dfbe",green=isShop?"#637d5c":"#456d71";
-    fixture(15,3.8,.42,0,2.12,-5.73,cream);
+    const green=isShop?"#637d5c":"#456d71";
+    oakShell(shell,7.5,5.5,3.8,.22,2.5);
     for(const s of [-1,1]){
-      fixture(.42,3.8,10.53,s*7.29,2.12,-.255,cream);
-      fixture(5,3.8,.34,s*5,2.12,5.18,cream);
-      fixture(4.2,1.72,.12,s*4.95,1.64,5.45,"#98bdbe");
-      for(const x of [2.8,4.95,7.1])fixture(.14,1.76,.14,s*x,1.64,5.62,wood);
-      for(const y of [.68,2.6])fixture(4.44,.16,.14,s*4.95,y,5.62,wood);
-      for(const z of [-5.6,-2,2,5.16])fixture(.17,3.8,.26,7.875*s,2.12,z,wood);
-      for(const y of [.55,3.8])fixture(.22,.34,11.7,7.65*s,y,-.16,wood);
-      fixture(.24,2.8,.28,s*2.57,1.62,5.54,wood);
+      const window=casement(4.08,1.78);window.position.set(s*4.96,.78,5.51);shell.add(window);
       for(let i=0;i<12;i++)fixture(.4,.16,1.04,s*(2.75+i*.4),2.85,5.98,i%2?wood:"#f7e7c3");
     }
-    fixture(5,1,.34,0,3.52,5.18,cream);
-    for(const y of [.56,3.77])fixture(15,.38,.22,0,y,-6.09,wood);
-    for(const x of [-7.3,-3.7,0,3.7,7.3])fixture(.25,3.8,.18,x,2.12,-6.33,wood);
     fixture(15.9,.32,12.85,0,4.18,-.12,wood);
     fixture(16.1,.34,13,0,4.51,-.12,green);
     fixture(15.45,.18,12.35,0,4.77,-.12,"#9cad79");
     for(let i=0;i<31;i++)fixture(.17,.12,12.24,i*.5-7.5,4.92,-.12,green);
-    const sign=lettering(label,4.45,1.1,"#40593d");sign.position.set(0,3.46,5.58);shell.add(sign);
+    const sign=lettering(label,4.45,1.1,"#40593d");sign.position.set(0,3.46,5.96);shell.add(sign);
     const ramp=new THREE.Mesh(new THREE.BoxGeometry(5,.12,1.03),this.mat("#d7caba"));
     ramp.position.set(0,.07,6.49);ramp.rotation.x=Math.atan(.18);group.add(ramp);
     shell.traverse(m=>{if(m instanceof THREE.Mesh)this.fadeables.push(m)});
@@ -501,6 +492,15 @@ export class AjitWorld {
       const scaled = new THREE.Box3().setFromObject(outer);
       outer.position.set(-(scaled.min.x + scaled.max.x) / 2, FACILITY_FLOOR - scaled.min.y, -(scaled.min.z + scaled.max.z) / 2);
       group.add(outer);
+      // Fit the bank's imported shell inside the same finished envelope.
+      const casing=new THREE.Group();
+      oakShell(casing,7.52,6.04,4.24,.22,1.65);
+      for(const s of [-1,1]){
+        const frame=casement(3.85,1.96);frame.position.set(s*4.56,1.04,6.06);casing.add(frame);
+      }
+      group.add(casing);
+      casing.traverse(o=>{if(o instanceof THREE.Mesh)this.fadeables.push(o)});
+
       // The cutaway GLB has no ceiling. Match the fallback shell footprint.
       for(const [w,h,d,y,color] of [[16.1,.2,13,4.58,"#45576a"],[15.45,.30,12.35,4.83,"#718494"]] as const){
         const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(color));
@@ -960,31 +960,21 @@ export class AjitWorld {
     this.house.paintRoof(color);
   }
 
-  private neighbours=new THREE.Group();
+
   private doorKey="";
   syncDoors(plots:(Plot & {top:number})[],own?:Plot){
     const key=doorKey(plots,own?.id);
     if(this.doorKey===key)return;
     this.doorKey=key;
     for(let i=this.surfaces.length-1;i>=0;i--)if(this.surfaces[i].roof)this.surfaces.splice(i,1);
-    this.neighbours.clear();
-    this.scene.add(this.neighbours);
+
     for(let i=this.obstacles.length-1;i>=0;i--){
       if(this.obstacles[i].finished)this.obstacles.splice(i,1);
     }
     for(const plot of plots){
       const {solid,slab}=roofGeometry(plot);
       this.obstacles.push(solid);this.surfaces.push(slab);
-      if(plot.id===own?.id||this.displays.has(plot.id))continue;
-      const exterior=this.house.shell.clone();
-      exterior.position.set(plot.x,0,plot.z);
-      exterior.visible=true;
-      exterior.getObjectByName("local-store-sign")!.visible=false;
-      exterior.getObjectByName("wall-backing")!.visible=true;
-      const roof=exterior.getObjectByName("roof")!;
-      roof.clear();exterior.getObjectByName("facade")!.clear();
-      roof.visible=true;roof.position.y=0;
-      this.neighbours.add(exterior);
+      // syncLots owns neighbouring façades, including doors and roof trim.
     }
   }
 

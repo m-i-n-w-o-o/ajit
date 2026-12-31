@@ -1,3 +1,4 @@
+import {confirmChoice} from "./input";
 import {liveBus,remote,rpc} from "./online";
 import {ChibiCharacter} from "./character";
 import type {Person} from "./market";
@@ -22,7 +23,7 @@ export class Neighbours {
     const receive=(data:any)=>{
       if(data.to===this.me&&data.action==="board"&&this.player.motor&&!this.passenger){
         const guest=this.peers.get(data.from);
-        if(guest&&confirm(guest.person.name+"님을 뒷자리에 태울까요?"))this.passenger=data.from;
+        if(guest&&confirmChoice(guest.person.name+"님을 뒷자리에 태울까요?"))this.passenger=data.from;
       }
       if(data.to===this.me&&data.action==="exit"&&this.passenger===data.from)this.passenger="";
       if(data.to===this.me&&data.action==="push")this.push?.(data.x,data.z);

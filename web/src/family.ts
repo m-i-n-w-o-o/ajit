@@ -1,3 +1,4 @@
+import {confirmChoice,promptText,showAlert} from "./input";
 import {adjacent,pair,resolveMerge,type Merge} from "./bridge";
 import {countdown,departure,lockout} from "./membership";
 import {panel} from "./neighbours";
@@ -83,12 +84,12 @@ export class Family {
   rename(free=false){
     if(!free&&!enabled("rename","shop"))return;
     if(!this.leader||!this.state.created||this.state.familyNameChangeCount||this.read()?.familyNameChangeCount)return;
-    const name=prompt(free?"팸명 변경권 사용":"팸명 변경권 · 1,000,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
+    const name=promptText(free?"팸명 변경권 사용":"팸명 변경권 · 1,000,000원 (첫 변경만 원화 가능)")?.trim().normalize("NFKC");
     if(!name)return;
     if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(name)||/피클|아지트|피코|아띠|운영|관리자|공식|안내원|admin|gm|시발|씨발|병신|개새끼/i.test(name)||
-      this.duplicate(name)||this.plots.some(p=>this.ownerName(p).toLowerCase()===name.toLowerCase())||stores.some(s=>s.name===name))return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
-    if(confirm(name+"으로 변경할까요?"+(free?"":" 1,000,000원이 차감돼요."))){
-      if(!free&&!this.hooks.pay(fees.family))return alert("원화가 부족해요.");
+      this.duplicate(name)||this.plots.some(p=>this.ownerName(p).toLowerCase()===name.toLowerCase())||stores.some(s=>s.name===name))return showAlert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
+    if(confirmChoice(name+"으로 변경할까요?"+(free?"":" 1,000,000원이 차감돼요."))){
+      if(!free&&!this.hooks.pay(fees.family))return showAlert("원화가 부족해요.");
       Object.assign(this.state,{base:name,trade:false,familyNameChangeCount:1});this.save();
     }
   }
@@ -586,7 +587,7 @@ export class Family {
     for(const [i,row] of this.dialog.querySelectorAll<HTMLElement>(".choice").entries()){
       const plot=row.querySelector("select")!.value,price=Number(row.querySelector("input")!.value);
       if(!plot&&!price)continue;
-      if(i!==choices.length||!this.plots.some(p=>p.id===plot))return alert("1지망부터 차례로 선택하세요.");
+      if(i!==choices.length||!this.plots.some(p=>p.id===plot))return showAlert("1지망부터 차례로 선택하세요.");
       choices.push({plot,price});
     }
     try{
@@ -596,7 +597,7 @@ export class Family {
         submit(book,this.key,choices,this.hooks.balance());this.commit(book);
       });
       this.showAuction();
-    }catch(e){alert((e as Error).message)}
+    }catch(e){showAlert((e as Error).message)}
   }
   private storageInfo(){
     const s=this.state;
@@ -622,9 +623,9 @@ export class Family {
     if(this.restricted())return;
     if(remote.active){void town("팸·부지");return}
     if(!enabled("family","shop"))return;
-    if(!this.state.created&&!this.state.ticket&&!confirmed&&!window.confirm("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
+    if(!this.state.created&&!this.state.ticket&&!confirmed&&!confirmChoice("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
     if(!this.state.created&&!this.state.ticket&&this.hooks.pay()){
-      this.state.ticket=true;this.save();this.dialog.close();alert("가방에 팸 만들기 구매권을 넣었어요.");return;
+      this.state.ticket=true;this.save();this.dialog.close();showAlert("가방에 팸 만들기 구매권을 넣었어요.");return;
     }
     this.manage();
   }
@@ -682,9 +683,9 @@ export class Family {
       if(id.startsWith("merge:")){
         const other=this.plots.find(p=>p.id===id.slice(6));
         if(!other||s.merge)return;
-        try{s.merge=pair(this.plot,other,this.key)}catch(e){return alert((e as Error).message)}
+        try{s.merge=pair(this.plot,other,this.key)}catch(e){return showAlert((e as Error).message)}
       }else if(id==="split"){
-        if(!confirm("연결부의 벽돌을 제거하고 합병을 해제할까요?"))return;
+        if(!confirmChoice("연결부의 벽돌을 제거하고 합병을 해제할까요?"))return;
         delete s.merge;
       }else{
         const q=this.neighbor;if(!q||this.hooks.inside())return;
@@ -702,9 +703,9 @@ export class Family {
     if(/^(deposit|withdraw)-/.test(id)&&this.leader&&s.created){
       const i=Number(id.split("-")[1]),out=id.startsWith("withdraw");
       const stock=i<6?(s.warehouse??=bricks.map(()=>0)):(s.storedDecor??=[]),index=i<6?i:i-6;
-      const n=Number(prompt("이동 수량","1"));
+      const n=Number(promptText("이동 수량","1"));
       if(!Number.isSafeInteger(n)||n<1||out&&n>(stock[index]??0)||!out&&i>=6)return;
-      if(!this.hooks.transfer(i,out?n:-n))return alert("가방 수량 또는 공간을 확인해 주세요.");
+      if(!this.hooks.transfer(i,out?n:-n))return showAlert("가방 수량 또는 공간을 확인해 주세요.");
       stock[index]=(stock[index]??0)+(out?-n:n);this.save();return this.manage();
     }
     if(id==="join"){
@@ -743,7 +744,7 @@ export class Family {
     if(id==="estate")return this.estate();
     if(id==="create"&&s.ticket&&!s.created&&this.leader){
       if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(s.base)||/피클|아지트|피코|아띠|운영|관리자|공식|안내원|admin|gm|시발|씨발|병신/i.test(s.base)||this.duplicate(s.base))
-        return alert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
+        return showAlert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
       s.ticket=false;s.created=true;this.save();return this.manage();
     }
     if(id==="buy")return this.buy();
@@ -768,7 +769,7 @@ export class Family {
           const member=s.memberKeys?.[name];
           const session=member?.split(".").at(-2);
           if(session&&Number(localStorage.getItem("ajit.left."+session)??-lockout)+lockout>Date.now()){
-            s.requests.unshift(name);return alert("탈퇴 후 재가입 대기 중인 멤버입니다.");
+            s.requests.unshift(name);return showAlert("탈퇴 후 재가입 대기 중인 멤버입니다.");
           }
           s.members.push(name);
         }
@@ -798,7 +799,7 @@ export class Family {
     if(!TEMP_DEV_CONTROLS||!this.ownsPlot()||this.hooks.inside())return;
     const s=this.state;
     if(action==="clear"){
-      if(!confirm("이 부지의 건물과 벽돌을 모두 삭제할까요? 팸과 부지 소유권은 유지돼요."))return;
+      if(!confirmChoice("이 부지의 건물과 벽돌을 모두 삭제할까요? 팸과 부지 소유권은 유지돼요."))return;
       Object.assign(s,{wall:"",cells:[],decor:[],legacyCount:0,finish:undefined});
     }else if(action==="paint"){
       if(finish!==undefined&&!finishes[finish])return;

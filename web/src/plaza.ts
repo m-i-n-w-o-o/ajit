@@ -1,7 +1,7 @@
 import {courses} from "./traversal";
 import {sites} from "./frontage";
 import * as T from "three";
-import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+import {architecture,oakShell,casement} from "./joinery";
 
 export type Service="shop"|"bank"|"estate"|"auction"|"furniture";
 export function lettering(text:string,w:number,h:number,bg:string,fg="#ffffff"){
@@ -16,25 +16,6 @@ export function lettering(text:string,w:number,h:number,bg:string,fg="#ffffff"){
   const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,toneMapped:false,side:T.FrontSide}));
   m.userData.text=text;
   return m;
-}
-
-// Bake fixed architecture into a single vertex-coloured mesh per building.
-function architecture(){
-  const parts:T.BufferGeometry[]=[];
-  function add(source:T.BufferGeometry,color:string,x:number,y:number,z:number){
-    const g=source.index?source.toNonIndexed():source;
-    g.deleteAttribute("uv");g.translate(x,y,z);g.computeVertexNormals();
-    const tint=new T.Color(color),colors=new Float32Array(g.attributes.position.count*3);
-    for(let n=0;n<colors.length;n+=3)tint.toArray(colors,n);
-    g.setAttribute("color",new T.BufferAttribute(colors,3));parts.push(g);
-  }
-  const box=(color:string,x:number,y:number,z:number,w:number,h:number,d:number)=>add(new T.BoxGeometry(w,h,d),color,x,y,z);
-  function finish(){
-    const mesh=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.87,side:T.DoubleSide}));
-    mesh.receiveShadow=mesh.castShadow=true;
-    return mesh;
-  }
-  return {add,box,finish};
 }
 
 export function gate(){
@@ -90,13 +71,14 @@ export function gate(){
 export function estate(title="아지트 부동산",trim="#345f59"){
   const {box,finish}=architecture();
   const group=new T.Group();group.name="estate";group.position.set(sites.estate[0],.04,sites.estate[1]);
-  box("#efdcc3",0,2,0,11,4,8);
+  oakShell(group,5.5,4,4,0,0);
   box(trim,0,4.17,0,11.6,.34,8.6);
   box("#f8f0de",0,4.46,0,10.9,.24,7.92);
   for(const [i,c] of courses.entries())box(i%2?trim:"#52665d",0,c.top-.075,0,2*c.hx,.15,2*c.hz);
   for(const x of [-3.32,0,3.32]){
-    box("#476262",x,1.50,4.09,2.92,2.78,.11);
-    box("#a3dce0",x,1.6,4.23,2.69,2.34,.1);
+    const frame=casement(2.82,2.56,true);frame.position.set(x,.29,4.08);group.add(frame);
+    box("#476262",x,1.50,4.13,2.92,2.78,.11);
+    box("#a3dce0",x,1.6,4.25,2.69,2.34,.1);
     box("#f7f1e1",x,1.6,4.34,.095,2.34,.05);
     if(x)box("#669359",x,.26,4.62,3,.32,.44);
   }

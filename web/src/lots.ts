@@ -3,7 +3,7 @@ import * as T from "three";
 import type {Family} from "./family";
 import type {Plot,ResourceKind} from "./types";
 import {bricks} from "./economy";
-import {ceiling} from "./house";
+import {ceiling,disposePart} from "./house";
 import {blank,decorate} from "./decor";
 import {STOREY,floorY,finished,footprint,center,DX,DY,snapped,legacyCells} from "./grid";
 export const TEMP_DEMO_BUILDINGS=false;
@@ -65,6 +65,7 @@ function cottage(n:number){
 export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceKind,T.InstancedMesh>,block:(b:{x:number;z:number;w:number;d:number;bottom?:number;top:number})=>void,connection:T.Group){
   const samples:T.Group[]=root.userData.samples??=TEMP_DEMO_BUILDINGS?colors.map((_,i)=>cottage(i+1)):[];
   for(const child of root.children)if(child instanceof T.InstancedMesh)child.dispose();
+  for(const parent of [root,connection])for(const child of parent.children)if(child.name==="lot-facade")child.traverse(disposePart);
   root.clear();
   for(const child of connection.children)if(child instanceof T.InstancedMesh)child.dispose();
   connection.clear();
@@ -94,12 +95,12 @@ export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceK
     if(!s?.wall)continue;
     const cells=s.cells??legacyCells(s.wall.length),columns=new Map<string,{id:number;bottom:number}>(),batches=new Map<ResourceKind,number[]>();
     if(!own){
-      const facade=new T.Group();facade.position.set(p.x,0,p.z);parent.add(facade);
+      const facade=new T.Group();facade.name="lot-facade";facade.position.set(p.x,0,p.z);parent.add(facade);
       const levels=finished(cells);
       for(let i=0;i<levels;i++){
         const layout=s.decor?.[i];
         ceiling(facade,"#44594d",floorY+i*STOREY,layout??blank());
-        if(layout)decorate(facade,layout,5.6,true,floorY+i*STOREY);
+        decorate(facade,layout??blank(),5.6,true,floorY+i*STOREY);
       }
     }
     cells.forEach((id,i)=>{

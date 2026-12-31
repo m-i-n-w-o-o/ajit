@@ -1,3 +1,4 @@
+import {oakShell,casement,architecture} from "./joinery";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {STOREY} from "./grid";
@@ -64,8 +65,9 @@ function model(id:number){
       for(const x of [-.11,.11])for(const z of [.23,.45])box(c,x,.22,z,.022,.3,.022);
     }
   }else if(stair(id)){
-    box(id===10?wood:ivory,0,-.07,0,1.44,.14,1.44);
-    for(const x of [-.44,.44])box(iron,x,-.16,-.61,.053,.28,.095);
+    const tone=id===10?oak:ivory;
+    box(tone,0,-.08,0,1.438,.16,1.438);
+    box(id===10?wood:"#d2c5b3",0,-.22,0,1.38,.14,1.38);
   }else if(id===12){
     legs(.64,1,.46);box(oak,0,.35,0,1.47,.22,2.23);box(wood,0,.8,-1.06,1.51,.87,.14,.07);
     box(ivory,0,.62,0,1.44,.4,2.1,.12);box(olive,0,.93,-.7,1,.26,.57,.12);
@@ -126,25 +128,79 @@ function model(id:number){
     cyl("#ffe4a6",0,1.66,0,.238,.57,.48).material.emissive.set("#875422");
     cyl(brass,.19,1.21,0,.01,.42);
   }
-  cache.set(id,g);return g.clone();
+  g.traverse(o=>o.userData.cached=true);cache.set(id,g);return g.clone();
 }
+export const pitch=(half:number)=>(half-1.32)/5;
+
 export function decorate(group:T.Group,l:Layout,half:number,outside=false,base=0){
+  const solids:T.Box3[]=[];
+  if(outside){
+    const first=base<1;
+    oakShell(group,5.70,5.70,STOREY,base,first?1.08:0,true);
+    if(first&&!l.items.some(v=>v.id>=4&&v.id<8&&v.z===5&&v.x===0)){
+      const door=model(4);door.position.set(0,base,5.82);group.add(door);
+    }
+  }
+  const d=pitch(half);
   for(const p of l.items){
     if(!valid(p)||outside!==(p.id<10))continue;
-    const m=model(p.id),wall=p.id<12;
-    const x=p.x*(half-.72)/5,z=p.z*(half-.72)/5;
+    const m=model(p.id);
     m.rotation.y=p.turn*Math.PI/2;
     const y=stair(p.id)?p.step*STOREY/STEPS:p.id<4?1.4:p.id===8||p.id===9?2.3:0;
-    m.position.set(x,base+y,z);
-    if(wall){
-      const side=Math.abs(p.z)===5;
-      const sign=Math.sign(side?p.z:p.x);
-      const offset=outside?5.79:half-.72;
+    m.position.set(p.x*d,base+y,p.z*d);
+    if(p.id<12){
+      const side=Math.abs(p.z)===5,sign=Math.sign(side?p.z:p.x);
+      const offset=outside?5.84:d*5;
       if(side){m.position.z=sign*offset;m.rotation.y=sign>0?0:Math.PI}
       else{m.position.x=sign*offset;m.rotation.y=sign*Math.PI/2}
-      if(!outside)m.rotation.y+=Math.PI;
-      if(stair(p.id))m.scale.x=m.scale.z=(half-.72)/5/1.44;
+      if(outside){
+        if(p.id<8){
+          const surround=casement(p.id<4?1.45:1.95,p.id<4?1.52:2.95,true);
+          surround.position.z=.035;m.add(surround);
+          m.scale.x=Math.min(1,1.84/(p.id<4?1.83:2.33));
+          if(p.id>=4&&p.z===5&&!p.x)m.scale.x=1;
+        }
+      }else{
+        m.rotation.y+=Math.PI;
+        m.scale.x=m.scale.z=d/1.44;
+      }
     }
     group.add(m);
+    // Flat rugs are walkable. Use the rotated meshes including arms and legs.
+    if(!outside&&p.id>=12&&p.id!==21)solids.push(new T.Box3().setFromObject(m,true));
   }
+  if(!outside){
+    const steps=l.items.filter(p=>stair(p.id)).sort((a,b)=>a.step-b.step);
+    const {add,box,finish}=architecture();
+    const rise=STOREY/STEPS;
+    // Join successive step centres with sloping timber, stopping at turns
+    // so neither the entry nor the landing is fenced off.
+    const beam=(a:T.Vector3,b:T.Vector3,width:number,height:number,color:string)=>{
+      const delta=b.clone().sub(a),mid=a.clone().lerp(b,.5);
+      const g=new T.BoxGeometry(delta.length()+.01,height,width);
+      g.rotateZ(Math.atan2(delta.y,Math.hypot(delta.x,delta.z)));
+      g.rotateY(-Math.atan2(delta.z,delta.x));
+      add(g,color,mid.x,mid.y,mid.z);
+    };
+    let connected=false;
+    for(let i=1;i<steps.length;i++){
+      const a=steps[i-1],b=steps[i];
+      if(b.step!==a.step+1||Math.abs(b.x-a.x)+Math.abs(b.z-a.z)!==1)continue;
+      connected=true;
+      const alongX=a.z===b.z,inner=-Math.sign(alongX?a.z:a.x);
+      const at=(p:Placement,k:number,y:number)=>new T.Vector3(
+        (p.x+(alongX?0:k))*d,p.step*rise+y,(p.z+(alongX?k:0))*d);
+      for(const k of [-.435,.435])beam(at(a,k,-.27),at(b,k,-.27),.14,.47,wood);
+      const side=inner*.435;
+      if(b.step>=STEPS-1)continue;
+      const start=at(a,side,.87),end=at(b,side,.87);
+      beam(start,end,.102,.095,oak);
+      for(let j=0;j<3;j++){
+        const v=start.clone().lerp(end,j/3);
+        box(wood,v.x,v.y-.53,v.z,.068,1.06,.068);
+      }
+    }
+    if(connected)group.add(finish());
+  }
+  return solids;
 }

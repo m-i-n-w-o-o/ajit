@@ -8,10 +8,13 @@ import {capacity,prices,packs,readBag,usedSlots} from "../src/bag.ts";
 import {permissions,CapabilityGate} from "../src/compatibility.ts";
 
 const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
-test("252 title keeps the original art and progressbar",()=>{
-  const view=read("../src/onboarding.ts");
-  for(const marker of ["loading-v4-coop.webp","아지트</strong>","내가 짓는 우리 동네 아지트",'role="progressbar"'])assert.ok(view.includes(marker));
-  assert.match(read("../src/onboarding.css"),/ajit-title\.svg/);
+test("273 exact single white splash and progressbar",()=>{
+  const path="splash-white-1-273.png",css=read("../src/onboarding.css"),html=read("../src/onboarding.ts");
+  const bytes=p=>readFileSync(new URL(p,import.meta.url));
+  assert.ok(bytes("../public/assets/"+path).equals(bytes("../../docs/design/"+path)));
+  assert.ok(html.includes(path)&&html.includes('role="progressbar"'));
+  assert.doesNotMatch(html+css,/splash-title|ajit-title|loading-v4/);
+  assert.match(css,/arrival-art[^}]*object-fit:contain/);
 });
 test("253 every catalog gear thumbnail is present and the auction timer remains three hours",()=>{
   for(let id=0;id<402;id++)assert.equal(read("../public/thumbs/i-"+id+".webp").slice(0,4),"RIFF");

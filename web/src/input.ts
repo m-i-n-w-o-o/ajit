@@ -41,6 +41,17 @@ export class InputController {
     this.bind();
   }
 
+  public reset(){
+    for(const [id,track] of this.pointers){
+      const element=track.kind==="joystick"?this.joystick:this.canvas;
+      if(element.hasPointerCapture?.(id))element.releasePointerCapture(id);
+    }
+    this.jumpPressed=this.interactPressed=false;
+    this.pressed.clear();this.pointers.clear();this.previousPinch=0;
+    this.joystickId=null;this.resetJoystick();
+    window.dispatchEvent(new Event("ajit:release-buttons"));
+  }
+
   private bind(): void {
     window.addEventListener("keydown", (event) => {
       if(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || document.querySelector("#arrival,dialog[open]"))return;
@@ -51,18 +62,28 @@ export class InputController {
       if (key === "e") this.interactPressed = true;
     }, { passive: false });
     window.addEventListener("keyup", (event) => this.pressed.delete(event.key.toLowerCase()));
-    const reset=()=>{
-      this.jumpPressed=this.interactPressed=false;
-      this.pressed.clear();
-      this.resetJoystick(); this.joystickId=null;
-      this.pointers.clear(); this.previousPinch=0;
-    };
+    const reset=()=>this.reset();
+    window.addEventListener("ajit:modal",reset);
+    for(const type of ["pointerup","pointercancel"] as const)
+      window.addEventListener(type,e=>this.releasePointer(e.pointerId),true);
+    if(typeof MutationObserver!=="undefined"){
+      const observer=new MutationObserver(changes=>{
+        if(changes.some(c=>c.attributeName==="open"&&c.target instanceof HTMLDialogElement||
+          (c.attributeName==="class"&&(c.target as Element).matches("#panel,#map-modal")&&
+           (c.target as Element).classList.contains("hidden")!==c.oldValue?.split(" ").includes("hidden"))||
+          c.type==="childList"&&[...c.addedNodes,...c.removedNodes].some(n=>n instanceof HTMLDialogElement&&n.open)))reset();
+      });
+      observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:["open","class"]});
+    }
     window.addEventListener("blur",reset);
     document.addEventListener("visibilitychange",()=>{if(document.hidden)reset()});
 
     this.joystick.addEventListener("pointerdown", (event) => {
       event.preventDefault();
-      if(this.joystickId!==null)return;
+      if(this.joystickId!==null){
+        if(this.joystickId!==event.pointerId&&this.joystick.hasPointerCapture?.(this.joystickId))return;
+        this.releasePointer(this.joystickId);
+      }
       this.joystick.setPointerCapture(event.pointerId);
       this.joystickId = event.pointerId;
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, kind: "joystick" });
@@ -195,7 +216,22 @@ export function bindHold(button:HTMLButtonElement,enabled:()=>boolean,activate:(
   button.addEventListener("pointerup",release);
   button.addEventListener("pointercancel",release);
   button.addEventListener("lostpointercapture",release);
+  window.addEventListener("ajit:release-buttons",()=>{
+    if(owner!==null&&button.hasPointerCapture?.(owner))button.releasePointerCapture(owner);
+    clear();
+  });
   window.addEventListener("blur",clear);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)clear()});
   return ()=>owner!==null;
 }
+
+
+// Browser confirmation dialogs do not emit DOM open/close events.
+function nativeModal<T>(show:()=>T){
+  window.dispatchEvent(new Event("ajit:modal"));
+  try{return show()}
+  finally{window.dispatchEvent(new Event("ajit:modal"))}
+}
+export const confirmChoice=(message:string)=>nativeModal(()=>window.confirm(message));
+export const promptText=(message:string,initial="")=>nativeModal(()=>window.prompt(message,initial));
+export const showAlert=(message:string)=>nativeModal(()=>window.alert(message));

@@ -9,16 +9,19 @@ import type {Plot,ResourceKind} from "./types";
 // Separate from the 50 auction parcels. Each upper landing is clear of
 // the previous floor's opening, so the player can walk off in either direction.
 export function displayFloor(level:number):Layout{
-  const sign=level%2?1:-1;
+  const reverse=level%2===1;
   const id=[10,11].find(n=>enabled("d:"+n,"shop"));
   const items:Layout["items"]=[];
   if(id!==undefined)for(let i=1;i<=STEPS;i++){
-    items.push({id,step:i,turn:0,x:sign*(i<=10?5:15-i),z:sign*(i<=10?i-5:5)});
+    // Alternate direction along the same two walls. The front stays
+    // clear on every floor and step one is beside the previous hatch.
+    const k=reverse?20-i:i;
+    items.push({id,step:i,turn:0,x:k<=10?5:15-k,z:k<=10?5-k:-5});
   }
-  for(const [n,x,z,turn] of [[15,-2,-2,0],[16,1,-1,0],[17,2,-1,3],[18,3,-3,0],[22,-3,2,0],[23,3,2,0],[21,0,1,0],[4,0,-sign*5,0],[0,3,-sign*5,0],[1,-3,-sign*5,0]]){
+  for(const [n,x,z,turn] of [[15,-2,-2,0],[16,1,-1,0],[17,2,-1,3],[18,3,-3,0],[22,-3,2,0],[23,3,2,0],[21,0,1,0],[level?2:4,0,5,0],[0,3,5,0],[1,-3,5,0],[0,-5,-2,1],[0,-5,1,1]]){
     if(enabled("d:"+n,"shop"))items.push({id:n,x,z,turn,step:0});
   }
-  return {items,hole:id===undefined?undefined:key(-sign*5,sign*5)};
+  return {items,hole:id===undefined?undefined:key(reverse?5:-5,reverse?5:-5)};
 }
 export interface DisplayHome {plot:Plot;levels:number;cells:number[];decor:Layout[]}
 export function showhomes(scene:T.Scene,sources:Map<ResourceKind,T.InstancedMesh>,joints:T.InstancedMesh){
@@ -31,8 +34,8 @@ export function showhomes(scene:T.Scene,sources:Map<ResourceKind,T.InstancedMesh
   shell.setAttribute("color",new T.Float32BufferAttribute(new Float32Array(shell.attributes.position.count*3).fill(1),3));
   for(let i=0;i<Math.round(MAX_BUILDING_HEIGHT/STOREY);i++){
     const levels=i+1,plot={id:"display-"+levels,plotGroupId:"display",number:0,x:(i-2)*18,z:-105,ownerId:null};
-    const lod=new T.LOD(),root=new T.Group(),far=new T.Group();
-    lod.name=plot.id;lod.position.set(plot.x,0,plot.z);scene.add(lod);
+    const lod=new T.LOD(),root=new T.Group(),far=new T.Group(),facade=new T.Group();
+    facade.name=plot.id;facade.position.set(plot.x,0,plot.z);scene.add(facade);facade.add(lod);
     lod.addLevel(root,0);lod.addLevel(far,24,.08);
     const cells=legacyCells(endCourse(levels)),decor=Array.from({length:levels},(_,j)=>displayFloor(j));
     const source=sources.get(materials[i%materials.length])!;
@@ -43,12 +46,12 @@ export function showhomes(scene:T.Scene,sources:Map<ResourceKind,T.InstancedMesh
     });
     const distant=new T.InstancedMesh(shell,source.material,cells.length);
     distant.instanceMatrix=wall.instanceMatrix;far.add(distant);
-    ceiling(far,"#8b8579",floorY+(levels-1)*STOREY,decor[levels-1]);
+
     root.add(seams);
     wall.computeBoundingSphere();root.add(wall);
     decor.forEach((layout,j)=>{
-      ceiling(root,"#8b8579",floorY+j*STOREY,layout);
-      decorate(root,layout,5.6,true,floorY+j*STOREY);
+      ceiling(facade,"#8b8579",floorY+j*STOREY,layout);
+      decorate(facade,layout,5.6,true,floorY+j*STOREY);
     });
     homes.set(plot.id,{plot,levels,cells,decor});
   }

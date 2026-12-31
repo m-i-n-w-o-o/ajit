@@ -1,3 +1,4 @@
+import {confirmChoice} from "./input";
 import {isAdmin} from "./wardrobe";
 import {display,matrix} from "./board";
 import {unavailable} from "./compatibility";
@@ -326,7 +327,7 @@ export class Circuit{
         this.pending=true;
         try{
           const args={guest_id:i?this.h.guest():null,bike:vehicle.sku??null};
-          if(isAdmin()&&!available("raceFree")&&!confirm("현재 서버는 운영자 무료 접수를 지원하지 않아요. 1,000원을 내고 참가할까요?"))return;
+          if(isAdmin()&&!available("raceFree")&&!confirmChoice("현재 서버는 운영자 무료 접수를 지원하지 않아요. 1,000원을 내고 참가할까요?"))return;
           const session=isAdmin()&&available("raceFree")?await rpc("admin_race",args):await rpc("race_action",{op:"start",...args});
           this.runId=session.token;this.stage=0;this.fault="";this.proof=Promise.resolve();
           if(i)this.h.token(this.runId);

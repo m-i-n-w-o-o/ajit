@@ -1,3 +1,4 @@
+import {showAlert} from "./input";
 import {available,loginMessage} from "./online";
 import {chooseRegion} from "./regions";
 import {previewAuth,readState,saveState,nicknameError,savedRegion,type Progress,type Profile} from "./session";
@@ -8,7 +9,7 @@ import {welcome} from "./neighbours";
 import "./onboarding.css";
 import "./beta.css";
 
-const art=new URL("assets/loading-v4-coop.webp",document.baseURI).href;
+const art=new URL("assets/splash-white-1-273.png",document.baseURI).href;
 const logos=['<b class="kakao">TALK</b>','<b class="google">G</b>','<b>N</b>', '<svg width="19" height="20" viewBox="0 0 20 22" fill="currentColor"><path d="M14 0q0 4-4 5 0-4 4-5M18 7c-3 2-3 6 1 8-2 6-5 7-7 6q-2-1-4 0C2 24-4 6 5 5q2-1 5 1 5-2 8 1"/></svg>'];
 const labels=["카카오","Google","네이버","Apple"];
 const groups={
@@ -27,8 +28,7 @@ export class Onboarding{
   constructor(private enterWorld:(profile:Profile)=>void){
     this.root.id="arrival";this.root.dataset.stage="loading";
     this.root.innerHTML=`
-      <div class="splash"><img class="arrival-art" src="${art}" alt="">
-        <div class="splash-title"><strong>아지트</strong><span>내가 짓는 우리 동네 아지트</span></div>
+      <div class="splash"><img class="arrival-art" src="${art}" alt="아지트 · 내가 짓는 우리 동네 아지트">
       </div>
       <section class="load-status"><span id="percent">0%</span><div role="progressbar"><i></i></div></section>
       <section class="beta-card login213">
@@ -186,7 +186,7 @@ export class Onboarding{
   async signOut(){window.dispatchEvent(new Event("ajit:flush"));await auth.signOut();window.top!.location.replace(location.pathname)}
 
   changeRegion(){
-    if(remote.active)return alert("현재 수원 권선 채널이 열려 있어요.");
+    if(remote.active)return showAlert("현재 수원 권선 채널이 열려 있어요.");
     const current=this.profile;
     if(!current)return;
     chooseRegion(current,next=>{

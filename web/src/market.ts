@@ -1,3 +1,4 @@
+import {confirmChoice,promptText} from "./input";
 import {unavailable} from "./compatibility";
 import {town} from "./town";
 import {exchange} from "./exchange";
@@ -422,7 +423,7 @@ export class Market{
           if(!n)return false;
           const item=k.startsWith("i:")?samples[+k.slice(2)]:undefined;
           return k==="cash"&&n>=500000||["b:4","b:5"].includes(k)||item?.slot===5||(item?.number??0)>=15||/전설|명품/.test(label(k));
-        }))&&!confirm("⚠️ 고가의 아이템이 포함되어 있습니다. 정말 거래하시겠습니까?"))return;
+        }))&&!confirmChoice("⚠️ 고가의 아이템이 포함되어 있습니다. 정말 거래하시겠습니까?"))return;
       }
     }
     if(op==="close")return d.close();
@@ -438,7 +439,7 @@ export class Market{
       if(!isAdmin()||!commands[id])return;
       const [cmd,...hint]=commands[id].split(" ");
       if(op==="run"){
-        const value=hint.length?prompt(hint.join(" ")):"";
+        const value=hint.length?promptText(hint.join(" ")):"";
         if(value===null)return;
         d.close();h.command("/"+cmd+" "+value);
       }else{

@@ -1,3 +1,4 @@
+import {pitch as stairPitch} from "./decor";
 import {flightStep,ropePoint,type Passage} from "./traversal";
 import {shopNotice} from "./compatibility";
 import {unavailable} from "./compatibility";
@@ -124,7 +125,7 @@ const ready=new Promise<void>(resolve=>{
 
 class AjitGame {
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(52, 1, 0.12, 430);
+  private readonly camera = new THREE.PerspectiveCamera(52, 1, 0.2, 430);
   private readonly renderer: THREE.WebGLRenderer;
   private readonly world: AjitWorld;
   private editor?:Construction;
@@ -1039,7 +1040,7 @@ class AjitGame {
     this.seated = null;
     this.player.setSeated(false, false);
     const x=bench.x+Math.sin(bench.facing)*1.15,z=bench.z+Math.cos(bench.facing)*1.15;
-    if(this.indoors)this.playerPosition.set(x,0,z);
+    if(this.indoors){this.playerPosition.set(x,0,z);this.world.house.slide(this.playerPosition,0,0)}
     else this.playerPosition.copy(this.world.safePosition(x,z,Math.max(0,bench.seatY-.54)));
     this.velocityY = 0;
     this.grounded = true;
@@ -1671,7 +1672,7 @@ class AjitGame {
       if(i===1){if(plot)void this.enterRoom(plot);else this.leaveRoom()}
     });
   }
-  private get pitchCell(){return (this.world.house.halfX-.72)/5}
+  private get pitchCell(){return stairPitch(this.world.house.halfX)}
   private support(x:number,z:number,top:number){
     if(this.onRoof)return this.roofY;
     if(!this.indoors)return this.world.supportHeight(x,z,top);
@@ -1807,6 +1808,7 @@ class AjitGame {
     this.scene.visible=false;
     this.playerPosition.set(0,0,this.world.house.halfZ*.5);this.velocityY=0;this.grounded=true;
     if(fromRoof)this.landOnStep();
+    else this.world.house.slide(this.playerPosition,0,0);
     this.player.root.position.copy(this.playerPosition);
     this.input.distance=6+Math.max(this.world.house.halfX,this.world.house.halfZ);this.input.pitch=.78;this.input.yaw=Math.PI;
     overlay.classList.add("indoors");
@@ -1918,8 +1920,7 @@ class AjitGame {
         const step=Math.hypot(dx,dz);dx=step*Math.sin(angle);dz=step*Math.cos(angle);
       }
       if(this.indoors){
-        this.playerPosition.x=THREE.MathUtils.clamp(x+dx,-this.world.house.halfX+.5,this.world.house.halfX-.5);
-        this.playerPosition.z=THREE.MathUtils.clamp(z+dz,-this.world.house.halfZ+.5,this.world.house.halfZ-.5);
+        this.world.house.slide(this.playerPosition,dx,dz);
         if(this.roomLevel===0&&this.playerPosition.z>this.world.house.halfZ-1&&Math.abs(this.playerPosition.x)<1&&!this.doorLock)this.askDoor();
       }else if(this.onRoof){
         const lot=this.roomPlot??this.family.plot!,p=this.playerPosition;
@@ -2099,7 +2100,7 @@ class AjitGame {
     const height = Math.max(1, worldRoot.clientHeight);
     this.camera.aspect = width / height;
     this.camera.zoom=1;this.camera.fov = 48;
-    this.camera.near = 0.12;
+    this.camera.near = 0.2;
     this.camera.far = 430;
     // Keep the builder above the material tray while preserving the centre ray.
     const offset=this.isBuilding?0:-height/6;
@@ -2216,6 +2217,7 @@ class AjitGame {
     this.updateAim();
     if(performance.now()-this.lastSave>2500){this.savePosition();this.lastSave=performance.now()}
     if(!this.indoors&&!this.isBuilding)this.world.updateDust(performance.now());
+    if(this.indoors)this.world.house.cutaway(this.camera.position);
     this.renderer.render(this.activeScene,this.camera);
     this.fpsFrames++;
     this.fpsTime += dt;

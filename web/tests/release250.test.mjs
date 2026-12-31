@@ -61,3 +61,32 @@ test("251 first bid, increment, balance, buyout and leader refund match commerce
 test("251 categories use catalog groups",()=>{
   assert.deepEqual(["하의","가방","탈것","곡괭이","벽돌","행운상자","표정"].map(groupOf),[1,2,3,3,4,5,6]);
 });
+
+test("275 lost capture, reset and modal boundaries release stick and held actions",()=>{
+  globalThis.window=new Surface();
+  globalThis.document=Object.assign(new Surface(),{querySelector:()=>null});
+  const stick=new Surface(),knob=new Surface(),camera=new Surface(),button=new Surface();
+  for(const s of [stick,camera,button]){
+    s.hasPointerCapture=id=>id===s.captured;
+    s.releasePointerCapture=()=>{s.captured=null};
+  }
+  const controller=new InputController(camera,stick,knob);
+  const held=bindHold(button,()=>true,()=>{});
+  stick.send("pointerdown",1,95);
+  button.send("pointerdown",2);
+  camera.send("pointerdown",3);
+  assert.equal(controller.frame().moveX,1);
+  controller.reset();
+  assert.deepEqual([stick.captured,button.captured,camera.captured],[null,null,null]);
+  assert.equal(held(),false);
+  assert.equal(knob.style.transform,"translate(0, 0)");
+  stick.send("pointerdown",4,95);
+  stick.captured=null; // JS did not receive the old pointerup.
+  stick.send("pointerdown",5,0);
+  assert.equal(controller.frame().moveX,-1);
+  window.dispatchEvent(new Event("ajit:modal"));
+  assert.equal(controller.frame().moveX,0);
+  stick.send("pointerdown",6,95);
+  window.send("pointerup",6);
+  assert.equal(controller.frame().moveX,0);
+});
