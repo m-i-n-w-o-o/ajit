@@ -8,6 +8,10 @@ import {bidStep,won} from "./economy";
 import {channel} from "./beta";
 
 const name=(s:string)=>byKey.get(s)?.name??s;
+export const familyGuide=`<div class="family-guide">
+<details><summary>① 팸 개설 방법</summary>미가입 상태에서 50,000원을 준비하세요. 한글·영문·숫자 2~16자로 입력하고 개설을 누르면 서버가 중복·사칭 여부를 검사합니다. 운영진 사칭과 무단 상호 사용은 금지합니다. 땅콩 등록 상호는 독립점 점주 또는 프랜차이즈 본사 승인 후에만 표시할 수 있으며, 현재 자동 연동되지 않습니다.</details>
+<details><summary>② 부지와 건축</summary>부지 없이 개설할 수 있어요. 팸장이 부동산에서 1~50번에 각 10,000원 이상, 최대 3지망까지 순서대로 예치합니다. 월간 부지 경매 낙찰 후 최대 5층까지 건축합니다. 좌우 인접 부지 연결 시 1층 도로는 비우고 2층 바닥부터 쌓으세요.</details>
+<details><summary>③ 팸장 권한</summary>팸장은 부지 입찰과 건축·설정을 담당합니다. 가입 승인, 추방·직급, 공지와 운영 기능은 현재 서버가 제공하는 범위에서만 사용할 수 있어요. 탈퇴 전 다른 멤버가 있으면 위임하고 마지막 한 명이면 해산합니다.</details></div>`;
 export async function town(tab:string,peer="",refresh=true){
   if(tab==="경매장")return exchange();
   const {d,p,button,foot}=panel("온라인 · "+tab,"동기화 중…");
@@ -53,6 +57,7 @@ export async function town(tab:string,peer="",refresh=true){
         line(data.name+" · 신청 순서대로 3지망까지 예치합니다.");
         row("입찰","plot",null,()=>field.value,10000);
       }else{
+        host.insertAdjacentHTML("beforeend",familyGuide);
         field.placeholder="팸 이름";field.maxLength=16;
         row("팸 개설 · 50,000원","family",null,()=>field.value);
         const families=await db.from("families").select("id,name").order("name");

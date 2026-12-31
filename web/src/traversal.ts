@@ -15,10 +15,10 @@ export function covers(s:Surface,x:number,z:number){
 
 // Trim courses and the walkable roof use exactly the same extents.
 export const courses=Array.from({length:9},(_,i)=>({hx:5.95-i*.42,hz:4.55-i*.41,top:4.72+i*.14}));
-export function flightStep(y:number,target:number,floor:number,dt:number,pitchRate:number,held:boolean){
-  const min=Math.min(36,floor+.38);
-  const rate=held?Math.max(5,Math.min(9,7+pitchRate)):pitchRate;
-  const altitude=Math.min(36,Math.max(min,target+rate*dt));
+export function flightStep(y:number,target:number,floor:number,dt:number,pitchRate:number,held:boolean,down=false){
+  const min=Math.min(36,floor+(down?0:.38));
+  const rate=down?-7:held?Math.max(5,Math.min(9,7+pitchRate)):pitchRate;
+  const altitude=Math.min(36,Math.max(min,(down?Math.min(y,target):target)+rate*dt));
   const rise=Math.min(18*dt,Math.max(-18*dt,altitude-y));
   return {altitude,y:Math.min(36,Math.max(min,y+rise))};
 }

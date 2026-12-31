@@ -134,7 +134,7 @@ export function exchange(tab:Tab="경매장"){
         const item=byKey.get(v.item)!;
         if(group&&groupOf(item.category)!==group||grade.selectedIndex&&grade.value!==item.grade||
           wear.checked&&!wearable(v)||!item.name.toLowerCase().includes(search.value.trim().toLowerCase()))continue;
-        const card=add(grid,"",()=>select(v));card.dataset.lot=v.id;card.setAttribute("aria-pressed","false");
+        const card=add(grid,"",()=>select(selected===v?undefined:v));card.dataset.lot=v.id;card.setAttribute("aria-pressed","false");
         const seller=v.seller===remote.id?"내 매물":"판매자 "+v.seller.slice(0,5);
         card.innerHTML='<img alt=""><strong></strong><b></b><small></small><span></span>';
         card.querySelector("img")!.src=thumb(v.item);

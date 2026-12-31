@@ -42,6 +42,13 @@ export function jetpack(){
     part(elbow,orange,0,-.25,0,.226,.03,.244);
     part(elbow,joint,0,-.365,.02,.17,.18,.19);
     for(let j=0;j<3;j++)part(elbow,slate,(j-1)*.053,-.42,.09,.045,.11,.07);
+    const pick=pivot(elbow,0,-.41,.04);
+    pick.visible=false;
+    if(s<0){
+      part(pick,orange,0,0,.22,.05,.05,.83);
+      part(pick,slate,0,0,.57,.095,.48,.1);
+      part(pick,ti,0,.21,.56,.107,.083,.12);
+    }
     const leg=pivot(body,s*.157,0,0);
     part(leg,joint,0,-.183,0,.196,.37,.2,tube);
     part(leg,ti,0,-.17,0,.251,.26,.278);
@@ -63,22 +70,35 @@ export function jetpack(){
     part(jet,blue,0,-.25,0,.19,.53,.19,new T.ConeGeometry(.5,1,16)).rotation.x=Math.PI;
     part(jet,fire,0,-.14,0,.133,.34,.133,new T.ConeGeometry(.5,1,16)).rotation.x=Math.PI;
     const smoke=Array.from({length:5},()=>part(jet,new T.MeshBasicMaterial({color:0xc9e7eb,transparent:true,depthWrite:false}),0,0,0,.1,.1,.1,orb));
-    return {arm,elbow,leg,knee,jet,smoke,s};
+    return {arm,elbow,pick,leg,knee,jet,smoke,s};
   });
   let phase=0;
-  return {root,step(t:number,distance:number,action:string,ride:boolean,age:number){
+  const originals=new Map<T.Material,number>();
+  root.traverse(o=>{if(o instanceof T.Mesh)originals.set(o.material,o.material.opacity)});
+  return {root,opacity(hidden:boolean){
+    for(const [m,alpha] of originals){
+      m.transparent=hidden||alpha<1;m.opacity=hidden?alpha*.36:alpha;m.needsUpdate=true;
+    }
+  },step(t:number,distance:number,action:string,ride:boolean,age:number,phaseAttack=-1,combo=0){
     phase+=distance*3.4;
     const fly=action==="fly",sit=ride||action==="sit",walk=action==="walk"||action==="run";
     body.position.y=sit?(ride?.91:.49):.85;
     body.rotation.x=fly?.47:ride?.14:0;
     head.rotation.x=-body.rotation.x*.8;head.rotation.y=.075*Math.sin(t*1.7);
-    for(const {arm,elbow,leg,knee,jet,smoke,s} of limbs){
+    for(const {arm,elbow,pick,leg,knee,jet,smoke,s} of limbs){
       const swing=walk?s*Math.sin(phase)*.59:0;
       leg.rotation.x=sit?-1.48:fly?.26+s*.12:action==="jump"?-.53:swing;
       knee.rotation.x=sit?1.45:fly?.35:action==="jump"?.95:Math.max(0,-s*Math.cos(phase))*(walk?.62:0);
       arm.rotation.x=ride?-1.2:action==="mine"&&s<0?-1.57-1.45*Math.sin(age*8):fly?.3:-swing;
       arm.rotation.z=s*(fly?.5:action==="emote"?1.6+.5*Math.sin(t*7):.1);
       elbow.rotation.x=ride?-.31:walk?-.46:-.16;
+      arm.rotation.y=0;
+      pick.visible=s<0&&phaseAttack>=0;
+      if(pick.visible){
+        const t=phaseAttack*Math.PI;
+        arm.rotation.x=-(1.5+(combo===1?0:combo===2?-1.4:1.4)*Math.cos(t))*Math.sin(t);
+        arm.rotation.y=Math.sin(2*t)*(combo===1?1.6:.5);
+      }
       jet.visible=fly;jet.scale.y=1+.14*Math.sin(42*t+s);
       smoke.forEach((v,i)=>{
         const a=(t*1.8+i/5)%1;v.position.set(.046*Math.sin(i+t),-.38-a*.84,-a*.08);

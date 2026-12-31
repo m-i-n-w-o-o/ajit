@@ -1,3 +1,4 @@
+import {isAdmin} from "./wardrobe";
 import {display,matrix} from "./board";
 import {unavailable} from "./compatibility";
 import {practical,practicalLength,practicalStep,practicalLine,coneStations,taskAt,exams,tasks,license,stunt,at,point,ribbon,guard,stripe,deck,surface,trestles,steer,examLength,runIn,lead,half,thickness,type V,type Frame,type Section} from "./tracks";
@@ -255,7 +256,7 @@ export class Circuit{
     const b=this.read(i),d=document.createElement("dialog");d.className="gm-plan";
     d.innerHTML="<h3></h3><p></p><pre></pre><button>닫기</button> <button>1,000원 · 접수 / 예약</button>";
     d.querySelector("h3")!.textContent=arenas[i].name;
-    d.querySelector("p")!.textContent=i?"앞으로 가속 · 좌우 균형 유지 · 최단 시간 순 · 일요일 20시 10만원 "+STUNT_PRIZE_MODE:"2종 소형 · 굴절 → 곡선 → 좁은길 → 연속진로전환. 앞쪽으로 가속하고 좌우로 균형을 잡아 화살표 쪽으로 콘을 번갈아 피하세요. 선·콘 접촉 3회 또는 60초 경과 시 탈락합니다.";
+    d.querySelector("p")!.textContent=i?"앞으로 가속 · 좌우 균형 유지 · 최단 시간 순 · 일요일 20시 10만원 "+STUNT_PRIZE_MODE:"2종 소형 · 굴절 → 곡선 → 좁은길 감속 → 연속 S자 → 급회전 → 연속진로전환. 앞쪽으로 가속하고 좌우로 균형을 잡아 화살표 쪽으로 콘을 번갈아 피하세요. 선·콘 접촉 3회 또는 60초 경과 시 탈락합니다.";
     d.querySelector("pre")!.textContent="대기열  "+(b.queue.map(p=>p.name).join(" → ")||"없음")+"\n"+(i?"주간 순위":"최근 합격자")+"\n"+b.records.map((r,n)=>(i?n+1+"위 ":"")+r.name+" · "+(r.ms/1000).toFixed(2)+"초 "+new Date(r.at).toLocaleString("ko-KR")).join("\n");
     const [close,start]=d.querySelectorAll("button");close.onclick=()=>d.close();
     if(!i){
@@ -264,6 +265,7 @@ export class Circuit{
       practice.onclick=()=>{d.close();void this.join(0,true)};d.append(practice);
       start.textContent="시험 보기 · 시티 스쿠터 대여 · 1,000원";
     }
+    if(isAdmin()&&(!remote.active||available("raceFree")))start.textContent="운영자 무료 접수";
     if(!available("race")){start.disabled=true;start.textContent="접수 · 서버 업데이트 대기"}
     start.onclick=()=>{d.close();void this.join(i)};
     document.body.append(d);d.onclose=()=>d.remove();d.showModal();
@@ -323,7 +325,9 @@ export class Circuit{
         if(b.active)return;
         this.pending=true;
         try{
-          const session=await rpc("race_action",{op:"start",guest_id:i?this.h.guest():null,bike:vehicle.sku});
+          const args={guest_id:i?this.h.guest():null,bike:vehicle.sku??null};
+          if(isAdmin()&&!available("raceFree")&&!confirm("현재 서버는 운영자 무료 접수를 지원하지 않아요. 1,000원을 내고 참가할까요?"))return;
+          const session=isAdmin()&&available("raceFree")?await rpc("admin_race",args):await rpc("race_action",{op:"start",...args});
           this.runId=session.token;this.stage=0;this.fault="";this.proof=Promise.resolve();
           if(i)this.h.token(this.runId);
           window.dispatchEvent(new Event("ajit:sync"));
@@ -332,7 +336,7 @@ export class Circuit{
         b.queue=[{id,name:this.h.name()}];
       }
       if(!b.queue.some(q=>q.id===id)){
-        if(!this.h.pay(-ENTRY_FEE))return this.h.tell("접수비 1,000원이 필요해요.");
+        if(!isAdmin()&&!this.h.pay(-ENTRY_FEE))return this.h.tell("접수비 1,000원이 필요해요.");
         b.queue.push({id,name:this.h.name()});tick(b,now,!!i);
       }
       if(b.active||b.queue[0].id!==id){this.store(i,b);return this.h.tell("예약 완료 · 순서가 되면 알려 드려요.")}

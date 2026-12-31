@@ -181,7 +181,8 @@ function buildExam(){
   path(2,1,[[5.5*pi*.75,-pi*.75],[5.5*pi*.75,pi*.75]]);
   path(5,3,[[5,0]]);
   path(3,.4,[[.4,0],[15,0],[.4,0]]);
-  path(5,3,[[18,0],[4.5*pi,pi],[3,0]]);
+  // Two linked S turns return to the same heading before the hairpin.
+  path(5,3,[[6,0],[4,-.8],[8,1.6],[8,-1.6],[8,1.6],[4,-.8],[12,0],[4.5*pi,pi],[3,0]]);
   path(4,3,[[27,0]]);
   path(6,3,[[4,0]]);
 }
@@ -191,12 +192,13 @@ export const slalom=tasks.find(t=>t.id===4)!;
 export const coneStations=Array.from({length:5},(_,i)=>slalom.start+(i+1)*4.5);
 export const taskAt=(s:number)=>tasks.find(t=>s<t.end)??tasks.at(-1)!;
 export function practicalStep(s:number,x:number,contact:boolean,v:number,axis:number,dt:number){
-  const ds=Math.max(0,v)*dt,next=Math.min(practicalLength,s+ds),task=taskAt(next);
+  const speed=taskAt(s).id===3?Math.min(3.6,v):v;
+  const ds=Math.max(0,speed)*dt,next=Math.min(practicalLength,s+ds),task=taskAt(next);
   const raw=x-Math.max(-1,Math.min(axis,1))*ds*.55;
   const edge=task.span/2-tyreHalf-(task.id===3?0:practicalLine);
   const crossing=coneStations.findIndex(d=>s<d&&next>=d);
   const obstacle=crossing>=0&&raw*(crossing%2?-1:1)<.28;
   const hit=obstacle||(!contact&&Math.abs(raw)>=edge);
   return {s:next,x:Math.max(-edge,Math.min(edge,raw)),contact:Math.abs(raw)>=(contact?edge-.05:edge),
-    hit,speed:hit?v*.5:v,obstacle};
+    hit,speed:hit?speed*.5:speed,obstacle};
 }

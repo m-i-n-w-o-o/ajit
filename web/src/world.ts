@@ -7,6 +7,7 @@ import {facing,rotate,clearance,seats,sites,pads,gardenRows,gardenX} from "./fro
 import {rings} from "./navigation";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {gate,estate,lettering,type Service} from "./plaza";
+import {showhomes} from "./showhomes";
 import {syncLots} from "./lots";
 import {snapped,legacyCells,mortar,appendBrick} from "./grid";
 import {House} from "./house";
@@ -27,6 +28,7 @@ const FACILITY_FLOOR = 0.22;
 export interface Bench { seats?:Bench[]; x: number; z: number; seatY: number; facing: number }
 
 export class AjitWorld {
+  readonly displays:ReturnType<typeof showhomes>;
   readonly plots: Plot[] = [];
   readonly miningNodes: THREE.Group[] = [];
   readonly fadeables: THREE.Mesh[] = [];
@@ -157,10 +159,11 @@ export class AjitWorld {
   ropeRoute(p:Point){return routeToEdge(this.surfaces,p,this)}
 
   nearestBench(position:THREE.Vector3,maxDistance=2.35):Bench|null{
-    if(position.y>SEAT_TOP+.35)return null;
+
     let best:Bench|null=null,distance=maxDistance;
     for(const b of this.benches){
-      const d=Math.hypot(position.x-b.x,Math.max(0,Math.abs(position.z-b.z)-1.25));
+      if(Math.abs(position.y-(b.seatY-.54))>.38)continue;
+      const d=Math.hypot(position.x-b.x,Math.max(0,Math.abs(position.z-b.z)-(b.seats?1.25:0)));
       if(d<distance){distance=d;best=b}
     }
     return best;
@@ -187,6 +190,35 @@ export class AjitWorld {
     this.buildTrees();
     this.buildBrickBatches();
     this.house=new House(scene);
+    this.displays=showhomes(scene,this.brickMeshes,this.joints);
+    for(const arena of arenas)this.stands(arena.x,96);
+  }
+
+  private stands(cx:number,z:number){
+    const wood=this.mat("#ad7952"),stone=this.mat("#c0b8a1"),seat=this.mat("#488579");
+    const piece=(x:number,y:number,z:number,w:number,h:number,d:number,m:THREE.Material)=>{
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+      mesh.position.set(x,y,z);this.scene.add(mesh);
+    };
+    for(let row=0;row<4;row++){
+      const top=(row+1)*.56,back=z+row*2;
+      for(const side of [-1,1]){
+        const x=cx+side*3;
+        piece(x,top/2,back,4.4,top,2,stone);
+        this.addRectSurface(x,back,2.2,1,top);this.block(x,back,4.4,2,top);
+        for(let j=-1;j<=1;j++){
+          const sx=x+j*1.32,sz=back+.42;
+          piece(sx,top+.21,sz,.97,.42,.53,wood);
+          piece(sx,top+.48,sz,1,.12,.6,seat);piece(sx,top+.77,sz+.29,1,.52,.11,seat);
+          this.block(sx,sz,1,.61,top+1.03);
+          this.benches.push({x:sx,z:sz,seatY:top+.54,facing:Math.PI});
+        }
+      }
+      for(let k=0;k<2;k++){
+        const h=top-.28+k*.28,sz=back-.5+k;
+        piece(cx,h/2,sz,1.6,h,1,wood);this.addRectSurface(cx,sz,.81,.5,h);
+      }
+    }
   }
 
   private mat(color: number | string, roughness = 0.9): THREE.MeshStandardMaterial {
@@ -689,7 +721,7 @@ export class AjitWorld {
         broadOuter.push([s * 103, n]);
       }
     }
-    const clearOfCliffs = (x: number, z: number) =>
+    const clearOfCliffs = (x: number, z: number) => !(z< -98&&Math.abs(x)<44)&&
       this.miningNodes.every((node) => Math.hypot(node.position.x - x, node.position.z - z) > 9);
     const place = (name: "tree_pine" | "tree_broadleaf", inner: Array<[number, number]>, outer: Array<[number, number]>) =>
       loadModel(name).then((scene) => {
@@ -943,7 +975,7 @@ export class AjitWorld {
     for(const plot of plots){
       const {solid,slab}=roofGeometry(plot);
       this.obstacles.push(solid);this.surfaces.push(slab);
-      if(plot.id===own?.id)continue;
+      if(plot.id===own?.id||this.displays.has(plot.id))continue;
       const exterior=this.house.shell.clone();
       exterior.position.set(plot.x,0,plot.z);
       exterior.visible=true;

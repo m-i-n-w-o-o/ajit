@@ -3,7 +3,7 @@ import {panel} from "./neighbours";
 import {capacity,packs,prices,type Bag} from "./bag";
 import {won} from "./economy";
 
-export function expandBag(bag:Bag,money:number){
+export function expandBag(bag:Bag,money:number,iapFirst=false){
   const {d,p,foot,button}=panel("가방 확장","");
   d.classList.add("oak","bag-upgrade");
   const nav=document.createElement("nav"),list=document.createElement("section");
@@ -46,8 +46,8 @@ export function expandBag(bag:Bag,money:number){
       };
     });
   }
-  for(const label of ["게임머니","인앱"]){
-    const b=document.createElement("button");b.textContent=label;b.onclick=()=>draw(label==="인앱");nav.append(b);
+  for(const label of ["게임머니(원)로 구매하기","인앱 결제로 확장하기"]){
+    const b=document.createElement("button");b.textContent=label;b.onclick=()=>draw(label.startsWith("인앱"));nav.append(b);
   }
-  draw(false);
+  draw(iapFirst);
 }

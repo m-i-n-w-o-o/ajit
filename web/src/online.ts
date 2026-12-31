@@ -14,7 +14,7 @@ const key="sb_publishable_dK7LB2Z-Ym7NAK6aEgBmXw_mTPIUEDa";
 const request:typeof fetch=(url,init)=>fetch(url,{...init,signal:init?.signal??AbortSignal.timeout(10000)});
 const ios=Capacitor.getPlatform()==="ios";
 export const db=createClient(endpoint,key,{global:{fetch:request},auth:{flowType:"pkce",detectSessionInUrl:!ios}});
-export const remote={family:"",ready:false,id:"",admin:false,providers:{} as Record<string,boolean>,get active(){return !!this.id&&this.ready}};
+export const remote={hidden:false,family:"",ready:false,id:"",admin:false,providers:{} as Record<string,boolean>,get active(){return !!this.id&&this.ready}};
 let pendingError="";
 export function loginMessage(){const text=pendingError;pendingError="";return text}
 function notify(text:string){
@@ -152,6 +152,7 @@ export function liveBus(onMessage:(payload:any)=>void){
   let ready=false;
   room.on("broadcast",{event:"pose"},({payload})=>{
     if(!payload||typeof payload!=="object")return;
+    if(payload.hidden===true&&typeof payload.from==="string"){onMessage(payload);return}
     const {person:p,x,y,z,yaw}=payload;
     if(!p||!p.id?.startsWith?.("ajit.phase1.fam.")||!Array.isArray(p.gear?.selected)||!Array.isArray(p.gear?.equipped)
       ||!Array.isArray(p.gear?.owned)||!["male","female"].includes(p.gender)||typeof p.name!=="string"
@@ -169,7 +170,7 @@ export function liveBus(onMessage:(payload:any)=>void){
       const gear=payload.person.gear;
       payload.person={...payload.person,gear:{...gear,owned:gear.selected.filter((v:number)=>v>=0)}};
     }
-    void room.send({type:"broadcast",event:payload.person?"pose":"ride",payload});
+    void room.send({type:"broadcast",event:payload.person||payload.hidden?"pose":"ride",payload});
   }};
 }
 export function chatBus(receive:(v:any)=>void){

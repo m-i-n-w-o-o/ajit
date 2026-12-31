@@ -338,7 +338,7 @@ export class Market{
       (completedSet(peer.gear)?"풀세트 효과 활성":"")+(peer===me?button("tab:장비","내 장비"):button("friend","친구 추가",c.friends.includes(peer.id))+button("trade","거래하기"))+(h.seatLabel(peer.id)?button("board",h.seatLabel(peer.id)):"")+"</section></div>";
     if(tab==="경매장"){
       const listings=b.list.filter(a=>!gmOnly(a.item)).filter(a=>this.auctions===0||(this.auctions===1?a.seller:a.bidder)===this.me);
-      const form='<article><small>시작가 30% 이상 · 낙찰 수수료 5% · 3시간 고정</small><select id="lot">'+owned.filter(id=>!gmOnly("i:"+id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","24시간 등록")+'</article>';
+      const form='<article><small>시작가 30% 이상 · 낙찰 수수료 5% · 3시간 고정</small><select id="lot">'+owned.filter(id=>!gmOnly("i:"+id)).map(id=>'<option value="i:'+id+'">'+labelId(id)+'</option>').join("")+'</select>'+input("start","시작가",100)+input("buyout","즉구가",1000)+button("list","3시간 등록")+'</article>';
       body='<div class="ledger-head"><strong>'+["경매장","내 판매","내 입찰"][this.auctions]+'</strong><span class="price">'+won(h.balance())+'</span></div>'+
         listings.map(a=>'<article class="auction-row"><img alt="" data-thumb="'+Number(a.item.slice(2))+'"><strong>'+label(a.item)+'<small>'+esc(b.people[a.seller].name)+" · "+Math.max(0,Math.ceil((a.end-Date.now())/60000))+'분</small></strong><span class="price">'+won(a.price)+'</span>'+
           (a.seller===this.me?button("cancelBid:"+a.id,"등록 취소",!!a.bidder):input("bid"+a.id,"입찰",a.price+bidStep(a.price))+button("bid:"+a.id,"입찰")+button("buy:"+a.id,"즉시구매 "+won(a.buy)))+'</article>').join("")+

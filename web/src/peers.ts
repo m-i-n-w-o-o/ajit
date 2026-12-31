@@ -26,6 +26,12 @@ export class Neighbours {
       }
       if(data.to===this.me&&data.action==="exit"&&this.passenger===data.from)this.passenger="";
       if(data.to===this.me&&data.action==="push")this.push?.(data.x,data.z);
+      if(data.hidden===true){
+        this.peers.get(data.from)?.doll.root.removeFromParent();this.peers.delete(data.from);this.riders.delete(data.from);
+        if(this.driver===data.from)this.exit();
+        if(this.passenger===data.from)this.passenger="";
+        return;
+      }
       if(!data.person)return;
       const {person,x,y,z,yaw}=data;
       if(person.id===this.me||!person.id.startsWith("ajit.phase1.fam.")||![x,y,z,yaw].every(Number.isFinite))return;
@@ -57,6 +63,10 @@ export class Neighbours {
       const bus=new BroadcastChannel("ajit.presence."+region);bus.onmessage=({data})=>receive(data);this.bus=bus;
     }
   }
+  visibility(){
+    this.sent=-Infinity;
+    if(remote.admin&&remote.hidden){this.exit();this.bus?.postMessage({hidden:true,from:this.me})}
+  }
   get driverDoll(){return this.peers.get(this.driver)?.doll}
   canBoard(id:string){return this.peers.get(id)?.doll.motor&&!this.riders.get(id)}
   board(to:string){this.requested=to;this.bus?.postMessage({action:"board",to,from:this.me})}
@@ -77,7 +87,7 @@ export class Neighbours {
   get roots(){return Array.from(this.peers.values(),p=>p.doll.root)}
   get people(){return Array.from(this.peers.values(),p=>p.person)}
   update(now:number,dt:number,person:()=>Person,pose:{x:number;y:number;z:number;yaw:number},indoors:boolean){
-    if(!indoors&&now-this.sent>(this.player.motor?115:remote.active?185:500)){
+    if(!indoors&&!(remote.admin&&remote.hidden)&&now-this.sent>(this.player.motor?115:remote.active?185:500)){
       this.sent=now;this.bus?.postMessage({run:this.run,person:person(),motor:this.player.motor,style:this.player.style,sitting:this.player.getAction()==="sit",passenger:this.passenger,...pose});
     }
     for(const [id,p] of this.peers){

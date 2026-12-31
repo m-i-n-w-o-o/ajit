@@ -20,6 +20,9 @@ export class ChibiCharacter {
   readonly root = new THREE.Group();
   readonly visual = new THREE.Group();
   private mech?:ReturnType<typeof jetpack>;
+  transparentOperator(hidden:boolean){
+    this.mech?.opacity(hidden);
+  }
   setOperator(on:boolean){
     if(on&&!this.mech){this.mech=jetpack();this.root.add(this.mech.root)}
     if(this.mech)this.mech.root.visible=on;
@@ -212,6 +215,9 @@ export class ChibiCharacter {
     const dir=this.root.getWorldDirection(new THREE.Vector3());
     return tips.sort((a,b)=>b.dot(dir)-a.dot(dir))[0];
   }
+  private swingStart=-Infinity;
+  private combo=0;
+  swing(now:number,index:number){this.swingStart=now;this.combo=index}
   planning=false;
   private plan?:THREE.Mesh;
   update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false, flying=false) {
@@ -229,7 +235,9 @@ export class ChibiCharacter {
     }
     if (this.action !== "emote") this.emote = null;
     if (this.action === "sit") this.sitBlend = Math.min(1, this.sitBlend + dt * 7);
-    this.mech?.step(now/1000,distance,this.action,!!this.vehicle,age);
+    const phase=(now-this.swingStart)/480;
+    const swinging=phase>=0&&phase<1&&!this.vehicle&&!this.planning;
+    this.mech?.step(now/1000,distance,this.action,!!this.vehicle,age,swinging?phase:-1,this.combo);
     this.current?.appearance.flap(now/1000,flying);
     this.current?.appearance.express(this.emote,age);
     if (this.hoe.children.length)
@@ -257,6 +265,7 @@ export class ChibiCharacter {
       this.sitBlend,
       this.groundSit,
     );
+    if(swinging)this.current?.rig.swing(phase,this.combo);
     if(this.plan)this.plan.visible=this.planning;
     if(this.planning&&this.current){
       if(!this.plan){

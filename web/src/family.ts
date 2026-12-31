@@ -1,7 +1,7 @@
 import {adjacent,pair,resolveMerge,type Merge} from "./bridge";
 import {countdown,departure,lockout} from "./membership";
 import {panel} from "./neighbours";
-import {town} from "./town";
+import {town,familyGuide} from "./town";
 import {exchange,mailBadge,thumb} from "./exchange";
 import {db,remote,rpc} from "./online";
 import {indexIcon} from "./profile";
@@ -283,12 +283,13 @@ export class Family {
   }
   get plot(){return this.plots.find(p=>p.id===this.state.plot)}
   levelsAt(plot:Plot){
-    if(plot===this.plot)return this.floors;
+    if(plot.id===this.plot?.id)return this.floors;
     const state=this.snapshot(plot);
     return state?finished(state.cells??legacyCells(state.wall.length)):0;
   }
   // Local preview only. Resolve the owner from the channel, not the caller.
   canEnter(plotId:string){
+    if(isAdmin())return this.plots.some(p=>p.id===plotId&&this.levelsAt(p)>0);
     if(remote.active)return !!this.server?.id&&this.personal.plot===plotId&&this.complete;
     const owner=localStorage.getItem(this.region+plotId);
     if(!owner?.startsWith("ajit.phase1.fam."))return false;
@@ -388,6 +389,10 @@ export class Family {
     if(tab==="운영자"&&isAdmin()){
       const host=this.dialog.querySelector("section")!;
       const search=document.createElement("input"),list=document.createElement("div");
+      const visibility=document.createElement("button");
+      const label=()=>visibility.textContent=remote.hidden?"투명 모드 · 공개 모드로 변경":"공개 모드 · 투명 모드로 변경";
+      label();host.prepend(visibility);
+      visibility.onclick=()=>{if(isAdmin()){remote.hidden=!remote.hidden;label();window.dispatchEvent(new Event("ajit:visibility"))}};
       list.className="rewards236";search.placeholder="운영자 지급 · 이름 또는 ID";host.append(search,list);
       const refresh=()=>{list.innerHTML=pool("admin",true).filter(i=>(i.name+" "+i.key).includes(search.value.trim()))
         .map(i=>btn("reward-"+i.key,'<img loading="lazy" alt="" src="'+thumb(i.key)+'"><strong>'+escapeText(i.name)+'</strong><small>'+escapeText(i.category)+'</small>')).join("")};
@@ -640,7 +645,7 @@ export class Family {
     if(!this.plot){
       this.occupancy();
       this.page("팸 관리",s.created?escapeText(s.base)+this.storageInfo()+btn("settings","팸 설정")+btn("estate","월간 부지 경매"):
-        (s.ticket?(useTicket?this.naming()+btn("create","팸 개설"):"가방에서 팸 만들기 구매권을 사용하세요."):enabled("family","shop")?btn("buy","팸 만들기 구매권 · 50,000원"):"")+
+        (s.ticket?(useTicket?familyGuide+this.naming()+btn("create","팸 개설"):"가방에서 팸 만들기 구매권을 사용하세요."):enabled("family","shop")?btn("buy","팸 만들기 구매권 · 50,000원"):"")+
         this.plots.filter(p=>p.ownerId).map(p=>'<button data-fam="join" data-id="'+p.id+'">'+escapeText(this.ownerName(p))+(this.snapshot(p)?.requests.includes(this.nickname)?" · 승인 대기":" · 가입")+'</button>').join(""));
       return;
     }

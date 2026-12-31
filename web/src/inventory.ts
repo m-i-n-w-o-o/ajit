@@ -1,6 +1,6 @@
 import {usedSlots} from "./bag";
 import {samples,shopName,slots} from "./wardrobe";
-import {goods,bricks,expansionPrices,won} from "./economy";
+import {goods,bricks,won} from "./economy";
 import type {GameSnapshot,ResourceStack} from "./types";
 
 const paths:Record<string,string>={
@@ -41,21 +41,10 @@ export function picture(key:string,n:number){
   return image+'<b>'+n.toLocaleString()+'</b>';
 }
 export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:number){
-  if(dual){
-    const source=category?s.bank:s.backpack;
-    const rows=source.map((item,i)=>`<div class="ledger-row">
-      <img class="ore" src="${import.meta.env.BASE_URL}thumbs/${item.kind}.webp" alt="">
-      <strong>${goods[item.kind][0]}<small>${item.amount.toLocaleString()}개</small></strong>
-      <span class="price">${won(goods[item.kind][1])} / 개</span>
-      <button data-move="${i}" data-bank="${!!category}">${category?"꺼내기":"보관"}</button></div>`).join("");
-    return `<div class="balances"><div>보유 현금<strong>${won(s.money)}</strong></div><div>${category?"은행 보관함":"내 가방"}<strong>${category?s.bank.length:usedSlots(s)} / ${category?s.capacity:s.packSize}칸</strong></div></div>
-      ${rows||"<p>보관 중인 자원이 없어요.</p>"}
-      <button class="primary-button wide" data-action="deposit">일괄 보관</button>
-      <button class="expand" data-action="expand" ${s.capacity>=130?"disabled":""}>${s.capacity>=130?"확장 완료":"+10칸 · "+won(expansionPrices[(s.capacity-100)/10])}　${(s.capacity-100)/10} / 3</button>`;
-  }
   const rows:string[]=[];
   const card=(action:string,image:string,title:string,n:number,detail:string,worn=false)=>{
-    rows.push(`<button class="bag-card" ${action}><span>${image}</span><strong>${title}</strong>
+    if(dual&&!action.includes("data-transfer"))action="data-no-storage";
+    rows.push(`<button class="bag-card" title="${title} · ${detail}" aria-label="${title} ${n} ${detail}" ${action}><span>${image}</span><b>${n}</b><strong>${title}</strong>
       <small>수량 × ${n.toLocaleString()} · ${detail}</small>${worn?'<em class="worn236">착용 중</em>':""}</button>`);
   };
   const thumb=(key:string)=>'<img alt="" src="'+import.meta.env.BASE_URL+'thumbs/'+key+'.webp">';
@@ -68,7 +57,7 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:n
   if(!category||category===2){
     const totals=new Map<ResourceStack["kind"],number>();
     for(const {kind,amount} of s.backpack)totals.set(kind,(totals.get(kind)??0)+amount);
-    for(const [kind,n] of totals)if(n)card('data-inspect="'+s.backpack.findIndex(v=>v.kind===kind)+'"',thumb(kind),goods[kind][0],n,"재료");
+    for(const [kind,n] of totals)if(n)card((dual?'data-transfer="'+s.backpack.findIndex(v=>v.kind===kind)+'"':'data-inspect="'+s.backpack.findIndex(v=>v.kind===kind)+'"'),thumb(kind),goods[kind][0],n,"재료");
   }
   if(!category||category===1)for(const id of new Set(s.wardrobe.owned)){
     const slot=samples[id].slot;
@@ -78,7 +67,22 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:n
   if(!category||category===3)s.boxes.forEach((n,i)=>{
     if(n)card('data-box="'+(i+1)+'"',thumb("b-"+(i+1)),"+"+(i+1)+" 행운상자",n,"열기");
   });
+  function grid(content:string[],size:number,used:number,bank=false){
+    const open=Math.max(0,size-used);
+    const free='<span class="free-slot"></span>'.repeat(open);
+    const locks=Array.from({length:Math.max(0,(bank?130:120)-size)},(_,i)=>{
+      const label=bank||i<30-s.bag.stage*10?"게임머니":"인앱 확장";
+      return '<button class="locked-slot" data-action="'+(bank?'expand':'bag-expand')+'" aria-label="'+label+'"><i></i>'+label+'</button>';
+    });
+    return '<div class="bag-list">'+content.join("")+free+locks.join("")+'</div>';
+  }
+  const used=usedSlots(s),pocket=grid(rows,s.packSize,used);
+  if(dual){
+    const vault=s.bank.map((v,i)=>'<button class="bag-card" title="'+goods[v.kind][0]+'" data-transfer="'+i+'"><span>'+thumb(v.kind)+'</span><b>'+v.amount+'</b></button>');
+    return '<section class="pocket"><h3>내 가방 · '+used+'/'+s.packSize+'칸</h3>'+pocket+'</section>'+
+      '<section class="vault"><h3>아지트 은행 · '+s.bank.length+'/'+s.capacity+'칸</h3><input type="search" placeholder="보관함 검색" aria-label="보관함 검색">'+grid(vault,s.capacity,s.bank.length,true)+'</section>'+
+      '<div class="cash-row"><span>은행 예금 · 거래내역</span> <button data-cash="in">입금</button><button data-cash="out">출금</button> <small>상점·경매 결제는 보유 현금만</small></div>';
+  }
   const item=s.backpack[selected];
-  return '<div class="bag-tools"><input type="search" placeholder="아이템 검색" aria-label="아이템 검색"><label><input type="checkbox"> 착용 중만</label></div>'+(item?`<div class="inspect">${goods[item.kind][0]} · ${won(goods[item.kind][1])} <button data-move="${selected}">은행 보관</button><button data-inspect="-1">닫기</button></div>`:"")+
-    '<div class="bag-list">'+(rows.join("")||"<p>보유한 아이템이 없어요.</p>")+'</div>';
+  return '<div class="bag-tools"><input type="search" placeholder="아이템 검색" aria-label="아이템 검색"><label><input type="checkbox"> 착용 중만</label></div>'+(item?`<div class="inspect">${goods[item.kind][0]} · ${won(goods[item.kind][1])} <button data-move="${selected}">은행 보관</button><button data-inspect="-1">닫기</button></div>`:"")+pocket;
 }

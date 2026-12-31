@@ -1,3 +1,4 @@
+import {bindStorage} from "./storage";
 import {bindHold} from "./input";
 import {expandBag} from "./bagDialog";
 import {usedSlots} from "./bag";
@@ -15,6 +16,8 @@ import type { GameSnapshot, ResourceKind } from "./types";
 export interface UIHandlers {
   onFlight:()=>void;
   onRide:()=>void;
+  onDescend:()=>void;
+  onAttack:()=>void;
   onJump: () => void;
   onEmote: (name: EmoteName) => void;
   onSell: (kind: ResourceKind) => void;
@@ -48,6 +51,8 @@ export class GameUI {
   private selected=-1;
   private toastTimer = 0;
   private speechTimer = 0;
+  descending=()=>false;
+  attacking=()=>false;
   private jumpHeld=()=>false;
   get jumping(){return this.jumpHeld()}
   private chatSize = 0;
@@ -111,6 +116,7 @@ export class GameUI {
       <div class="action-cluster">
         <button id="fly" class="hidden">비행</button>
         <button id="ride" class="hidden">탑승</button>
+        <button id="descend" class="hidden">↓ 하강</button><button id="attack">공격</button>
         <button id="jump-button" class="action-button jump-action" aria-label="점프"><span>${clay("jump")}</span><small>점프</small></button>
 
       </div>
@@ -149,7 +155,7 @@ export class GameUI {
     // Secondary touches don't reliably synthesize clicks in mobile Safari.
     const actions: Record<string,()=>void>={
       fly:this.handlers.onFlight,ride:this.handlers.onRide,
-      "jump-button":this.handlers.onJump,
+      "jump-button":this.handlers.onJump,descend:this.handlers.onDescend,attack:this.handlers.onAttack,
       "emote-button":()=>this.root.querySelector("#emote-palette")?.classList.toggle("hidden"),
       "sit-button":this.handlers.onSitToggle
     };
@@ -158,6 +164,8 @@ export class GameUI {
       const enabled=()=>!button.disabled&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible";
       const held=bindHold(button,enabled,activate);
       if(id==="jump-button")this.jumpHeld=held;
+      if(id==="descend")this.descending=held;
+      if(id==="attack")this.attacking=held;
       // Retain keyboard and assistive activation without replaying a pointer tap.
       button.addEventListener("click",event=>{if(event.detail===0&&enabled())activate()});
     }
@@ -177,7 +185,7 @@ export class GameUI {
       if(d.folder!==undefined){
         const i=Number(d.folder);
 
-        if(this.current==="bank"&&i===2)return this.handlers.onExchange("경매장");
+
         this.category=i;this.selected=-1;
         this.openPanel(this.current);
         this.root.querySelector("#panel-body")!.scrollTop=0;return;
@@ -186,15 +194,16 @@ export class GameUI {
         const host=this.root.querySelector("#panel-body")!;
         host.scrollTop=d.packJump==="gear"?host.scrollHeight:0;return;
       }
+      if(d.noStorage!==undefined)return this.toast("보관함은 채굴·채집 재료만 지원해요.");
       if(d.box)return this.handlers.onExchange("행운상자");
       if(d.sample!==undefined){this.handlers.onSample(+d.sample);return}
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
       if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");this.root.querySelector("#panel-body")!.scrollTop=0;return}
-      if(d.action==="bag-expand"&&this.snapshot)return expandBag(this.snapshot.bag,this.snapshot.money);
+      if(d.action==="bag-expand"&&this.snapshot)return expandBag(this.snapshot.bag,this.snapshot.money,button.getAttribute("aria-label")==="인앱 확장");
       if(d.action==="expand"){this.handlers.onExpand();return}
       if (button.dataset.panel) { this.openPanel(button.dataset.panel); return; }
-      if (button.id === "panel-close") { this.closePanel(); return; }
+      if (button.id === "panel-close"||d.action==="bank-close") { this.closePanel(); return; }
       if (button.dataset.emote) {
         const emote = EMOTES.find((item) => item.id === button.dataset.emote);
         if (emote) { this.handlers.onEmote(emote.id); this.showEmote(emote.icon); }
@@ -457,17 +466,21 @@ export class GameUI {
     const s=this.snapshot;
     const used=usedSlots(s);
     panel.querySelector("#pack-meter")!.innerHTML=sheet||name==="shop"?
-      `<strong>보유 ${name==="bank"?"현금 ":""}${won(s.money)}</strong>`+
+      `<strong>보유 ${sheet?"현금 ":""}${won(s.money)}</strong>`+
       (name==="bag"?`<button data-pack-jump="top">칸 ${used}/${s.packSize}</button>
         <progress value="${used}" max="${s.packSize}"></progress><button class="coral" data-action="bag-expand">+ 확장</button>`:
-      name==="bank"?"자원 입출고 · 보관함":'아이템을 선택해 미리 입어 보세요'):"";
+      name==="bank"?'<button data-action="deposit">일괄 보관</button><button data-action="expand">칸 확장</button><button class="coral" data-action="bank-close">닫기</button>' :'아이템을 선택해 미리 입어 보세요'):"";
     panel.classList.remove("hidden");
+    if(name==="bank"){
+      bindStorage(body,()=>this.handlers.canVisit("bank"),this.handlers.onTransfer);
+      body.querySelector(".pocket h3")!.after(panel.querySelector("nav.folders")!.cloneNode(true));
+    }else body.onpointerdown=body.onpointermove=body.onpointerup=body.onpointercancel=body.onlostpointercapture=null;
     if(name==="bag"){
       const search=body.querySelector<HTMLInputElement>(".bag-tools input[type=search]")!;
       const worn=body.querySelector<HTMLInputElement>(".bag-tools input[type=checkbox]")!;
       const filter=()=>{
         for(const card of body.querySelectorAll<HTMLElement>(".bag-card")){
-          card.hidden=!card.textContent?.includes(search.value.trim())||worn.checked&&!card.querySelector(".worn236");
+          card.hidden=!card.title.includes(search.value.trim())||worn.checked&&!card.querySelector(".worn236");
         }
       };
       search.oninput=worn.onchange=filter;

@@ -70,7 +70,7 @@ export const premiumVault=Object.freeze([
 
 export function description(id:number){
   const item=records.get("i:"+id);
-  return item?[item.grade,option(item),item.obtain].filter(Boolean).join(" · "):"";
+  return item?[item.grade,option(item),item.obtain==="상점 판매"?"":item.obtain].filter(Boolean).join(" · "):"";
 }
 for(let i=0;i<16;i++){
   const top=samples[56+8*(i+12)];

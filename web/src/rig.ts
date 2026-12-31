@@ -228,6 +228,14 @@ export class Rig {
     apply(b, q.invert().multiply(r));
   }
 
+  swing(t:number,index:number){
+    const arc=Math.sin(Math.PI*t),sweep=Math.cos(Math.PI*t);
+    const yaw=index===1?sweep*1.4:index===2?-.45:.65*sweep;
+    this.turn("Spine",.1*arc,yaw*.48*arc);
+    this.turn("RightArm",-(index===1?1.35:1.65+(index===2?-1:1)*1.55*sweep)*arc,yaw*arc,-.25*arc);
+    this.turn("RightForeArm",-.44*arc);
+    this.turn("RightHand",.34*sweep*arc);
+  }
   plan(t:number){
     this.turn("Head",.21+.05*Math.cos(t*2),.23*Math.sin(t));
     for(const [side,s] of [["Left",1],["Right",-1]] as const)

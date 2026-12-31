@@ -1,0 +1,33 @@
+Migration hashes and app contract match
+PASS: active session, forced asset loss, repeat refused, data identical
+220 → 241 rehearsal: catalog preservation, guards, free admin purchase, user denials and rollback passed
+PASS: current contract, anon denied, 10 partial schemas
+✔ 255,257,261,262 shop and bank boundaries (16.087578ms)
+✔ 256 descend wins simultaneous inputs, stops on ground or roof (39.788078ms)
+✔ 264 extended S and narrow balance section (0.773159ms)
+✔ 263/272 optional RPCs stay off on 241 until explicitly advertised (4.765527ms)
+✔ 263/272 memory database: grant, admin-only racing, atomic cash journal and replay denial (13324.30773ms)
+✔ Korean motorcycle test yard: four separate tasks, no overlapping lanes (300.336572ms)
+✔ practical exam: steer alternating sides, reject a straight run (12.919581ms)
+ℹ tests 85
+ℹ suites 0
+ℹ pass 85
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 66998.016531
+Migration hashes and app contract match
+✓ built in 20.46s
+Final npm run build
+Migration hashes and app contract match
+dist/assets/main-Brvd_TWR.css                            140.59 kB │ gzip:  32.62 kB
+dist/assets/main-DLpUCle9.js                           1,231.15 kB │ gzip: 370.28 kB
+✓ built in 13.01s
+Practical distance 168.56769531365455
+1 storeys 3674 bricks 20 stairs; step height 0.28159999999999996 decor 10 landing 5 -5
+2 storeys 7450 bricks 20 stairs; step height 0.28159999999999996 decor 10 landing -5 5
+3 storeys 11226 bricks 20 stairs; step height 0.28159999999999996 decor 10 landing 5 -5
+4 storeys 15002 bricks 20 stairs; step height 0.28159999999999996 decor 10 landing -5 5
+5 storeys 18778 bricks 20 stairs; step height 0.28159999999999996 decor 10 landing 5 -5
+Attack method with controlled time (ms) [0,400,480,960,2090,6000,7200], hold through 6000, fresh press at 7200: [0,1,2,0,1,0]

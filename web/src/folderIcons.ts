@@ -18,8 +18,8 @@ export function relief(key:string){
 }
 export const folders:Record<string,string[][]>={
  shop:[["hat","모자 · 장신구"],["tools","도구 · 자원"],["coat","옷 · 신발"],["bike","탈것"],["hat","꾸미기·외형"]],
- bag:[["bag","가방"],["tools","장비"],["leaf","재료"],["gift","상자"]],
- bank:[["scale","입출고"],["vault","보관함"],["hammer","경매장"]]
+ bag:[["bag","전체"],["tools","장비"],["leaf","재료"],["gift","상자"]],
+ bank:[["bag","전체"],["tools","장비"],["leaf","재료"],["gift","상자"]]
 };
 export function folderTabs(view:string,index:number){
  return folders[view].map(([key,label],i)=>'<button data-folder="'+i+'" aria-pressed="'+(i===index)+'" aria-label="'+label+'" title="'+label+'">'+relief(key) +label+'</button>').join("");

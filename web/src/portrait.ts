@@ -1,5 +1,5 @@
 import * as T from "three";
-import {ChibiCharacter,type Gender} from "./character";
+import {ChibiCharacter,type EmoteName,type Gender} from "./character";
 import type {Wardrobe} from "./wardrobe";
 
 // Render an idle copy into the HUD canvas. No extra animation loop or WebGL context.
@@ -15,7 +15,7 @@ export class Portrait {
     this.scene.background=new T.Color("#c2cf9c");
     this.scene.add(this.doll.root,sun,new T.HemisphereLight(0xfff8e9,0xffdeb9,2));
   }
-  async refresh(outfit:Wardrobe,canvas=document.querySelector<HTMLCanvasElement>("#portrait")!,operator=false){
+  async refresh(outfit:Wardrobe,canvas=document.querySelector<HTMLCanvasElement>("#portrait")!,operator=false,motion?:{name:EmoteName;age:number}){
     const key=JSON.stringify([operator,outfit.selected,outfit.equipped,outfit.skin,outfit.face]);
     if(key===this.last&&canvas.id==="portrait")return;
     this.last=key;
@@ -23,7 +23,9 @@ export class Portrait {
     if(this.last!==key)return;
     this.doll.setOperator(operator);
     this.doll.wear(outfit);
-    this.doll.update(0,0,0,true);
+    if(motion)this.doll.playEmote(motion.name,0);
+    else this.doll.trigger("idle");
+    this.doll.update(motion?.age??0,motion?.age??0,0,true);
     const cap=outfit.equipped[3]&&outfit.selected[3]>=0;
     const full=canvas.id==="mannequin"||canvas.classList.contains("full-body");this.scene.background=new T.Color(full?"#ede4d3":"#c2cf9c");
     const platform=canvas.classList.contains("on-stone");
