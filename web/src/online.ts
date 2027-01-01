@@ -3,8 +3,8 @@ import {CapabilityGate,permissions,type Feature} from "./compatibility";
 import {Capacitor} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {Browser} from "@capacitor/browser";
-import {cancelled,iosReturn,oauthReturn} from "./oauth";
-import {createClient} from "@supabase/supabase-js";
+import {cancelled,iosReturn,oauthReturn,naverAvailable} from "./oauth";
+import {createClient,type Provider as OAuthProvider} from "@supabase/supabase-js";
 import {channel} from "./beta";
 import type {AuthAdapter,Provider,Profile} from "./session";
 import {previewAuth,readState} from "./session";
@@ -80,9 +80,10 @@ export const auth:AuthAdapter={
   async current(){
     if(ios)await listen();
     else if(new URLSearchParams(location.search).has("error")||location.hash.includes("error="))notify(cancelled);
+    remote.providers={};
     try{
       const settings=await request(endpoint+"/auth/v1/settings",{headers:{apikey:key},signal:AbortSignal.timeout(4200)});
-      if(settings.ok)remote.providers=(await settings.json()).external;
+      if(settings.ok)remote.providers=(await settings.json()).external??{};
     }catch{/* Offline preview remains available. */}
     const {data}=await db.auth.getSession();
     if(data.session){
@@ -94,8 +95,9 @@ export const auth:AuthAdapter={
   },
   async signIn(provider:Provider,email="",password=""){
     if(provider!=="email"){
-      if(!remote.providers[provider]||provider==="naver")throw Error(({kakao:"카카오",google:"Google",naver:"네이버",apple:"Apple"})[provider]+" 로그인은 연결 준비 중이에요. 이메일 또는 다른 방법으로 시작해 주세요.");
-      const {data,error}=await db.auth.signInWithOAuth({provider,options:{redirectTo:ios?iosReturn:back,skipBrowserRedirect:true}});
+      if(provider==="naver"?!naverAvailable(remote.providers):!remote.providers[provider])throw Error(({kakao:"카카오",google:"Google",naver:"네이버",apple:"Apple"})[provider]+" 로그인은 연결 준비 중이에요. 이메일 또는 다른 방법으로 시작해 주세요.");
+      const mapped=provider==="naver"?"custom:naver":provider;
+      const {data,error}=await db.auth.signInWithOAuth({provider:mapped as OAuthProvider,options:{redirectTo:ios?iosReturn:back,skipBrowserRedirect:true}});
       if(error)throw Error("로그인 연결을 다시 시도해 주세요.");
       if(ios){
         localStorage.setItem(pendingKey,"1");browsing=true;

@@ -39,7 +39,7 @@ test("Capacitor iOS PKCE session handoff and cold launch",async()=>{
   const start=()=>runInNewContext(stripTypeScriptTypes(code)+"\n;({auth,loginMessage,rpc,available})",{...bridge});
   const {auth,loginMessage}=start();
   await auth.current();
-  await assert.rejects(auth.signIn("naver"),/준비 중/);
+  await auth.signIn("naver");events.browserFinished();
   await auth.signIn("kakao");events.browserFinished();assert.match(loginMessage(),/취소/);
   await auth.signIn("apple");
   const url="kr.ajit.app://auth/callback?";
@@ -50,7 +50,7 @@ test("Capacitor iOS PKCE session handoff and cold launch",async()=>{
   const fresh=start();await fresh.auth.current();await fresh.auth.signIn("apple");
   launch={url:url+"code=cold"};await start().auth.current();
   assert.equal(reloads,2);assert.deepEqual(seen,["warm","cold"]);
-  assert.deepEqual(providers,["kakao","apple","google","apple"]);
+  assert.deepEqual(providers,["custom:naver","kakao","apple","google","apple"]);
   session={user:{id:"existing"}};
   const online=start();
   assert.equal(await online.auth.current(),"existing");

@@ -19,7 +19,10 @@ export async function verify(db,a,b){
  };
  await db.exec('reset role');
  for(const [name,sql,count] of [
-  ['RLS tables',"count(*)::int from pg_tables where schemaname='public' and rowsecurity",18],
+  ['RLS tables',"count(*)::int from pg_tables where schemaname='public' and rowsecurity",23],
+  ['Tables',"count(*)::int from pg_tables where schemaname='public'",23],
+  ['Policies',"count(*)::int from pg_policies where schemaname='public'",13],
+  ['Authenticated functions',"count(*)::int from pg_proc where pronamespace='public'::regnamespace and has_function_privilege('authenticated',oid,'execute')",31],
   ['Realtime',"count(*)::int from pg_publication_tables where pubname='supabase_realtime'",6]]){
   const actual=await val(sql);assert.equal(actual,count);console.log(name,actual);
  }

@@ -47,7 +47,7 @@ test("263/272 memory database: grant, admin-only racing, atomic cash journal and
     await setup(db,id,admin);
     const dir="../../supabase/migrations/";
     for(const f of readdirSync(new URL(dir,import.meta.url)).sort())await db.exec(read(dir+f).replace("create extension if not exists pgcrypto;",""));
-    await db.exec(read("../../docs/qa/255-272/bank-race-draft.sql"));
+    assert.equal((await get("ajit_capabilities()")).complete,true);
     for(const who of [id,admin]){
       await db.exec(`set role authenticated;set test.uid='${who}';
         select register_player('${who===admin?"운영자":"마을주민"}','{"skin":1,"face":1,"gender":"male","top":396,"pants":398,"shoes":400,"hair":1}');reset role;`);

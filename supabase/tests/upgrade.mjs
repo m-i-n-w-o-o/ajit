@@ -1,5 +1,6 @@
 import {setup} from './setup.mjs'
 import {execFileSync} from 'node:child_process'
+import {extensions} from './contract.mjs'
 import {permissions,features} from '../../web/src/compatibility.ts'
 import {PGlite} from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -42,12 +43,17 @@ await db.exec('rollback');
 assert.deepEqual(before,await snapshot());
 await db.exec(patch);
 assert.deepEqual(before,await snapshot());
+await db.exec(`insert into license_passes(user_id,nickname,elapsed_ms,passed_at) values
+ ('${id}','검증마을',51000,'2026-12-02T00:00:00Z'),('${id}','검증마을',52000,'2026-12-01T00:00:00Z')`);
 for(const file of files.slice(4))await db.exec(fs.readFileSync(new URL(file,migrations),"utf8"));
-assert.deepEqual(before,await snapshot());
+const expected=structuredClone(before);
+for(const row of expected[0])Object.assign(row,{bag_stage:0,bag_small:false,bag_large:false,license_acquired_at:new Date("2026-12-01T00:00:00Z")});
+for(const row of expected[2])row.join_mode='auto';
+assert.deepEqual(expected,await snapshot());
 const upgraded=await report();
 console.log('after upgrade',upgraded);
 assert.equal(upgraded.complete,true);
-assert.deepEqual(permissions(upgraded,false),new Set(features));
+assert.deepEqual(permissions(upgraded,false),new Set([...features,...extensions]));
 await assert.rejects(db.exec(patch),/Unexpected version/);
 await db.exec('rollback');
 console.log('PASS: active session, forced asset loss, repeat refused, data identical');

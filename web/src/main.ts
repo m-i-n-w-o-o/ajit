@@ -702,6 +702,7 @@ class AjitGame {
           this.ropes=row.items.find((i:{item_id:string})=>i.item_id==="s:rope")?.qty??0;
           this.bank.splice(0,this.bank.length,...row.bank);
           this.money=row.money;this.hasMotorcycleLicense=isAdmin()||row.has_motorcycle_license;this.skinTickets=row.tickets;
+          if(row.license_at)this.licenseAt=Date.parse(row.license_at);
           this.pack.splice(0,this.pack.length,...row.pack);
           this.outfit.owned=serverGear(row.items);
           this.outfit=wardrobe(this.outfit);

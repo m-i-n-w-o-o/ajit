@@ -16,3 +16,8 @@ export function oauthReturn(exchange:(code:string)=>Promise<boolean>){
     return "로그인을 완료하지 못했어요. 다시 시도해 주세요.";
   };
 }
+
+export function naverAvailable(external:Record<string,boolean>){
+  if(external["custom:naver"]===true||external.naver===true)return true;
+  return !("custom:naver" in external)&&!("naver" in external)&&Object.values(external).some(v=>v===true);
+}

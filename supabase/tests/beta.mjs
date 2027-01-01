@@ -13,6 +13,7 @@ for(const [i,f] of fs.readdirSync(new URL('../migrations/',import.meta.url)).sor
  console.log('ready',i+1,ready);assert.equal(ready,i>=2);
 }
 await verifyContract(db)
+await (await import("./extensions.mjs")).verifyExtensions(db,id,other)
 async function run(sql){let r=await db.query(sql);console.log(sql.slice(0,28),JSON.stringify(r.rows).slice(0,110))}
 async function deny(sql){try{await db.query(sql)}catch(e){console.log('blocked',e.message);return}throw Error('allowed: '+sql)}
 await run('set role authenticated')

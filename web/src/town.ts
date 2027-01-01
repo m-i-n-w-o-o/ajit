@@ -93,8 +93,10 @@ export async function town(tab:string,peer="",refresh=true){
           const join=button(fam.name+" 가입",async()=>{
             join.disabled=true;
             try{
-              await rpc("family_action",{op:"join",target:fam.id});
-              d.close();window.dispatchEvent(new Event("ajit:sync"));
+              const status=await rpc("family_action",{op:"join",target:fam.id});
+              if(status.id)d.close();
+              else{p.textContent="가입 신청 완료 · 팸장 승인을 기다려 주세요.";join.disabled=false}
+              window.dispatchEvent(new Event("ajit:sync"));
             }catch(e){p.textContent=(e as Error).message;join.disabled=false}
           });
           host.append(join);

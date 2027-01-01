@@ -344,7 +344,8 @@ export class Circuit{
     this.h.token("");
     try{
       await this.proof;
-      const row=await rpc("race_action",{op:win&&!this.fault?"finish":"cancel",run_id});
+      const result=win&&!this.fault?{op:"finish",hits:this.hits}:{op:"cancel"};
+      const row=await rpc("race_action",{...result,run_id});
       if(this.fault)this.h.tell(this.fault);
       else if(win){
         window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));

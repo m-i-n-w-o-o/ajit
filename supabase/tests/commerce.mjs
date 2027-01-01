@@ -70,9 +70,17 @@ export async function checkEconomy(db,user,admin){
    await val("market_action('refresh')")
    assert.equal((await op('all')).received,1)
    await db.exec(`reset role;
-     insert into inventory(user_id,item_id,qty) select '${user}','fixture:'||n,1 from generate_series(1,100)n;
-     insert into parcels(recipient,item,reason) values('${user}','i:1','용량 검사')`)
+     delete from inventory where user_id='${user}';
+     update profiles set tickets=0 where id='${user}';
+     insert into inventory(user_id,item_id,qty) select '${user}','fixture:'||n,1 from generate_series(1,30)n;
+     update inventory set item_id='i:0' where user_id='${user}' and item_id='fixture:1';
+     insert into parcels(recipient,item,reason) values('${user}','i:1','용량 검사'),('${user}','i:0','기존 묶음');
+     insert into parcels(recipient,cash,reason) values('${user}',100,'잔액')`)
    await login(user)
+   const beforeClaim=await cash()
+   assert.equal((await op('all')).received,2)
+   assert.equal(await cash(),beforeClaim+100)
+   assert.equal(await val("qty::int from inventory where item_id='i:0'"),2)
    await expectBlocked("commerce_action('all')")
    assert.equal(await val("count(*)::int from parcels where item='i:1'"),1)
    await login(admin)

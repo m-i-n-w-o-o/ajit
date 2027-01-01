@@ -2,28 +2,29 @@
 
 빈 프로젝트를 대상으로 한다. 기존 실데이터가 있는 환경에서는 별도의 이관 검토가 필요하다. 이전 단계의 호환되지 않는 스키마는 legacy에 보관한다. `supabase/legacy/*`와 `docs/design/ajit-prod-schema-v1.sql` 초안은 실행 금지다.
 
-1. 빈 프로젝트 SQL Editor에서 migrations 안의 여섯 파일을 아래 순서대로 이어 붙여 한 번 실행한다. 전체를 한 트랜잭션으로 적용해 중간 오류 시 모두 롤백한다. 개별 실행 시에도 순서를 지킨다. 첫 두 단계에서는 서비스 접속을 열지 않는다.
+1. 빈 프로젝트에 아래 일곱 파일을 순서대로 적용한다. ①~⑥을 먼저 별도 트랜잭션에서 완료한다. ⑦은 파일 안에 BEGIN과 COMMIT이 있으므로 외부 트랜잭션으로 감싸지 않는다. 설치를 검증하기 전에는 서비스를 열지 않는다.
    1. `20261230000000_beta.sql` 계정, 소지품, 가입 장비, 마켓, 상자·제작, 레이스 및 지급 이력을 만든다.
    2. `20261230000001_services.sql` 닉네임 직접 수정 권한을 회수하고 상점 플래그, 정산, 은행, AI와 운영자 기능을 설정한다.
    3. `20261230000002_membership.sql` 팸 소속·탈퇴 대기, 권한 확인과 준비 검사를 적용한다.
    4. `20261230000003_compatibility.sql` 로그인 후 읽기 전용으로 검사하는 `ajit_capabilities()`를 추가한다.
    5. `20261230000004_commerce.sql` 운영자 구매, 우편, 구매 희망과 3시간 경매를 적용한다.
    6. `20261230000005_license.sql` 유효 면허 판정, 서버 로프 구매·소모 및 계약 241을 적용한다.
-2. Auth 이메일 인증과 공급자별 OAuth 콜백 및 실제 미리보기 URL과 복구 경로를 허용한다. 네이버는 별도 공급자 연결 전까지 준비 중으로 표시한다. 지정 Google 계정은 검증된 이메일과 Google identity가 일치해야 신규 등록 시 운영자가 된다.
+   7. `20270101000000_open_beta.sql` 가방·현금 은행·도구 21종·팸 개설과 가입 심사·면허와 묘기 확장을 추가한다.
+2. Auth 이메일 인증과 공급자별 OAuth 콜백 및 실제 미리보기 URL과 복구 경로를 허용한다. 네이버는 Auth의 custom:naver와 하단의 UserInfo 프록시를 사용한다. 지정 Google 계정은 검증된 이메일과 Google identity가 일치해야 신규 등록 시 운영자가 된다.
 3. Edge Functions에만 AJIT_GEMINI_API_KEY를 주입한다. gm-ai와 user-ai를 각각 배포한다. 두 핸들러 모두 사용자 JWT를 Auth로 검증한다. 사용자 안내는 정해진 답변만 표시한다. 분류 모델 호출은 1인 하루 40회, 1.5초 간격, 전체 월 10,000회로 제한한다. 금액 예산은 모델 공급자에서도 제한한다.
 4. 기능 검사에서 profile을 사용할 수 없고 기존 계정 연결도 불가능하면 별도의 로컬 미리보기를 제공한다. 공개 프로젝트 URL과 게시용 키는 web/src/online.ts에 있다. 실제 계정 두 개로 가입, 재로그인, 권한 분리, 채팅·거래·탑승, 은행 및 프로필 복원을 점검한다.
 
 ## 설치 확인
 
-⑤ 적용 후 구매 희망과 우편을 포함해 18개다. 공개 스키마에 별도 확장을 설치했다면 수량에 차이가 날 수 있다.
+⑦ 적용 후 격리된 PGlite에서 일반 테이블 23개 전체에 RLS를 확인했다. 공개 스키마에 별도 확장을 설치했다면 수량에 차이가 날 수 있다.
 
 ```sql
 select public.beta_ready(); -- 이전 클라이언트용. 신규 기능의 준비 상태를 보장하지 않는다.
 select public.ajit_capabilities(); -- ④ 이후 authenticated 계정으로 실행한다.
-select count(*), count(*) filter(where rowsecurity) from pg_tables where schemaname='public'; -- 18, 18
+select count(*), count(*) filter(where rowsecurity) from pg_tables where schemaname='public'; -- 23, 23
 select count(*) from pg_policies where schemaname='public'; -- 13
 select count(*) from pg_proc where pronamespace='public'::regnamespace
-  and has_function_privilege('authenticated',oid,'EXECUTE'); -- 17 이상
+  and has_function_privilege('authenticated',oid,'EXECUTE'); -- 31
 select count(*) from pg_publication_tables where pubname='supabase_realtime' and schemaname='public'; -- 6
 ```
 
@@ -68,3 +69,40 @@ npm run verify:release --prefix web
 - `my_profile`의 면허는 실제 합격 또는 현재 운영자 역할로 계산한다. 역할 회수 시 실제 합격 이력만 남는다. 일반 응시자의 시험용 대여는 유지한다. 묘기장에는 면허 외에 보유 기종과 접수비도 필요하다.
 - 로프는 서버 소지품 `s:rope`로 결제·소모한다. 236 이전 클라이언트의 로컬 소지 수량은 신뢰하지 않고 자동 이관하지 않는다. 새 서버 적용 전 온라인 로프 주문은 실패할 수 있다. ⑥ 적용 후 실제 환경의 역할별로 잔액, 로프 소모, 재접속, 묘기장 입장과 권한 회수를 확인한다.
 - 합병 초안은 두 임대권 정책과 건축 쓰기 RPC 도입 전 배포할 수 없다. 경매 소유자가 바뀌거나 건물을 지우면 연결을 삭제한다. 기존 plot JSON에 도로 셀을 섞는 요청을 차단한다. 인증 사용자 직접 쓰기 권한은 없다.
+
+### 확장(⑦) 배포 준비
+
+아래는 피클이 별도 승인 후 진행할 운영 절차다. 로컬 검증은 [서버 QA 기록](../docs/qa/server-openbeta/README.md)을 참조한다.
+
+1. 쓰기를 중지하고 진행 중인 레이스를 마친다. 백업과 복구 시점을 확보한다. 복제본에서 ⑥까지의 파일과 해시, 기존 데이터, 제약 이름, 역할을 대조한다. 구버전이나 일부만 적용된 환경에 ⑦을 바로 실행하지 않는다.
+2. 복제본에서 [⑦ 단일 이관](migrations/20270101000000_open_beta.sql)을 처음부터 끝까지 실행한다. 오류가 나면 롤백 후 원인을 확인한다. 설치 확인 SQL, 기존 잔액·장비·팸·면허 이력, 아래 합성 계정 검사를 통과한 뒤 승인된 대상에 같은 파일을 한 번만 적용한다. 기존 초안이나 ①~⑥을 재실행하지 않는다. 운영 검증 실패 시 쓰기 재개 전 복구 계획에 따라 백업을 복원한다.
+3. `protocol=1`, `contract_version=241`을 유지한다. ⑥의 241과 구분하려면 `complete=true`, `schema_version=241`, 기본 20개와 `bagExpand`, `cashBank`, `raceFree`, `toolTiers`, `familyCharter` 다섯 키를 확인한다. ⑦에서 검사 대상이 누락되면 스키마 버전은 null, 선택 키는 모두 false다. 기본 기능은 각 의존 조건에 따라 판단한다. `beta_ready()`만으로 확장을 열지 않는다.
+4. Functions의 기본 환경 변수와 Edge 시크릿 `AJIT_GEMINI_API_KEY`를 확인한다. 값은 로그나 명령행·저장소에 기록하지 않는다. 아래 순서대로 승인된 ref에 배포한다. AI 함수 두 개는 JWT 검증을 유지한다. 네이버 UserInfo만 Supabase JWT 대신 네이버 Bearer를 받는다. 세 함수 모두 service_role 키가 필요 없다.
+
+```sh
+supabase functions deploy gm-ai --project-ref "$PROJECT_REF"
+supabase functions deploy user-ai --project-ref "$PROJECT_REF"
+supabase functions deploy naver-auth --no-verify-jwt --project-ref "$PROJECT_REF"
+```
+
+5. 네이버 콘솔에서 회원이름·이메일·별명 권한과 이메일 필수 동의를 확인한다. Supabase Auth에서 OAuth2 사용자 지정 공급자를 설정한다.
+
+| 설정 | 값 |
+|---|---|
+| 공급자 ID | `custom:naver` |
+| Authorization | `https://nid.naver.com/oauth2.0/authorize` |
+| Token | `https://nid.naver.com/oauth2.0/token` |
+| UserInfo | `https://oxgqdzzwwjbybburqxkf.supabase.co/functions/v1/naver-auth` |
+| Client ID | `wsXK7rlF7D7uhuFWfcDE` |
+| Client Secret | 운영자가 `NAVER_CLIENT_SECRET`을 Auth 공급자 Secret 칸에만 입력 |
+| Scopes | `profile` 또는 공란. `openid` 제외 |
+| 네이버에 등록한 Callback 유지 | `https://oxgqdzzwwjbybburqxkf.supabase.co/auth/v1/callback` |
+
+6. Auth 리다이렉트 허용 목록에서 웹 복귀 주소와 `kr.ajit.app://auth/callback`을 확인한다. 공급자 설정 조회에 두 네이버 키가 모두 없으면 다른 공급자 활성 신호가 있을 때만 로그인을 시도한다. 실제 공급자 설치를 보장하는 신호는 아니다. 네이버 동의 후 웹과 iOS에서 PKCE 복귀, 취소, 로그아웃과 동일 계정 재로그인을 확인한다. 회원 이메일이 누락돼도 생성하지 않는다. 인증 코드·토큰·개인정보는 보고에서 제외한다.
+
+#### 합성 계정 점검
+
+- 무인증 AI 호출 401, 일반 계정 GM 호출 403, 지원하지 않는 계획 422, 잘못된 JSON 400, 1,024바이트 초과 413을 확인한다. 운영자 계정으로 120자 이하의 계획을 요청해 200과 `planId`, `fn`, `summary`를 확인한다. 미리보기 전후 잔액이 동일해야 한다. 승인된 합성 계정에만 apply를 한 번 실행하고 재실행 거부, undo, 원상복구와 `gm_audit_logs`를 확인한다.
+- user-ai는 허용 주제의 `text`·`image`와 민감한 질문 차단을 확인한다. 모델 분류가 필요한 질문에 대해 계정당 1.5초 간격·한국 시간 하루 40회, 전체 월 10,000회 한도를 검증한다. 404는 주소와 배포 이력, 503은 모델 키·8초 제한·서비스 상태를 조사한다.
+- naver-auth는 GET 외 405, Bearer 누락 401, 잘못된 네이버 응답 502, 정상 요청 200과 no-store를 확인한다. 토큰 교환과 세션 발급은 Auth에서만 처리한다.
+- 가방 30→60칸, 예금·출금과 중복 요청 거부, 도구 구매와 장착, 가입 신청·팸장 승인·거절, 면허 최초 시각과 관리자 무료 접수를 확인한다. `bag_products`는 비워 둔다. StoreKit 검증 전에는 유료 지급을 열지 않는다. 가입 심사 UI는 별도 작업이다.
