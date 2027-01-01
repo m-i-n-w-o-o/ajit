@@ -1,3 +1,4 @@
+import {councilExterior,site} from "./council";
 import {oakShell,casement} from "./joinery";
 import {covers,courses,doorKey,routeToEdge,roofGeometry,type Surface,type Point} from "./traversal";
 import {display,boardTop} from "./board";
@@ -51,7 +52,7 @@ export class AjitWorld {
     ...[-1,1].map(side=>new THREE.BoxGeometry(.034,.93,1).translate(side*.483,0,0))
   ]),new THREE.MeshStandardMaterial({color:"#c9c9c2",roughness:1}),BRICKS_PER_MATERIAL);
   readonly brickMeshes = new Map<ResourceKind, THREE.InstancedMesh>();
-  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean;level?:number;bottom?:number;yaw?:number}>=[];
+  private readonly obstacles: Array<{x:number;z:number;w:number;d:number;step?:boolean;circle?:boolean;node?:THREE.Group;top?:number;finished?:boolean;lot?:boolean;level?:number;bottom?:number;yaw?:number}>=[];
   private block(x:number,z:number,w:number,d:number,top?:number){this.obstacles.push({x,z,w:w/2,d:d/2,top})}
   private round(x:number,z:number,r:number,node?:THREE.Group,top?:number){this.obstacles.push({x,z,w:r,d:r,circle:true,node,top})}
   private addRectSurface(x:number,z:number,hx:number,hz:number,top:number){this.surfaces.push({x,z,hx,hz,top})}
@@ -62,7 +63,7 @@ export class AjitWorld {
   blocked(x:number,z:number,y=0,r=.34){
     if(Math.abs(x)>this.limit||Math.abs(z)>this.limit)return true;
     return this.obstacles.some(b=>{
-      if(passable(b,y)||(b.node&&!b.node.visible))return false;
+      if(passable(b,b.step?y+.26:y)||(b.node&&!b.node.visible))return false;
       const local=b.yaw?rotate(x-b.x,z-b.z,-b.yaw):null;
       const dx=Math.abs(local?.x??x-b.x),dz=Math.abs(local?.z??z-b.z);
       return b.circle?dx*dx+dz*dz<(b.w+r)**2:dx<b.w+r&&dz<b.d+r;
@@ -95,7 +96,7 @@ export class AjitWorld {
         p.z=THREE.MathUtils.clamp(p.z,-this.limit,this.limit);
         let pushed=false;
         for(const b of this.obstacles){
-          if(passable(b,p.y)||(b.node&&!b.node.visible))continue;
+          if(passable(b,b.step?p.y+.26:p.y)||(b.node&&!b.node.visible))continue;
           const local=b.yaw?rotate(p.x-b.x,p.z-b.z,-b.yaw):null;
           const x=local?.x??p.x-b.x,z=local?.z??p.z-b.z;
           const px=b.w+.34-Math.abs(x),pz=b.d+.34-Math.abs(z);
@@ -188,6 +189,12 @@ export class AjitWorld {
     });
     this.buildClimbRocks();
     this.buildMiningNodes();
+    const council=councilExterior();
+    scene.add(council.mesh);
+    this.fadeables.push(council.mesh);
+    this.obstacles.push(...council.blocks);
+    this.benches.push(...council.benches);
+    for(const b of council.blocks)this.addRectSurface(b.x,b.z,b.w,b.d,b.top);
     this.buildTrees();
     this.buildBrickBatches();
     this.house=new House(scene);
@@ -721,7 +728,7 @@ export class AjitWorld {
         broadOuter.push([s * 103, n]);
       }
     }
-    const clearOfCliffs = (x: number, z: number) => !(z< -98&&Math.abs(x)<44)&&
+    const clearOfCliffs = (x: number, z: number) => !(Math.abs(x-site.x)<12&&Math.abs(z-site.z-4)<12)&&!(z< -98&&Math.abs(x)<44)&&
       this.miningNodes.every((node) => Math.hypot(node.position.x - x, node.position.z - z) > 9);
     const place = (name: "tree_pine" | "tree_broadleaf", inner: Array<[number, number]>, outer: Array<[number, number]>) =>
       loadModel(name).then((scene) => {

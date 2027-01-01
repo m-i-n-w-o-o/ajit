@@ -1,3 +1,4 @@
+import {Chamber,councilAccess,chamberFloor,site,landing} from "./council";
 import {doorReached} from "./roomMotion";
 import {setupHUD} from "./hudEditor";
 import {pitch as stairPitch} from "./decor";
@@ -475,7 +476,7 @@ class AjitGame {
     document.querySelector("#rope-climb")!.addEventListener("click",()=>this.useRope());
     document.querySelector("#rope-cancel")!.addEventListener("click",()=>this.reverseClimb(true));
     document.querySelector("#more")!.addEventListener("click",()=>{ui.closePanel();this.family.menu()});
-    document.querySelector("#exit-room")!.addEventListener("click",()=>this.askDoor());
+    document.querySelector("#exit-room")!.addEventListener("click",()=>this.inCouncil?this.leaveRoom():this.askDoor());
     const arrange=document.createElement("button");arrange.id="arrange";arrange.textContent="가구 · 천장";
     arrange.onclick=()=>this.work.edit();overlay.append(arrange);
     this.player.root.position.copy(this.playerPosition);
@@ -996,7 +997,7 @@ class AjitGame {
   private renewAt=0;
   private seatRegion="";
   private seatKey(b:Bench){
-    const room=this.indoors?this.roomPlot?.id+"."+this.roomLevel:"park";
+    const room=this.inCouncil?"council":this.indoors?this.roomPlot?.id+"."+this.roomLevel:"park";
     return ["ajit.seat",this.seatRegion,room,b.x.toFixed(3),b.z.toFixed(3)].join(".");
   }
   private available(key:string){
@@ -1010,6 +1011,7 @@ class AjitGame {
     this.renewAt=Date.now()+1200;
   }
   private closestBench():Bench|null{
+    if(this.inCouncil)return this.chamber!.nearest(this.playerPosition,this.councilPass);
     if(!this.indoors)return this.world.nearestBench(this.playerPosition);
     let best:Bench|null=null,distance=2.35;
     for(const p of this.layout.items){
@@ -1029,6 +1031,7 @@ class AjitGame {
     bench=free.sort((a,b)=>distance(a)-distance(b))[0];
     this.stopMining();
     this.ride(false);
+    this.beforeSeat.copy(this.playerPosition);
     this.seated = bench;
     this.lease=this.seatKey(bench);this.renewAt=0;this.renewSeat();
     this.velocityY = 0;
@@ -1045,7 +1048,11 @@ class AjitGame {
     this.seated = null;
     this.player.setSeated(false, false);
     const x=bench.x+Math.sin(bench.facing)*1.15,z=bench.z+Math.cos(bench.facing)*1.15;
-    if(this.indoors){this.playerPosition.set(x,0,z);this.world.house.slide(this.playerPosition,0,0)}
+    if(this.inCouncil){
+      this.playerPosition.copy(this.beforeSeat);
+      this.chamber!.move(this.playerPosition,0,0,this.councilPass);
+      this.playerPosition.y=chamberFloor(this.playerPosition.x,this.playerPosition.z);
+    }else if(this.indoors){this.playerPosition.set(x,0,z);this.world.house.slide(this.playerPosition,0,0)}
     else this.playerPosition.copy(this.world.safePosition(x,z,Math.max(0,bench.seatY-.54)));
     this.velocityY = 0;
     this.grounded = true;
@@ -1594,7 +1601,7 @@ class AjitGame {
     return {x,y,z,pitch:this.player.root.rotation.x,yaw:this.player.root.rotation.y,action:this.player.getAction(),isBuilding:false};
   }
   private get activeScene(){
-    return this.indoors?this.world.house.roomScene:this.isBuilding?this.buildScene:this.scene;
+    return this.inCouncil?this.chamber!.scene:this.indoors?this.world.house.roomScene:this.isBuilding?this.buildScene:this.scene;
   }
   private enterBuild(){
     const plot=this.family.plot;
@@ -1684,6 +1691,7 @@ class AjitGame {
   }
   private get pitchCell(){return stairPitch(this.world.house.halfX)}
   private support(x:number,z:number,top:number){
+    if(this.inCouncil)return chamberFloor(x,z);
     if(this.onRoof)return this.roofY;
     if(!this.indoors)return this.world.supportHeight(x,z,top);
     const d=this.pitchCell;
@@ -1702,6 +1710,7 @@ class AjitGame {
     this.hatchLock=true;
   }
   private passages(){
+    if(this.inCouncil)return;
     if(!this.onRoof&&!this.indoors||this.transitioning)return;
     const lot=this.roomPlot??this.family.plot;if(!lot)return;
     const p=this.playerPosition;
@@ -1798,6 +1807,30 @@ class AjitGame {
     this.climb=undefined;this.rope.visible=false;this.grounded=true;this.velocityY=0;
     this.doorLock=true;this.flightControls();this.ropeControls();this.savePosition();
   }
+  private chamber?:Chamber;
+  private inCouncil=false;
+  private beforeSeat=new THREE.Vector3();
+  private gateNotice=0;
+  private get councilPass(){return councilAccess(isAdmin(),remote.id)}
+  private enterCouncil(){
+    if(this.indoors||this.transitioning||this.isBuilding||this.circuit?.running)return;
+    this.chamber??=new Chamber();
+    this.previousCamera=[this.input.yaw,this.input.pitch,this.input.distance];
+    this.ride(false);this.stopMining();this.standUp();this.route=undefined;
+    this.savePosition();
+    this.roomPlot=undefined;this.roomLevel=0;
+    this.inCouncil=this.indoors=true;
+    this.flying=this.railJump=this.onRoof=false;
+    this.grounded=true;this.velocityY=0;this.flightControls();
+    this.scene.visible=false;this.chamber.scene.add(this.player.root);
+    this.playerPosition.set(0,chamberFloor(0,8.65),8.65);
+    this.player.root.position.copy(this.playerPosition);this.player.root.rotation.y=Math.PI;
+    this.input.yaw=Math.PI;this.input.pitch=.71;this.input.distance=15;
+    overlay.classList.add("indoors");
+    const exit=document.querySelector("#exit-room")!;
+    exit.textContent="의회 나가기 ↗";exit.classList.remove("hidden");
+    ui.closePanel();window.dispatchEvent(new Event("ajit:modal"));
+  }
   private async enterRoom(plot:Plot,level=0,fromRoof=false){
     if(this.climb||this.indoors||this.isBuilding||this.transitioning||!this.canVisitHome(plot))return;
     this.onRoof=false;this.roomLevel=level;
@@ -1830,11 +1863,19 @@ class AjitGame {
   }
   private leaveRoom(){
     if(!this.indoors||this.transitioning)return;
+    this.standUp();
+    const council=this.inCouncil;
+    this.inCouncil=false;
     this.doorLock=true;this.indoors=false;this.flightControls();
     this.scene.visible=true;
     this.scene.add(this.player.root);
     const plot=this.roomPlot;this.roomPlot=undefined;
-    if(plot)this.relocate(plot.x,plot.z+6.65,...this.previousCamera);
+    if(council){
+      this.relocate(site.x,site.z+5,0,.4,8);
+      this.playerPosition.y=landing;this.player.root.position.copy(this.playerPosition);
+      this.player.root.rotation.y=0;
+      window.dispatchEvent(new Event("ajit:modal"));
+    }else if(plot)this.relocate(plot.x,plot.z+6.65,...this.previousCamera);
     else this.relocate(-21,23,...this.previousCamera);
     overlay.classList.remove("indoors");
     document.querySelector("#exit-room")!.classList.add("hidden");
@@ -1929,7 +1970,13 @@ class AjitGame {
           +Math.sin(performance.now()*.006)*(1-bike.steerStability)*dt;
         const step=Math.hypot(dx,dz);dx=step*Math.sin(angle);dz=step*Math.cos(angle);
       }
-      if(this.indoors){
+      if(this.inCouncil){
+        const p=this.playerPosition;
+        if(this.chamber!.move(p,dx,dz,this.councilPass)&&performance.now()>this.gateNotice){
+          ui.toast("팸 임원·운영자만 들어갈 수 있어요");this.gateNotice=performance.now()+2600;
+        }
+        if(p.z>9.22&&Math.abs(p.x)<.93&&dz>0){this.leaveRoom();return 0}
+      }else if(this.indoors){
         this.world.house.slide(this.playerPosition,dx,dz,this.railJump&&!this.grounded,this.flying);
         if(this.roomLevel===0&&this.playerPosition.z>this.world.house.halfZ-1&&Math.abs(this.playerPosition.x)<1&&!this.doorLock)this.askDoor();
       }else if(this.onRoof){
@@ -1948,6 +1995,11 @@ class AjitGame {
       }else{
         if(!this.miningNode||dx||dz)this.world.slide(this.playerPosition,dx,dz);
         this.collide(dt,dx,dz);
+        const p=this.playerPosition;
+        if(dz<0&&this.grounded&&!this.flying&&Math.abs(p.x-site.x)<.86&&
+          p.z>=site.z+3.35&&p.z<=site.z+4.37&&Math.abs(p.y-landing)<.12){
+          this.enterCouncil();return 0;
+        }
         if(!this.flying&&this.playerPosition.y<1)for(const plot of this.doors){
           // Test the approach apron before the finished shell, jambs or
           // wall colliders can push the capsule out of the threshold.
@@ -2228,7 +2280,8 @@ class AjitGame {
     this.updateAim();
     if(performance.now()-this.lastSave>2500){this.savePosition();this.lastSave=performance.now()}
     if(!this.indoors&&!this.isBuilding)this.world.updateDust(performance.now());
-    if(this.indoors)this.world.house.cutaway(this.camera.position);
+    if(this.inCouncil)this.chamber!.view(this.camera.position,this.councilPass);
+    else if(this.indoors)this.world.house.cutaway(this.camera.position);
     this.renderer.render(this.activeScene,this.camera);
     this.fpsFrames++;
     this.fpsTime += dt;
