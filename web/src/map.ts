@@ -42,7 +42,7 @@ export class TownMap {
     this.staffCount=this.world.staff.length;
     this.position="";
     this.places=this.world.staff.map(({service,npc})=>({
-      id:service,name:({shop:"상점",bank:"은행",estate:"부동산",auction:"경매장",furniture:"가구 상점"})[service],kind:"service",
+      id:service,name:({shop:"상점",bank:"은행",estate:"부동산",auction:"경매장",furniture:"가구점",beauty:"외모상점"})[service],kind:"service",
       x:npc.position.x,z:npc.position.z
     }));
     this.places.unshift({id:"council",kind:"council",name:"♜ 도시 의회",x:site.x,z:site.z});

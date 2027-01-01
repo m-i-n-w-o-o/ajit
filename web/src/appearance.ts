@@ -1,3 +1,4 @@
+import {hat,jacket,satchel} from "./outfitThemes";
 import * as royal from "./regalia";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
@@ -10,8 +11,9 @@ const faces=new Map<string,T.CanvasTexture>();
 // Linear albedo multipliers. Identity leaves the original GLB texture intact.
 const skinTones=[[1,1,1],[.91,.72,.5],[.74,.49,.34],[.51,.31,.22]] as const;
 const moods=["neutral","smile","welcome","heart","shy","cry","angry","dance","surprise","sleep","wave","worry"];
-export function decal(name:string){
-  const cached=faces.get(name);
+export function decal(name:string,look?:Wardrobe){
+  const key=JSON.stringify([name,look?.eyes,look?.eyeColor,look?.mouth,look?.faceShape]);
+  const cached=faces.get(key);
   if(cached)return cached;
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=256;
@@ -25,6 +27,18 @@ export function decal(name:string){
     c.quadraticCurveTo(x,y+h,x+w,y);c.stroke();
   }
   c.clearRect(0,0,256,256);
+  if(look){
+    const ink=["#542d1c","#267456","#2e629a"][look.eyeColor??0];
+    for(const sign of [-1,1]){
+      const x=128+sign*54;
+      if(look.eyes===1)arc(x,130,15,-18,ink,8);
+      else if(look.eyes!==undefined||look.eyeColor!==undefined){
+        oval(x,128,12,look.faceShape?18:14,ink);oval(x-3,122,4,4,"white");
+      }
+      if(look.faceShape!==undefined)oval(x,160,look.faceShape?9:16,6,"#f5807966");
+    }
+    if(look.mouth===0)arc(128,169,16,13);else if(look.mouth===1)oval(128,173,8,9,"#903a38");
+  }
   if(name!=="neutral"&&name!=="sit"){
     for(const side of [-1,1]){
       const x=128+side*54;
@@ -56,7 +70,7 @@ export function decal(name:string){
   }
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
-  faces.set(name,texture);
+  faces.set(key,texture);
   return texture;
 }
 
@@ -64,6 +78,7 @@ export class Appearance {
   private face={value:null as T.Texture|null};
   private opacity={value:0};
   private mood=0;
+  private jaw={value:0};
   private skin={value:new T.Color()};
   private hair={value:new T.Color("white")};
   private pants={value:new T.Color("white")};
@@ -73,6 +88,7 @@ export class Appearance {
   private pairs=new Map<number,T.Group[]>();
   private back=new T.Group();
   private cap=new T.Group();
+  private garments=[new T.Group(),new T.Group(),new T.Group()];
   private variants:{slot:number;style:number;group:T.Group}[]=[];
   private trim=[0,1,2].map(()=>new T.MeshStandardMaterial());
   private aura=new T.Mesh(new T.TorusGeometry(.54,.024,8,40),new T.MeshBasicMaterial({color:"#f8de98",transparent:true,opacity:.48,depthWrite:false}));
@@ -89,10 +105,10 @@ export class Appearance {
     // surface, including turns, without a floating billboard or z fighting.
     const bind=mesh.matrixWorld.clone();
     material.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{bindPose:{value:bind},eye:{value:new T.Vector2(female?.01:.016,female?1.41:1.35)},
+      Object.assign(shader.uniforms,{bindPose:{value:bind},inversePose:{value:bind.clone().invert()},jaw:this.jaw,eye:{value:new T.Vector2(female?.01:.016,female?1.41:1.35)},
         hairTint:this.hair,skinTint:this.skin,pants:this.pants,face:this.face,expression:this.opacity,shirt:this.shirt,shoes:this.shoes,bag:this.bag});
-      shader.vertexShader="uniform mat4 bindPose; varying vec3 restPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>",
-        "#include <begin_vertex>\nrestPoint=(bindPose*vec4(position,1.)).xyz;");
+      shader.vertexShader="uniform mat4 bindPose,inversePose; uniform float jaw; varying vec3 restPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+        "#include <begin_vertex>\nrestPoint=(bindPose*vec4(position,1.)).xyz; transformed+=(inversePose*vec4(restPoint.x*jaw*smoothstep(1.04,1.23,restPoint.y)*(1.-smoothstep(1.3,1.56,restPoint.y)),0.,0.,0.)).xyz;");
       shader.fragmentShader=`varying vec3 restPoint;
         uniform vec2 eye;
         uniform vec3 hairTint, skinTint, pants, shirt, shoes, bag;
@@ -160,6 +176,13 @@ export class Appearance {
       round(glasses,leather,.28*side,eyeY,.235,.016,.018,.34);
     }
     round(glasses,leather,.01,eyeY,.448,.105,.018,.023);
+    head.add(this.locks);this.locks.scale.copy(this.cap.scale);this.locks.quaternion.copy(this.cap.quaternion);
+    const hairMat=new T.MeshStandardMaterial({color:"#633929"});
+    for(let i=0;i<8;i++){
+      const lock=new T.Mesh(new T.SphereGeometry(1,18,12),hairMat);
+      lock.position.set((i%2?1:-1)*(.428-.032*Math.floor(i/2)),eyeY+.17,.035+.062*Math.floor(i/2));
+      lock.scale.set(.092,i<2?.345:.16,.17);this.locks.add(lock);
+    }
     this.cap.add(crown,band);
     round(variant(3,0,this.cap),ivory,0,y+.055,.495,.14,.095,.035);
     round(variant(3,0,this.cap),this.fabric,0,y+.336,0,.08,.06,.08);
@@ -179,6 +202,10 @@ export class Appearance {
     trunk.quaternion.copy(chest.bone.getWorldQuaternion(new T.Quaternion())).invert();
     chest.bone.add(trunk);
     const mid=(female?.84:.77)-chest.point.y;
+    const [hatRoot,coatRoot,bagRoot]=this.garments;
+    if(female){coatRoot.scale.set(.95,1.08,.98);bagRoot.scale.setScalar(.94)}
+    this.cap.add(hatRoot);hatRoot.position.y=y;
+    trunk.add(coatRoot,bagRoot);coatRoot.position.y=bagRoot.position.y=mid;
     this.back.position.y=mid;
     trunk.add(this.back);
     for(const side of ["Left","Right"]){
@@ -188,10 +215,10 @@ export class Appearance {
       round(glove,this.trim[0],0,.04,0,.155,.18,.16);
     }
     const belt=variant(8,0,trunk);
-    round(belt,this.trim[1],0,mid-.13,0,.61,.085,.48);
-    round(belt,brass,0,mid-.13,.26,.127,.096,.039);
-    for(const sign of [-1,1])round(variant(9,0,trunk),brass,sign*.08,mid+.173,.246,.021,.219,.021).rotation.z=-sign*.73;
-    round(variant(9,0,trunk),this.trim[2],0,mid+.09,.26,.12,.14,.045);
+    round(belt,this.trim[1],0,mid-.13,.017,.66,.085,.59);
+    round(belt,brass,0,mid-.13,.332,.127,.096,.039);
+    for(const sign of [-1,1])round(variant(9,0,trunk),brass,sign*.08,mid+.173,.309,.021,.219,.021).rotation.z=-sign*.73;
+    round(variant(9,0,trunk),this.trim[2],0,mid+.09,.338,.12,.14,.045);
     this.aura.rotation.x=Math.PI/2;this.aura.position.y=mid-.38;
     this.aura.visible=false;trunk.add(this.aura);
     const court=variant(1,3,trunk);
@@ -277,8 +304,17 @@ export class Appearance {
     }
   }
 
+  private look?:Wardrobe;
+  private locks=new T.Group();
   wear(state:Wardrobe){
-    this.hair.value.fromArray([[1,1,1],[.38,.4,.46],[4.8,4.1,2.5],[3,1.65,.95]][state.hair??0]??[1,1,1]);
+    this.look=state;this.jaw.value=state.faceShape===1?-.10:state.faceShape===0?.045:0;
+    this.locks.visible=state.hairStyle!==undefined;
+    const mat=this.locks.children[0] as T.Mesh<T.SphereGeometry,T.MeshStandardMaterial>;
+    if(mat)mat.material.color.set(["#633929","#272332","#d9ab6f"][state.hairColor??0]);
+    this.locks.children.slice(0,2).forEach(lock=>lock.scale.y=[.18,.345,.285][state.hairStyle??0]);
+    this.locks.children.forEach((m,i)=>m.visible=i<2||state.hairStyle===2);
+
+    this.hair.value.fromArray([[1,1,1],[.38,.4,.46],[4.8,4.1,2.5],[3,1.65,.95]][state.hairColor??state.hair??0]??[1,1,1]);
     this.mood=state.face??0;
     this.skin.value.fromArray(skinTones[state.skin??0]??skinTones[0]);
     const tint=(i:number)=>state.equipped[i]?samples[state.selected[i]]?.color:undefined;
@@ -294,7 +330,14 @@ export class Appearance {
     for(const shoe of this.trainers)shoe.visible=!!tint(0);
     this.upper.color.copy(this.shoes.value);
     this.cap.visible=!!tint(3);
-    this.cap.children[0].visible=this.cap.children[1].visible=samples[state.selected[3]]?.style!==3;
+    const headpiece=samples[state.selected[3]];
+    this.cap.children[0].visible=this.cap.children[1].visible=!headpiece?.theme&&headpiece?.style!==3;
+    [3,1,4].forEach((slot,i)=>{
+      const group=this.garments[i],part=tint(slot)?samples[state.selected[slot]]:undefined;
+      if(group.userData.key===part?.setId)return;
+      group.clear();group.userData.key=part?.setId;
+      if(part?.theme&&part.number)[hat,jacket,satchel][i](group,part.number,part.color);
+    });
     const style=tint(5)?samples[state.selected[5]].style:-1;
     if(style>=0&&!this.pairs.has(style))this.pairs.set(style,royal.wings(this.back,style,0));
     for(const [id,pair] of this.pairs)for(const wing of pair)wing.visible=id===style;
@@ -310,7 +353,8 @@ export class Appearance {
   }
   express(name:EmoteName|null,age:number){
     const mood=name&&age>=0?name:moods[this.mood];
-    this.face.value=mood==="neutral"||mood==="sit"?null:decal(mood);
+    const styled=this.look&&[this.look.eyes,this.look.eyeColor,this.look.mouth,this.look.faceShape].some(v=>v!==undefined);
+    this.face.value=!styled&&(mood==="neutral"||mood==="sit")?null:decal(mood,this.look);
     this.opacity.value=this.face.value?1:0;
   }
 }

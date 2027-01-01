@@ -10,9 +10,9 @@ export function clearance(x:number,z:number,cx:number,cz:number,halfWidth:number
 
 // Facades run parallel to the central avenue. Coordinates also drive collisions and NPCs.
 export const sites={
-  estate:[-27,-15],auction:[27,-15],shop:[-27,6],bank:[27,6],furniture:[-27,28]
+  estate:[-27,-15],auction:[27,-15],shop:[-27,6],bank:[27,6],furniture:[-27,28],beauty:[27,28]
 } as const;
-export const pads=[[-28,-35],[-19,-35],[-10,-35],[10,-35],[19,-35],[28,-35],[27,28]];
+export const pads=[[-28,-35],[-19,-35],[-10,-35],[10,-35],[19,-35],[28,-35]];
 export const gardenRows=[-12,1,17,30];
 export const gardenX=11;
 

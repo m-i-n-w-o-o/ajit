@@ -10,7 +10,7 @@ test("315 outfits and sorted parts",()=>{
     const detail=displayRack(w,2,i);
     assert.deepEqual([...detail.matchAll(/data-sample="(\d+)"/g)].map(m=>+m[1]),s.ids);
     const slots=s.ids.map(id=>samples[id].slot);
-    assert.deepEqual(slots,[3,1,11,0,4,7,8,9,2].filter(k=>slots.includes(k)));
+    assert.deepEqual(slots,[3,1,11,0,4,7,8,9]);
     assert(mannequin(i).equipped[1]);
   });
 });

@@ -9,6 +9,7 @@ export const sourceNames=(key:string)=>[
  ...(records.get(key)?.craftRecipe?["조합"]:[])
 ];
 export function thumbFor(key:string){
+  if(key.startsWith("i:")&&+key.slice(2)>=423)return "i-"+(377+(+key.slice(2)-423)%2)+".webp";
   const row=key.startsWith("d:")&&pieces.get(+key.slice(2));
   return (row&&row.id>=42?"d-"+row.model:key.replaceAll(":","-"))+".webp";
 }

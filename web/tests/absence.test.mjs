@@ -1,3 +1,4 @@
+import {thumbFor} from "../src/collectionBook.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync} from "node:fs";
@@ -17,5 +18,5 @@ test("duplicate and overlapping lifecycle events count once from first departure
   assert.ok(a.paused);
 });
 test("each distribution item has a packaged image",()=>{
-  for(const {key} of items)assert.ok(existsSync(new URL("../public/thumbs/"+key.replaceAll(":","-")+".webp",import.meta.url)),key);
+  for(const {key} of items)assert.ok(existsSync(new URL("../public/thumbs/"+thumbFor(key),import.meta.url)),key);
 });

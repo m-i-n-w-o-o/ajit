@@ -6,7 +6,7 @@ import {covers} from "../src/traversal.ts";
 import * as THREE from "three";
 import {plotPositions} from '../src/plots.ts';
 test("326 local/world basis, gate access and rotated obstacles",()=>{
-  const {blocks,worldBlocks,security,arm}=councilExterior();
+  const {blocks,worldBlocks,security,leafL}=councilExterior();
   assert.equal(yaw,Math.PI/4);
   blocks.forEach((b,i)=>{
     const local=civicLocal(worldBlocks[i].x,worldBlocks[i].z);
@@ -26,8 +26,8 @@ test("326 local/world basis, gate access and rotated obstacles",()=>{
     security(p.x,p.z,allowed,.5);
     assert.equal(world.blocked(cross.x,cross.z),!allowed);
     assert.equal(world.blocked(cross.x,cross.z,2),!allowed);
-    world.flying=true;assert(!world.blocked(cross.x,cross.z,2));world.flying=false;
-    assert.equal(gate.top<0,allowed);assert.equal(arm.rotation.z>1.38,allowed);
+    world.flying=true;assert(!world.blocked(cross.x,cross.z,3));world.flying=false;
+    assert.equal(gate.top<0,allowed);assert.equal(leafL.rotation.y>1.38,allowed);
   }
   for(const b of worldBlocks)for(const t of plotPositions())assert(Math.hypot(b.x-t.x,b.z-t.z)>10+Math.hypot(b.w,b.d));
   assert.doesNotMatch(src("main.ts"),/site.z\+(3\.35|4\.37|5)/);

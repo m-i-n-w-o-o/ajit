@@ -33,24 +33,10 @@ export function showProfile(host:HTMLElement,p:Person,account:Profile,money:numb
   host.querySelectorAll<HTMLButtonElement>("[data-slot]").forEach(b=>b.onclick=()=>{tip.textContent=b.title;tip.hidden=false});
   tip.onclick=()=>tip.hidden=true;
 }
-export function personalize(host:HTMLElement,w:Wardrobe,save:()=>void){
-  const form=document.createElement("div");
-  form.className="look-pickers";
-  for(const key of ["skin","face"] as const){
-    const list=key==="skin"?["살구","꿀빛","구리빛","밤색"]:faceNames;
-    const select=document.createElement("select");
-    list.forEach((name,i)=>select.add(new Option(name,String(i))));
-    select.value=String(w[key]??0);
-    if(key==="skin"){
-      const info=document.createElement("small");info.textContent="피부색은 상점의 '피부색 변경권'으로 변경할 수 있어요.";
-      select.disabled=true;host.querySelector("h3")!.after(info);
-    }
-    select.onchange=()=>{if(key==="skin")return;w[key]=+select.value;save()};
-    const label=document.createElement("label");
-    label.textContent=key==="skin"?"피부 톤":"표정";
-    label.append(select);form.append(label);
-  }
-  host.querySelector("h3")!.after(form);
+export function personalize(host:HTMLElement){
+  const info=document.createElement("small");
+  info.textContent="외모와 표정은 광장 외모상점에서 바꿀 수 있어요.";
+  host.querySelector("h3")!.after(info);
 }
 export function editName(profile:Profile,money:number,taken:(name:string)=>boolean,submit:(name:string)=>void){
   const dialog=document.createElement("dialog");

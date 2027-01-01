@@ -109,7 +109,6 @@ export class GameUI {
         <div id="panel-body"></div><footer id="pack-meter"></footer>
       </section>
 
-      <button class="interaction-hint hidden" data-panel="estate" id="interaction-hint">부동산 이용</button>
       <div id="jackpot" role="status" class="hidden"></div>
       <div id="joystick" class="stick-base" aria-label="이동 조이스틱"><div class="stick-ring"><div id="joystick-knob" class="stick-knob"></div></div><small>이동</small></div>
       <div class="action-cluster">
@@ -432,15 +431,14 @@ export class GameUI {
     this.setText("#player-name",nickname);
   }
 
-  proximity(nearEstate:boolean){
+  proximity(){
     const name=this.current;
-    if((name==="bank"||name==="shop")&&!this.handlers.canVisit(name,false))this.closePanel();
-    this.root.querySelector("#interaction-hint")!.classList.toggle("hidden",!nearEstate||!!this.current);
+    if((name==="bank"||name==="beauty"||name==="shop")&&!this.handlers.canVisit(name,false))this.closePanel();
   }
 
   openPanel(name: string): void {
     if(name==="chat"){this.closePanel();this.setChatSize(1);this.root.querySelector<HTMLInputElement>("#chat-dock-input")!.focus();return}
-    if((name==="shop"||name==="bank"||name==="estate")&&!this.handlers.canVisit(name))return;
+    if((name==="shop"||name==="bank"||name==="beauty"||name==="estate")&&!this.handlers.canVisit(name))return;
     if(name==="estate"){this.closePanel();this.handlers.onEstate();return}
     const panel = this.root.querySelector<HTMLElement>("#panel")!;
     const title = this.root.querySelector<HTMLElement>("#panel-title")!;
@@ -454,6 +452,7 @@ export class GameUI {
     const views: Record<string, { title: string; kicker: string; content: string }> = {
       bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected,this.category):""},
       bank:{kicker:"",title:"아지트 은행",content:name==="bank"?inventory(this.snapshot,true,-1,this.category):""},
+      beauty:{kicker:"라온",title:"외모상점",content:'<section id="beauty"></section>'},
       shop:{kicker:this.city+" 광장",title:"아지트 상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category,this.selected)+(this.category===1?`<section id="supplies">
         <h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div></section>`:""):""},
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
@@ -491,7 +490,7 @@ export class GameUI {
       };
       search.oninput=worn.onchange=filter;
     }
-    if(name==="shop"||name==="bag")this.handlers.onShop(body);
+    if(name==="beauty"||name==="shop"||name==="bag")this.handlers.onShop(body);
     const reportButton = body.querySelector<HTMLButtonElement>("#report-submit");
     reportButton?.addEventListener("click", () => {
       const target = body.querySelector<HTMLInputElement>("#report-target")?.value.trim() ?? "";

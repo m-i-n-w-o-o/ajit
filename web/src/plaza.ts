@@ -3,7 +3,7 @@ import {sites} from "./frontage";
 import * as T from "three";
 import {architecture,oakShell,casement} from "./joinery";
 
-export type Service="shop"|"bank"|"estate"|"auction"|"furniture";
+export type Service="shop"|"bank"|"estate"|"auction"|"furniture"|"beauty";
 export function lettering(text:string,w:number,h:number,bg:string,fg="#ffffff"){
   const canvas=document.createElement("canvas");
   canvas.width=512;canvas.height=Math.round(512*h/w);
@@ -68,7 +68,7 @@ export function gate(){
   return group;
 }
 
-export function estate(title="아지트 부동산",trim="#345f59"){
+export function estate(title="부동산",trim="#345f59"){
   const {box,finish}=architecture();
   const group=new T.Group();group.name="estate";group.position.set(sites.estate[0],.04,sites.estate[1]);
   oakShell(group,5.5,4,4,0,0);
@@ -84,7 +84,6 @@ export function estate(title="아지트 부동산",trim="#345f59"){
   }
   for(let i=-12;i<=12;i++)box(i%2?"#f8f2d7":trim,i*.44,3.05,4.55,.44,.22,1.02);
   group.add(finish());
-  const sign=lettering(title,5.3,1,trim);sign.position.set(0,3.7,4.34);
-  group.add(sign);
+
   return group;
 }

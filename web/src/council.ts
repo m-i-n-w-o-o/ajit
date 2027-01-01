@@ -191,8 +191,6 @@ export function councilExterior(){
     for(let i=0;i<7;i++)box(oak,s*10.15,.49,9-i*1.3,.13,.98,.13);
     for(const h of [.33,.75])box(oak,s*10.15,h,5.58,.12,.11,8.84);
     block(s*10.15,5.58,.14,8.96,1);
-    bench(s*2.91,0,14.90,2.3,-1);block(s*2.91,14.90,2.3,.7,1.33);
-    benches.push({...civicPoint(s*2.91,14.90),seatY:.65,facing:Math.PI+yaw});
   }
   pole("#d7ac89",0,.012,13.50,4.1,.025);
   for(const [y,r,h,c] of [[.15,1.21,.25,stone],[.29,1.09,.06,"#7cbfc1"],[.61,.19,.63,stone],[.95,.58,.15,stone],[1.05,.51,.06,"#83c6cf"]] as const)
@@ -202,7 +200,6 @@ export function councilExterior(){
   const shade=contacts();
   for(const s of sides){
     for(let i=0;i<5;i++)shade.ellipse(s*(3.8+i*1.5),0,3.9,2.7,2);
-    shade.ellipse(s*2.91,.025,14.90,1.75,.84);
     for(let j=0;j<3;j++){
       const x=s*(6.4+j*1.37),z=6.9+.57*(j%2);
       pole(walnut,x,.72,z,.12,1.44);
@@ -238,22 +235,42 @@ export function councilExterior(){
   for(const a of [-1,1])for(const b of [-1,1])box(ivory,-3+a,1.7,17+b*.98,.12,1.1,.12);
   box("#24635f",-3,2.38,17,2.55,.28,2.34);
   box("#356f69",-3,2.57,17,2.14,.17,2);
-  box("#374747",-1.52,.57,17,.3,1.14,.3);
-  const mesh=finish();mesh.add(shade.finish());mesh.name="city-council";mesh.position.set(campus.x,0,campus.z);mesh.rotation.y=yaw;
-  const arm=new T.Group();arm.position.set(-1.52,1.03,17);mesh.add(arm);
-  for(let i=0;i<10;i++){
-    const part=new T.Mesh(new T.BoxGeometry(.304,.15,.13),new T.MeshStandardMaterial({color:i%2?"#df4936":"#fff6e5"}));
-    part.position.x=(i+.5)*.304;arm.add(part);
+  for(const x of [-1.62,1.62]){
+    secure(x,17,.2,.21,3);
+    box(stone,x,1.4,17,.4,2.8,.42);
+    for(const y of [.18,2.56,2.8])box(ivory,x,y,17,.56,.18,.56);
+    box(gold,x,2.96,17,.25,.2,.25);
   }
-  const gate=secure(0,17,1.6,.12,1.18);
+  const mesh=finish();mesh.add(shade.finish());mesh.name="city-council";mesh.position.set(campus.x,0,campus.z);mesh.rotation.y=yaw;
+  function leaf(side:number){
+    const g=new T.Group(),iron="#253b40";
+    g.position.set(side*1.42,0,17);mesh.add(g);
+    const part=craft();
+    for(const y of [.16,.46,1.14,1.42,2.07])part.box(iron,-side*.71,y,0,1.42,.078,.105);
+    for(let i=0;i<9;i++){
+      const x=(i+.5)*1.42/9,h=2.28+.37*Math.sin(x*1.1);
+      part.box(iron,-side*x,h/2,0,i===8?.09:.046,h,.08);
+      part.pole(gold,-side*x,h+.052,0,.004,.146,.071);
+      const angle=.37*1.1*Math.cos(x*1.1);
+      part.add(new T.BoxGeometry(.182,.048,.081).rotateZ(-side*Math.atan(angle)),iron,-side*x,h-.145,0);
+      part.box(gold,-side*x,1.28,0,.08,.08,.09);
+    }
+    part.oval(gold,-side*1.254,1.28,.063,.149,.193,.045);
+    part.oval(iron,-side*1.254,1.28,.104,.103,.135,.022);
+    part.oval(gold,-side*1.254,1.28,.125,.039,.086,.018);
+    g.add(part.finish());return g;
+  }
+  const leafL=leaf(-1),leafR=leaf(1);
+  const gate=secure(0,17,1.42,.12,2.4);
   function security(x:number,z:number,allowed:boolean,dt:number){
     const p=civicLocal(x,z),near=Math.abs(p.x)<3&&Math.abs(p.z-checkpointZ)<5;
     const open=allowed&&near;
-    arm.rotation.z=T.MathUtils.clamp(arm.rotation.z+(open?1:-1)*dt*4,0,Math.PI/2);
-    gate.top=open&&arm.rotation.z>1.38?-10:1.18;
+    leafL.rotation.y=T.MathUtils.clamp(leafL.rotation.y+(open?1:-1)*dt*4,0,1.82);
+    leafR.rotation.y=-leafL.rotation.y;
+    gate.top=open&&leafL.rotation.y>1.74?-10:2.4;
     return near&&!allowed;
   }
-  return {mesh,blocks,worldBlocks,benches,security,arm};
+  return {mesh,blocks,worldBlocks,benches,security,leafL,leafR};
 }
 
 export type Seat=Bench&{kind:"chair"|"delegate"};

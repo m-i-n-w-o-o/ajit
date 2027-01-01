@@ -304,11 +304,15 @@ export class ChibiCharacter {
 }
 
 // Standalone NPCs use a ground-level origin, independent of the player rig.
-export async function attendant(shop: boolean) {
-  const doll = new ChibiCharacter("female");
-  await doll.ready;
-  doll.hoe.visible=false;
-  const accent = shop ? "#386044" : "#29394e";
+import {merchants} from "./merchants";
+export async function attendant(service:keyof typeof merchants){
+  const [gender,skin,hair,face,accent,prop]=merchants[service];
+  const doll=new ChibiCharacter(gender);await doll.ready;
+  const state=wardrobe();
+  Object.assign(state,{hair,skin,face,hairStyle:[1,0,2,0,0,1][Object.keys(merchants).indexOf(service)],basic:1});
+  state.equipped[2]=false;
+  if(service==="estate"){state.selected[10]=376;state.equipped[10]=true}
+  doll.wear(state);
   function piece(color: string, x: number, y: number, z: number, w: number, h: number, d: number) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color, roughness: .82 }));
     mesh.position.set(x, y, z);
@@ -317,17 +321,27 @@ export async function attendant(shop: boolean) {
     doll.accessory.add(mesh);
     return mesh;
   }
-  if (shop) {
-    piece(accent, 0, 1.94, 0.02, .64, .31, .6);
-    piece(accent, 0, 1.98, .43, .5, .06, .34);
-    piece("#edc277", 0, 2.05, .53, .07, .07, .024);
-    piece(accent, 0, .72, .33, .31, .34, .15);
-    piece("#e3b877", 0, .68, .43, .14, .085, .02);
-  } else {
-    for (const side of [-1, 1]) piece(accent, side * .145, .78, .30, .145, .28, .135).rotation.z = -side * .18;
-    piece("#a43138", 0, .85, .42, .048, .15, .028);
-    piece("#bf4540", 0, .975, .415, .066, .05, .04);
-    piece("#e1c277", .155, .86, .43, .062, .025, .014);
+  const cream="#fff1cc",brass="#dda648";
+  piece(accent,0,.79,.04,.337,.31,.31);
+  for(const side of [-1,1])piece(cream,side*.11,.96,.28,.12,.047,.06).rotation.z=side*.6;
+  if(prop==="basket"||prop==="mallet"){
+    const hat=prop==="basket"?cream:accent;
+    piece(hat,0,1.98,0,.56,.235,.55);
+    piece(hat,0,1.91,.36,.43,.042,.31);
+    piece("#754428",0,.68,.343,.16,.09,.018);
+  }else if(prop==="gavel")piece("#422b27",0,1.16,.33,.31,.122,.09);
+  else piece(accent,0,.9,.356,.043,.117,.03);
+  if(prop==="basket")piece("#d39b62",-.45,.61,.28,.194,.16,.16);
+  if(prop==="deed")piece(cream,-.42,.71,.32,.155,.21,.035).rotation.z=-.25;
+  if(prop==="mirror"||prop==="key"){
+    piece(brass,.46,.71,.33,.024,.19,.024);
+    piece(brass,.46,.94,.33,.135,.157,.03);
+    piece(prop==="key"?accent:"#bde0ee",.46,.94,.357,.105,.127,.012);
+    if(prop==="key")piece(brass,.51,.57,.33,.061,.025,.024);
+  }
+  if(prop==="gavel"||prop==="mallet"){
+    piece("#754428",.45,.72,.31,.033,.23,.034);
+    piece(prop==="gavel"?brass:"#ac6337",.45,.93,.31,.186,.1,.092);
   }
   return doll;
 }

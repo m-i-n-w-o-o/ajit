@@ -69,3 +69,7 @@ export class RaceClock {
     return distance;
   }
 }
+
+export function guideAssist(days:number){
+  return days<=0?0:days<1?.1*days:days<7?.1+.15*(days-1)/6:.25+.2*Math.min(1,(days-7)/23);
+}

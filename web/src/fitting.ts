@@ -89,7 +89,7 @@ export class FittingRoom {
       let generated=0;
       for(const image of host.querySelectorAll<HTMLImageElement>("img[data-ready]:not([src])")){
         const id=Number(image.dataset.thumb);
-        if(samples[id]?.slot===11){image.src=import.meta.env.BASE_URL+"thumbs/i-"+id+".webp";continue}
+        if(samples[id]?.slot===11){image.src=import.meta.env.BASE_URL+"thumbs/i-"+(id>=423?377+(id-423)%2:id)+".webp";continue}
         if(!this.cache.has(id)){
           if(generated++>=3){this.drawing=true;requestAnimationFrame(next);return}
           this.cache.set(id,this.thumbnail(id));

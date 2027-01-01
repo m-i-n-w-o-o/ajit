@@ -40,7 +40,9 @@ test("294–297 fees, legacy passes, unique plots and front normals",()=>{
   for(const p of lots){
     const {x,z,yaw}=signPose(p);
     assert(Math.abs((-x*Math.sin(yaw)-z*Math.cos(yaw))/Math.hypot(x,z)-1)<1e-12);
-    assert(Math.max(Math.abs(x-p.x),Math.abs(z-p.z))>7);
+    assert(Math.abs(Math.hypot(x-p.x,z-p.z)-5.9)<1e-8);
+    const built=signPose(p,{hx:7,hz:7});
+    assert(Math.max(Math.abs(built.x-p.x),Math.abs(built.z-p.z))>7);
   }
 });
 test("298–299 loans never authorize unlicensed field use",()=>{

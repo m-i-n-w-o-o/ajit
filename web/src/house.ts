@@ -39,6 +39,15 @@ function roofFrame(group:T.Group,x:number,y:number,z:number,nx:number,nz:number)
   leaf.rotation.y=.08;
   box(frame,"#edbd65",.16,.11,.12,.8,1.06,-.76);
 }
+export function houseFootprint(cells:number[]){
+  let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
+  for(const id of cells){
+    const {x,z}=center(id);
+    l=Math.min(l,x);r=Math.max(r,x);b=Math.min(b,z);t=Math.max(t,z);
+  }
+  const half=(span:number)=>Math.max(3.5,Math.min(10,span/Math.SQRT2));
+  return {hx:half(r-l+DX),hz:half(t-b+DZ)};
+}
 export class House {
   readonly shell=new T.Group();
   readonly sign=new T.Group();
@@ -75,14 +84,7 @@ export class House {
   halfX=10
   halfZ=10
   resize(cells:number[]){
-    let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
-    for(const id of cells){
-      const {x,z}=center(id);
-      l=Math.min(l,x);r=Math.max(r,x);b=Math.min(b,z);t=Math.max(t,z);
-    }
-    const half=(span:number)=>Math.max(3.5,Math.min(10,span/Math.SQRT2));
-    this.halfX=half(r-l+DX);this.halfZ=half(t-b+DZ);
-
+    const {hx,hz}=houseFootprint(cells);this.halfX=hx;this.halfZ=hz;
   }
   get stairHalf(){return Math.min(this.halfX,this.halfZ)}
   private roof=new T.Group();

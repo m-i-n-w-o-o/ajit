@@ -12,6 +12,9 @@ export function readBag(row:{bag_stage?:number;bag_small?:boolean;bag_large?:boo
   return {stage:Number.isInteger(stage)&&stage>=0&&stage<=prices.length?stage:0,
     small:row.bag_small===true,large:row.bag_large===true};
 }
+export function rubyRoom(b:Bag){
+  return 60-Math.min(60,10*(b.rubySteps??0)+(b.small?20:0)+(b.large?40:0));
+}
 export function capacity(b:Bag){
   return 30+10*b.stage+Math.min(60,10*(b.rubySteps??0)+packs.reduce((sum,p)=>sum+(b[p.key]?p.slots:0),0));
 }

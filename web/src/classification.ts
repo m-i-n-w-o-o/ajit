@@ -60,6 +60,22 @@ for(const row of records.values()){
   if(row.key.startsWith("b:"))row.price=[14000,32000,38000,58000,68000][Number(row.key.slice(2))-1];
   if(isGrant(row.key)||!row.price||row.grade==="기본")row.sources={...row.sources,shop:false};
 }
+// Stable legacy IDs, including the independent trousers and mining tools.
+for(let index=0;index<40;index++){
+  const number=1+Math.floor(index/2),base=55+index*8;
+  const pants=index<12?423+index:index<28?377+index-12:435+index-28;
+  const top=records.get("i:"+(base+1))!,key="i:"+pants;
+  records.set(key,{...top,key,name:top.name.split("의 ")[0]+"의 바지 "+(index%2?"(여)":"(남)"),
+    category:"하의",tab:tabs[3],note:"세트#"+number,option:"독립 하의",sources:{...top.sources,shop:number<=14,box:number>=15&&number<=19}});
+  const tool=records.get("i:"+(base+2))!;
+  tool.setBonus=0;tool.note="독립 도구";
+  // Keep the third box playable when legacy trousers move into outfits.
+  if(number>=7&&number<=14){
+    tool.price=35000;tool.obtain="+3 행운상자";tool.sources={...tool.sources,shop:false,box:true};
+  }
+  const ids=[base+3,base+1,pants,base,base+4,base+5,base+6,base+7];
+  ids.forEach((id,i)=>records.get("i:"+id)!.price=4*number*[900,1200,1000,800,850,400,500,450][i]);
+}
 export const gmOnly=(key:string)=>records.get(key)?.grade==="운영자(GM)";
 const score:Readonly<Record<string,number>>={"기본":0,"5등급":1,"4등급":2,"3등급":3,"2등급":4,"1등급":5,"S급":7,"운영자(GM)":0};
 export const points=(grade:string)=>Object.hasOwn(score,grade)?score[grade]:0;

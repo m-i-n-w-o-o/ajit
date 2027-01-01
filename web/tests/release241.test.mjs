@@ -18,9 +18,9 @@ test("updates compare source builds separately from dotted native minimums",()=>
   for(const iosMin of ["1","28.10","29.1","29.1.0"])assert.equal(updateKey(current,{...current,minimumBuild:{ios:iosMin}},ios),"");
   assert.ok(updateKey(current,{...current,build:undefined,minimumBuild:{ios:"29.10"}},ios));
 });
-test("423 unique shop names preserve all theme and gender pairs",()=>{
+test("447 unique shop names preserve all theme and gender pairs",()=>{
   const labels=samples.map((_,id)=>shopName(id));
-  assert.equal(labels.length,423);assert.equal(new Set(labels).size,labels.length);
+  assert.equal(labels.length,447);assert.equal(new Set(labels).size,labels.length);
   for(const set of sets)for(const id of set.ids){
     assert(labels[id].startsWith(set.theme+" "));
     assert(labels[id].endsWith(set.gender==="male"?"(남)":"(여)"));

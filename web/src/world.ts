@@ -1,6 +1,6 @@
 import {architecture} from "./joinery";
 import {rails} from "./roofGuard";
-import {plotPositions,signPose} from "./plots";
+import {plotPositions,signPose,signPosts,type Footprint} from "./plots";
 import {audience,loopView,trees,tires,fences,checkpoint} from "./grounds";
 import {grounds} from "./groundsMesh";
 import {councilExterior,campus as site,civicLocal,civicPoint,yaw} from "./council";
@@ -17,7 +17,8 @@ import {gate,estate,lettering,type Service} from "./plaza";
 import {showhomes} from "./showhomes";
 import {syncLots} from "./lots";
 import {snapped,legacyCells,mortar,appendBrick} from "./grid";
-import {House} from "./house";
+import {House,houseFootprint} from "./house";
+import {shopSign} from "./shopSign";
 import {attendant,type ChibiCharacter} from "./character";
 import {loadModel} from "./assets";
 import {goods,bricks} from "./economy";
@@ -93,7 +94,7 @@ export class AjitWorld {
   }
 
   // Minimum translation along the contact normal leaves tangential motion intact.
-  slide(p:THREE.Vector3,dx:number,dz:number){
+  slide(p:THREE.Vector3,dx:number,dz:number,obstacles=this.obstacles){
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
     for(let i=0;i<steps;i++){
       p.x+=dx/steps;p.z+=dz/steps;
@@ -101,7 +102,7 @@ export class AjitWorld {
         p.x=THREE.MathUtils.clamp(p.x,-this.limit,this.limit);
         p.z=THREE.MathUtils.clamp(p.z,-this.limit,this.limit);
         let pushed=false;
-        for(const b of this.obstacles){
+        for(const b of obstacles){
           if(passable(b,b.security&&!this.flying?0:b.step?p.y+.26:p.y)||(b.node&&!b.node.visible))continue;
           const local=b.yaw?rotate(p.x-b.x,p.z-b.z,-b.yaw):null;
           const x=local?.x??p.x-b.x,z=local?.z??p.z-b.z;
@@ -120,7 +121,7 @@ export class AjitWorld {
         }
         if(!pushed)break;
       }
-      if(this.blocked(p.x,p.z,p.y))p.copy(this.safePosition(p.x,p.z,p.y));
+      if(obstacles===this.obstacles&&this.blocked(p.x,p.z,p.y))p.copy(this.safePosition(p.x,p.z,p.y));
     }
   }
 
@@ -164,7 +165,13 @@ export class AjitWorld {
     return this.obstacles.some(b=>b.level===32&&b.bottom!==undefined&&Math.abs(b.bottom-y)<.01&&
       Math.abs(x-b.x)<=b.w&&Math.abs(z-b.z)<=b.d);
   }
-  ropeRoute(p:Point){return routeToEdge(this.surfaces,p,this)}
+  ropeAllowed(p:Point){
+    return Math.hypot(Math.abs(p.x)-109.8,Math.abs(p.z)-27)<=3.5||
+      this.miningNodes.some(n=>Math.hypot(n.position.x-p.x,n.position.z-p.z)<=9);
+  }
+  ropeRoute(p:Point){
+    if(this.ropeAllowed(p))return routeToEdge(this.surfaces.filter(s=>!s.roof&&s.r),p,this);
+  }
 
   nearestBench(position:THREE.Vector3,maxDistance=2.35):Bench|null{
 
@@ -178,7 +185,7 @@ export class AjitWorld {
   }
 
   security!:ReturnType<typeof councilExterior>["security"];
-  constructor(readonly scene: THREE.Scene) {
+  constructor(readonly scene: THREE.Scene,private renderer?:THREE.WebGLRenderer) {
     this.buildTerrain();
     this.buildRoadsAndPlaza();
     this.buildFacilities();
@@ -474,7 +481,7 @@ export class AjitWorld {
     fixture(.21,.34,.23,1.96,1.51,-2,"#383838");
 
     this.scene.add(group);
-    const green=isShop?"#637d5c":"#456d71";
+    const green=isShop?"#b95f41":"#456d71";
     oakShell(shell,7.5,5.5,3.8,.22,2.5);
     for(const s of [-1,1]){
       const window=casement(4.08,1.78);window.position.set(s*4.96,.78,5.51);shell.add(window);
@@ -484,21 +491,20 @@ export class AjitWorld {
     fixture(16.1,.34,13,0,4.51,-.12,green);
     fixture(15.45,.27,12.35,0,4.815,-.12,"#9cad79");
     for(let i=0;i<31;i++)fixture(.17,.028,12.24,i*.5-7.5,4.966,-.12,green);
-    const sign=lettering(label,4.45,1.1,"#40593d");sign.position.set(0,3.46,5.96);shell.add(sign);
+    group.add(shopSign(isShop?"shop":"bank",this.renderer));
     const ramp=new THREE.Mesh(new THREE.BoxGeometry(5,.12,1.03),this.mat("#d7caba"));
     ramp.position.set(0,.07,6.49);ramp.rotation.x=Math.atan(.18);group.add(ramp);
     shell.traverse(m=>{if(m instanceof THREE.Mesh)this.fadeables.push(m)});
-    void attendant(isShop).then(character=>{
+    void attendant(isShop?"shop":"bank").then(character=>{
       const npc=character.root;
       const p=group.localToWorld(new THREE.Vector3(isShop?-1.65:1.65,0,7.95));
       npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=group.rotation.y;
       this.scene.add(npc);
-      const badge=this.makeLabel(isShop?"보람":"윤슬");badge.position.y=2.52;npc.add(badge);
+      const badge=this.makeLabel(isShop?"보람":"윤슬");badge.name="merchant";badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:isShop?"shop":"bank",npc,character});
       this.round(npc.position.x,npc.position.z,.42,npc,2.1);
     });
     if(isShop)return;
-    const labelSprite=this.makeLabel(label,false);group.add(labelSprite);
     const targetHeight=4.4;
     void loadModel("bank_plaza").then(model=>{
       if(!model)return;
@@ -542,8 +548,6 @@ export class AjitWorld {
         o.castShadow = true; o.receiveShadow = true;
         this.fadeables.push(o);
       });
-      labelSprite.position.set(0,5.65,2.2);
-      labelSprite.scale.set(2.5, 1.06, 1);
       const counterLocalX=0,counterLocalZ=5.35,counterY=.42;
       // Counter meshes are children of the facility group, so they take local coordinates.
       const counterBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.8, 0.66), this.mat(isShop ? "#9c6238" : "#5b6e74"));
@@ -582,6 +586,18 @@ export class AjitWorld {
     }
   }
 
+  clerkDistance(service:Service,p:THREE.Vector3){
+    const npc=this.staff.find(s=>s.service===service)?.npc;
+    return npc?Math.hypot(npc.position.x-p.x,npc.position.z-p.z):Infinity;
+  }
+  highlight(p:THREE.Vector3){
+    for(const {npc,service} of this.staff){
+      const label=npc.getObjectByName("merchant");
+      if(!label)continue;
+      label.userData.base??=label.scale.clone();
+      label.scale.copy(label.userData.base).multiplyScalar(this.clerkDistance(service,p)<=7?1.12:1);
+    }
+  }
   distance(service:Service,p:THREE.Vector3){
     if(p.y>2.5)return Infinity;
     const {x,z}=this.facilities.get(service)!.position;
@@ -616,26 +632,27 @@ export class AjitWorld {
       for(let k=0;k<9;k++)this.addRectSurface(0,-24,(w+3-k*1.04)/2,4-k*.44,y+2.30+.14*k);
       this.addRectSurface(0,-24,(w-4)/2,.215,y+3.55);
     }
-    this.officeRoof(office);
-    void attendant(false).then(character=>{
+    this.officeRoof(office);office.add(shopSign("estate",this.renderer));
+    void attendant("estate").then(character=>{
       const npc=character.root;
       npc.name="estate-agent";
       const p=office.localToWorld(new THREE.Vector3(1.5,0,5.5));npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=office.rotation.y;
-      const badge=this.makeLabel("다온");badge.position.y=2.52;npc.add(badge);
+      const badge=this.makeLabel("다온");badge.name="merchant";badge.position.y=2.52;npc.add(badge);
       this.staff.push({service:"estate",npc,character});this.scene.add(npc);
       this.round(npc.position.x,npc.position.z,.42,npc,2.1);
     });
     this.addFacility("resource-shop-open", ...sites.shop, "#ad8968", "상점");
     this.addFacility("plaza-bank-open", ...sites.bank, "#779186", "은행");
     for(const [service,title,name,x,z,paint] of [
-      ["auction","경매장","이든",...sites.auction,"#685675"],["furniture","나무결 가구","소담",...sites.furniture,"#995c3b"]
+      ["auction","경매장","이든",...sites.auction,"#685675"],["furniture","가구점","소담",...sites.furniture,"#995c3b"],
+      ["beauty","외모상점","라온",...sites.beauty,"#98688F"]
     ] as const){
       const shop=estate(title,paint);shop.position.set(x,.04,z);shop.name=service;
-      this.facilities.set(service,shop);this.scene.add(shop);this.officeRoof(shop);
+      this.facilities.set(service,shop);this.scene.add(shop);this.officeRoof(shop);shop.add(shopSign(service,this.renderer));
       shop.traverse(m=>{if(m instanceof THREE.Mesh)this.fadeables.push(m)});
-      void attendant(true).then(character=>{
+      void attendant(service).then(character=>{
         const npc=character.root;const p=shop.localToWorld(new THREE.Vector3(0,0,5.5));npc.position.copy(this.safePosition(p.x,p.z,0));npc.rotation.y=shop.rotation.y;
-        const badge=this.makeLabel(name);badge.position.y=2.52;npc.add(badge);
+        const badge=this.makeLabel(name);badge.name="merchant";badge.position.y=2.52;npc.add(badge);
         this.staff.push({service,npc,character});this.scene.add(npc);this.round(npc.position.x,npc.position.z,.42,npc,2.1);
       });
     }
@@ -681,10 +698,8 @@ export class AjitWorld {
       board.userData.surface.yaw=yaw;
       board.userData.block=this.obstacles.at(-1);
       board.userData.block.yaw=yaw;
-      for(const dx of [-.58,.58]){
-        const post=this.addBox("plot-post",0,0,0,.13,1.6,.14,"#845e44");
-        board.add(post);post.position.set(dx,-.45,0);
-      }
+      board.userData.posts=signPosts(1).map(({width,height})=>this.addBox("plot-post",0,0,0,width,height,.14,"#845e44"));
+      this.moveSign(plot,1);
       this.addRectSurface(plot.x,plot.z,PLOT_SIZE/2,PLOT_SIZE/2,.13);
       for(const sign of [-1,1]){
         this.addRectSurface(plot.x+sign*7,plot.z,.11,7.1,.28);
@@ -955,7 +970,22 @@ export class AjitWorld {
     for(let i=this.obstacles.length-1;i>=0;i--)if(this.obstacles[i].lot)this.obstacles.splice(i,1);
     syncLots(this.lots,this.plots,f,this.brickMeshes,b=>this.obstacles.push({...b,lot:true}),this.connection);
   }
-  paintPlot(plot:Plot,name:string,tier=0){
+  private moveSign(plot:Plot,scale:number,footprint?:Footprint){
+    const board=this.plotSigns[plot.number-1],{x,z,yaw}=signPose(plot,footprint);
+    board.position.set(x,1.26,z);board.rotation.y=yaw;board.scale.x=scale;
+    Object.assign(board.userData.block,{x,z,yaw,w:.76*scale});
+    Object.assign(board.userData.surface,{x,z,yaw,hx:.76*scale,hz:.09});
+    signPosts(scale).forEach((post,i)=>{
+      const mesh=board.userData.posts[i],offset=rotate(post.x,post.z,yaw);
+      const px=x+offset.x,pz=z+offset.z;
+      const rim=Math.abs(Math.max(Math.abs(px-plot.x),Math.abs(pz-plot.z))-7)<.23;
+      const base=rim?.28:0;
+      mesh.scale.y=(post.height-base)/post.height;
+      mesh.position.set(px,(post.height+base)/2,pz);mesh.rotation.y=yaw;
+    });
+  }
+  paintPlot(plot:Plot,name:string,tier=0,cells:number[]=[]){
+    this.moveSign(plot,name?2:1,cells.length?houseFootprint(cells):undefined);
     const pad=this.plotMeshes.get(plot.id)!;
     if(pad.userData.owner===name&&pad.userData.tier===tier)return;
     pad.userData.tier=tier;
@@ -965,7 +995,7 @@ export class AjitWorld {
     const oldMat=board.material as THREE.MeshBasicMaterial;
     oldMat.map?.dispose();oldMat.dispose();
     board.material=(board.children[0] as THREE.Mesh).material=face.material;
-    board.userData.text=board.children[0].userData.text=name||String(plot.number);face.geometry.dispose();board.scale.x=name?2:1;board.userData.block.w=board.userData.surface.hx=.76*board.scale.x;
+    board.userData.text=board.children[0].userData.text=name||String(plot.number);face.geometry.dispose();
     (pad.material as THREE.MeshStandardMaterial).color.set(name?"#74b69c":"#c59e6c");
     const old=pad.getObjectByName("family-name") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>|undefined;
     if(old){
@@ -1050,6 +1080,7 @@ export class AjitWorld {
       for(const mesh of this.brickMeshes.values())mesh.position.set(plot.x,0,plot.z);
     }
     this.house.update(plot,wall.length,label,cells);
+    this.moveSign(plot,this.plotSigns[plot.number-1].scale.x,cells.length?houseFootprint(cells):undefined);
     const samePrefix=this.cells.every((id,i)=>id===cells[i]);
     if(this.wall===wall&&samePrefix&&this.cells.length===cells.length)return;
     // Rebuild only on undo/replace. Ordinary placement appends one instance.

@@ -2,12 +2,12 @@ import {bikes,yardWall} from "./grounds";
 import {barrier} from "./groundsMesh";
 import {courseOverview} from "./courseOverview";
 import {Vehicle} from "./vehicle";
-import {raceTime,veteranBuff} from "./circuit";
+import {raceTime,guideAssist,veteranBuff} from "./circuit";
 import {confirmChoice} from "./input";
 import {isAdmin} from "./wardrobe";
 import {display,matrix} from "./board";
 import {unavailable} from "./compatibility";
-import {practical,practicalLength,practicalStep,practicalLine,coneStations,taskAt,exams,tasks,license,stunt,at,point,ribbon,guard,stripe,deck,surface,trestles,steer,examLength,runIn,lead,half,thickness,type V,type Frame,type Section} from "./tracks";
+import {practical,practicalLength,examContact,guideTarget,practicalLine,coneStations,taskAt,exams,tasks,license,stunt,at,point,ribbon,guard,stripe,deck,surface,trestles,steer,examLength,runIn,lead,half,thickness,type V,type Frame,type Section} from "./tracks";
 import {available,db,remote,rpc} from "./online";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
@@ -231,7 +231,7 @@ function buildYard(scene:T.Scene,model=false){
     if(id>=1&&id<=6)sign(exams[id],section[0],id===4?-3:2.35);
     if(id===3)continue;
     for(let s=start+1.35;s<end-.5;s+=id===4?2.25:3.6){
-      const lane=(d:number)=>id===4?.64*Math.sin((d-start)*Math.PI/4.5-Math.PI/2):0;
+      const lane=(d:number)=>id===4?.64*Math.sin((d-start)*Math.PI/5.5-Math.PI/2):0;
       const paint=[[-.38,-.09],[0,-.09],[0,-.23],[.39,0],[0,.23],[0,.09],[-.38,.09]];
       const g=new T.BufferGeometry().setFromPoints(paint.map(([d,a])=>vec(point(at(frames,s+d),lane(s+d)+a,.014))));
       g.setIndex([0,1,5,0,5,6,2,3,4]);g.computeVertexNormals();add(model?yellow:white,g);
@@ -268,6 +268,20 @@ function buildYard(scene:T.Scene,model=false){
 export class Circuit{
   private yard:T.Group;
   private practice=false;
+  get stuntRide(){return this.active===1}
+  get yardOrigin(){return this.yard.position}
+  readonly yardSolids=[...yardWall,bikes[1],{x:-4,z:-.9,w:1.05,d:.95}];
+  get examControls(){
+    if(!this.official)return;
+    const since=this.h.duo()?this.h.veteran():undefined;
+    const assist=since?guideAssist((Date.now()-since)/86400000):0;
+    return {bike:BIKES[this.style-1],speed:this.speed,boost:veteranBuff(since),guide:{target:guideTarget(this.t,this.x),assist}};
+  }
+  private showHint(on:boolean){
+    this.hint.classList.toggle("race-hint-on",on);
+    this.hint.setAttribute("aria-hidden",String(!on));
+    this.hint.tabIndex=on?0:-1;
+  }
   private get official(){return this.active===0}
   private get route(){return this.active?stunt:practical}
 
@@ -288,7 +302,7 @@ export class Circuit{
     if(remote.active){this.scope+=remote.id+".";void this.scores()}
     this.yard=buildYard(scene);buildYard(scene,true);
     this.boards=arenas.map((_,i)=>build(scene,i));
-    this.hint.id="race-hint";this.hint.hidden=true;document.body.append(this.hint);
+    this.hint.id="race-hint";this.showHint(false);document.body.append(this.hint);
     scene.add(this.stars);this.stars.visible=false;
     for(let j=0;j<5;j++){
       const shape=new T.Shape();
@@ -412,23 +426,31 @@ export class Circuit{
     }
     this.practice=practice;this.active=i;this.yard.visible=this.official;this.started=Date.now();this.style=vehicle.style;
     this.duo=!!i&&this.h.duo();this.t=this.speed=this.x=this.hits=this.recover=0;this.touching=false;
-    this.h.enter(this.style);this.hint.hidden=false;
-    this.hint.textContent=raceTime(!!i)/1000+"초 · 기권";orient(this.player.root,this.route[0]);
+    this.h.enter(this.style);this.showHint(true);this.player.root.visible=!i;
+    this.hint.textContent=raceTime(!!i)/1000+"초 · 기권";
+    if(i)orient(this.player.root,this.route[0]);
+    else{
+      // Quaternion -> XYZ Euler at a half-turn reports yaw 0 with X/Z flips.
+      // driveBike consumes the actual heading in rotation.y.
+      const t=practical[0].t;
+      this.player.root.rotation.set(0,Math.atan2(t.x,t.z),0);
+    }
     this.hint.onclick=()=>this.end(false,"기권");
   }
   poll(p:T.Vector3){
     const now=Date.now();if(this.running||now-this.last<350)return;
-    this.last=now;this.hint.hidden=true;
+    this.last=now;let shown=false;
     for(const [i,a] of arenas.entries()){
       const b=this.read(i),prev=JSON.stringify(b);tick(b,now,!!i);
       if(!remote.active&&b.prize[this.h.id]){const prize=b.prize[this.h.id];delete b.prize[this.h.id];this.h.pay(prize);this.h.tell("주간 상금 "+prize.toLocaleString()+"원")}
       if(prev!==JSON.stringify(b))this.store(i,b);else this.boards[i].paint(b);
       const turn=b.turn&&b.queue[0]?.id===this.h.id;
-      if(turn||this.hint.hidden&&Math.hypot(p.x-a.x,p.z-a.z)<11){
-        this.hint.hidden=false;this.hint.textContent=turn?a.name+" · 입장 "+Math.ceil((b.turn-now)/1000)+"초":a.name+" · 접수";
+      if(turn||!shown&&Math.hypot(p.x-a.x,p.z-a.z)<11){
+        shown=true;this.hint.textContent=turn?a.name+" · 입장 "+Math.ceil((b.turn-now)/1000)+"초":a.name+" · 접수";
         this.hint.onclick=()=>turn?this.join(i):this.show(i);
       }
     }
+    this.showHint(shown);
   }
   private end(win:boolean,reason:string){
     const i=this.active;if(i<0)return;
@@ -445,10 +467,10 @@ export class Circuit{
       }
       this.store(i,b);
     }
-    this.yard.visible=false;this.stars.visible=false;this.active=-1;this.style=1;this.hint.hidden=true;
+    this.yard.visible=false;this.stars.visible=false;this.active=-1;this.player.root.visible=true;this.style=1;this.showHint(false);
     this.player.root.quaternion.identity();this.h.exit(arenas[i].x,93);this.h.tell(reason);
   }
-  update(p:T.Vector3,input:InputFrame,dt:number){
+  update(p:T.Vector3,input:InputFrame,dt:number,examSpeed=0){
     const i=this.active,now=Date.now(),ms=now-this.started;
     const gas=-input.moveZ,bike=BIKES[this.style-1];
     this.duo&&=this.h.duo();
@@ -466,11 +488,10 @@ export class Circuit{
       if(!this.t)this.speed=Math.max(0,this.speed);
       this.x+=input.moveX*dt*4;
     }else{
-      const boost=this.h.duo()?veteranBuff(this.h.veteran()):0;
-      if(boost)this.hint.textContent+=" · 동승 +"+Math.round(boost*100)+"%";
-      const v=T.MathUtils.clamp(this.speed+dt*(gas?gas*4*(1+boost):-this.speed*6),0,6.5*(1+boost));
-      const next=practicalStep(this.t,this.x,this.touching,v,input.moveX*(1-boost*.45),dt);
-      this.t=next.s;this.x=next.x;this.speed=next.speed;this.touching=next.contact;
+      const {boost,guide}=this.examControls!;
+      if(guide.assist)this.hint.textContent+=" · 동승 +"+Math.round(boost*100)+"% · 가이드";
+      const next=examContact(this.t,p.x-this.yard.position.x,p.z-this.yard.position.z,this.touching);
+      this.t=next.s;this.x=next.x;this.speed=examSpeed*(next.hit?.5:1);this.touching=next.contact;
       if(next.hit){
         this.hits++;
         this.h.tell(next.obstacle?"콘 접촉 또는 진로 미전환":"검지선 접촉");
@@ -480,7 +501,7 @@ export class Circuit{
     this.record();
     const f=at(this.route,this.t);
     p.copy(point(f,this.x)).add(this.official?this.yard.position:this.boards[i].board.parent!.position);
-    orient(this.player.root,f);
+    if(i)orient(this.player.root,f);
     if(i&&fell(this.x)){this.recover=now+1800+p.y*100;this.player.mount(undefined);return 0}
     if(this.hits>=3)this.end(false,"경계선 3회 · 탈락");
     else if(this.official&&this.t>=practicalLength&&this.speed>.15)this.hint.textContent="가속을 놓아 급정거하세요 · "+Math.ceil((75000-ms)/1000)+"초";
@@ -489,9 +510,7 @@ export class Circuit{
   }
   camera(c:T.PerspectiveCamera,p:T.Vector3){
     const f=at(this.route,this.t);
-    const eye=this.active?new T.Vector3(14,5,5):new T.Vector3(0,7,0).addScaledVector(vec(f.t),-4);
-    c.position.copy(p).add(eye);
-    const z=eye.normalize(),x=new T.Vector3(z.z,0,-z.x).normalize();
-    c.quaternion.setFromRotationMatrix(basis(x,z.clone().cross(x),z));c.updateMatrixWorld();
+    c.position.copy(p).addScaledVector(vec(f.n),1.25).addScaledVector(vec(f.t),.1);
+    c.up.copy(vec(f.n));c.lookAt(c.position.clone().add(vec(f.t)));c.updateMatrixWorld();
   }
 }

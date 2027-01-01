@@ -14,7 +14,7 @@ const colors=["민트","코랄","블루"];
 const options=["이속","추가 드롭","채굴 속도","추가 드롭","가방"];
 // Keep the original fifteen IDs aligned with their slot and colour.
 type Item={name:string;price:number;style:number;color:string;option:string;slot:number;bonus:number;
-  setId?:string;gender:"male"|"female"|"unisex";number?:number};
+  theme?:number;part?:string;setId?:string;gender:"male"|"female"|"unisex";number?:number};
 export const samples:Item[]=Array.from({length:45},(_,id)=>{
   const slot=Math.floor(id%15/3),color=id%3,style=Math.floor(id/15);
   const bonus=[[5,10,15],[4,8,12],[15,35,60],[2,5,8],[3,6,10]][slot][style];
@@ -41,16 +41,14 @@ samples.push(
 // Preserve the original indices for saved equipment. Wings and mounts are extras.
 export const wingIds=samples.flatMap((item,id)=>item.slot===5&&item.style!==3?[id]:[]);
 export const themes=["화가","우체부","정원사","제빵사","탐험가","숲지기","항해사","음악가","천문가","도예가","발명가","기사","눈꽃 요정","달빛 무희","바다 수호자","풍운 검객","별빛 마법사","새벽 사자","노을 현자","은하 여행자"];
-const palette=["c65b39","387bbb","6f9656","c59064","997452","276856","265683","984f79","574691","af6544","568187","677493","64bed1","7060bf","21898c","934b3a","924aa9","c5902d","df704d","3846ac"];
-export const setSlots=[0,1,2,3,4,7,8,9];
+export const setSlots=[3,1,11,0,4,7,8,9];
 export const sets=themes.flatMap((theme,i)=>(["male","female"] as const).map(gender=>{
   const number=i+1,setId=gender+"-"+number;
-  const ids=setSlots.map((slot,j)=>{
+  const ids=[0,1,2,3,4,7,8,9].map((slot,j)=>{
     const part=["구두",i===0?"멜빵바지":"재킷","곡괭이",i===0?"베레모":"모자",i===0?"캔버스 가방":"배낭","장갑","벨트","목걸이"][j];
     const bonus=slot===4?2+i:slot===2?5+2*i:slot<4?2+i:0;
     const option=slot>=7?"세트 장신구":options[slot]+" +"+bonus+(slot===4?"칸":"%");
-    const tint=palette[i].match(/../g)!.map(c=>Math.round(parseInt(c,16)*(gender==="female"?.82:.94)+(gender==="female"?36:8)).toString(16).padStart(2,"0")).join("");
-    return samples.push({gender,number,setId,slot,style:i%3,color:"#"+tint,bonus,option,
+    return samples.push({gender,number,setId,theme:number,part:slots[slot],slot,style:10+i,color:"#ffffff",bonus,option,
       price:(i+1)*3500+j*300,name:theme+"의 "+part+" ("+(gender==="male"?"남":"여")+")"})-1;
   });
   return {setId,gender,theme,number,ids};
@@ -82,6 +80,33 @@ basics.forEach(([,name,slot,color],i)=>{
   if(slot>=0)samples.push({name,gender:"unisex",slot,color,style:i%2,bonus:0,price:0,option:"기본"});
 });
 for(const v of tools)samples.push({name:v.name,price:v.price,style:v.tier,slot:2,color:"#867452",option:"",gender:"unisex",bonus:v.power});
+// Hat, jacket, trousers, leather and jewellery. Save IDs do not depend on paint.
+const costumes=[
+ "383333 426d91 315777 915c32 f2b663","263b5b 345178 243550 774831 dabb70",
+ "dfb56b 739054 677844 824d28 f5d782","fff6de f7edda ddceb4 97633d e09a54",
+ "cfad76 a98b58 725636 6a4028 c88845","4e6b38 587442 4b5730 6c4326 99be5d",
+ "173357 1f385e 182841 673f25 ffcc59","773049 66283f 412733 733925 eeb463",
+ "374382 323b72 26294a 734123 f7cd70","ead8be ad6742 674732 86532a eccf91",
+ "90512e 905330 593725 63391d 84c8cc","7b8793 657790 38475b 543a25 e5c785",
+ "b1e6ff 8ac3e3 e9f6ff a2d8e8 fffafa","e4cced b39bd4 e7d7ff a681b5 ffdbaa",
+ "287e93 236677 183c58 5baab6 8cfef2","dfbf7b 872e32 362b31 422725 e3bd7b",
+ "4c347d 5a3895 322259 463164 f9c750","cc8d2d f0d09c fff1d0 914e21 ffae32",
+ "b94529 a53e26 7c2926 76422e ffdd83","483275 362966 261b49 553782 d4b4ff"
+].map(line=>line.split(" "));
+for(const [index,set] of sets.entries()){
+  const old=set.ids;
+  const tool=samples[old[2]];
+  Object.assign(tool,{setId:undefined,theme:undefined,number:undefined,style:0});
+  const pants=index>=12&&index<28?377+index-12:samples.push({...samples[old[1]],slot:11,bonus:0})-1;
+  Object.assign(samples[pants],{setId:set.setId,theme:set.number,number:set.number,part:slots[11]});
+  set.ids=[old[3],old[1],pants,old[0],...old.slice(4)];
+  const costume=costumes[set.number-1];
+  for(const id of set.ids){
+    const part=samples[id];
+    const ink=costume[part.slot===3?0:part.slot===1?1:part.slot===11?2:part.slot===9?4:3];
+    part.color="#"+(part.gender==="male"?ink:ink.match(/../g)!.map(c=>Math.round(parseInt(c,16)*.87+30).toString(16).padStart(2,"0")).join(""));
+  }
+}
 samples.forEach((s,id)=>{
   const row=records.get("i:"+id)!;
   s.price=row.price;s.name=row.name;s.option=description(id);

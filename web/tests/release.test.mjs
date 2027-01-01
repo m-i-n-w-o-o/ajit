@@ -12,7 +12,7 @@ test("wallet gates, spread, nominal box EV including required exchange costs",()
   assert.equal(walletStart(false,false),0);
   assert.equal(walletStart(false,true),999999999);
   for(const k of bricks)assert.equal(goods[k][1]/retail(k),.5);
-  assert.equal(items.length,533);
+  assert.equal(items.length,557);
   for(const i of items)assert.equal(records.get(i.key).option,option(i));
   const pools=recipes.map((_,i)=>boxPool(i+1));
   assert.deepEqual(pools.map(p=>p.length),[15,15,16,48,32]);

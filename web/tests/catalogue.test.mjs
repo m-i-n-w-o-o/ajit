@@ -9,8 +9,8 @@ import {rotate,facing,clearance,sites,gardenRows,gardenX,pads} from "../src/fron
 
 test("classification, source flags, locked wings and box draws",()=>{
   const count=(key,names)=>names.map(n=>items.filter(i=>i[key]===n).length);
-  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,120,219,80,42,39,10]);
-  assert.deepEqual(count("grade",grades),[10,155,111,134,55,42,17,9]);
+  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,144,219,80,42,39,10]);
+  assert.deepEqual(count("grade",grades),[10,165,121,126,61,46,19,9]);
   const rules=defaults();
   for(const [key,i] of records)assert.deepEqual(rules[key],i.sources);
   globalThis.localStorage={setItem(){}};
@@ -24,7 +24,7 @@ test("classification, source flags, locked wings and box draws",()=>{
   for(let n=0;n<100000;n++)assert(!gmOnly(boxReward(n%5+1)?.key));
   saveRules(defaults());
 });
-test("40 sets, seven parts, mixed gender, independent trousers and legacy top",()=>{
+test("40 sets, eight parts, mixed gender, independent trousers and legacy top",()=>{
   assert.deepEqual(profileSlots.map(i=>slots[i]),["모자","안경","상의","신발","곡괭이","하의(바지)"]);
   assert.equal(sets.length,40);
   for(const set of sets){
@@ -37,17 +37,17 @@ test("40 sets, seven parts, mixed gender, independent trousers and legacy top",(
       w.selected[s.slot]=id;w.equipped[s.slot]=true;
     }
     const p=points(records.get("i:"+set.ids[0]).grade);
-    assert.deepEqual(stats(w),[2*p,2*p,2*p,2*p]);
+    assert.deepEqual(stats(w),[2*p,p,2*p,2*p]);
     w.selected[11]=w.selected[1];w.equipped[11]=true;
-    assert.equal(stats(w)[3],2*p);
+    assert.equal(stats(w)[3],p);assert(!completedSet(w));w.selected[11]=set.ids[2];
     w.equipped[9]=false;assert(!completedSet(w));
-    assert.deepEqual(stats(w),[p,p,p,p]);
+    assert.deepEqual(stats(w),[p,0,p,p]);
     w.equipped[9]=true;w.selected[9]+=set.gender==="male"?8:-8;
     assert(!completedSet(w));
   }
 });
 test("S crafting commits only full six-part costs",()=>{
-  assert.equal(designs.length,16);
+  assert.equal(designs.length,18);
   for(const d of designs){
     assert.deepEqual(d.craftRecipe,Object.fromEntries(ingredients));
     const inv={...d.craftRecipe};

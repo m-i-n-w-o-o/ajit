@@ -1,6 +1,6 @@
 import {available,remote,rpc} from "./online";
 import {panel} from "./neighbours";
-import {capacity,rubyPacks,prices,type Bag} from "./bag";
+import {capacity,rubyRoom,rubyPacks,prices,type Bag} from "./bag";
 import {won} from "./economy";
 
 export function expandBag(local:import("./localFinance").LocalFinance,bag:Bag,money:number,iapFirst=false){
@@ -24,8 +24,8 @@ export function expandBag(local:import("./localFinance").LocalFinance,bag:Bag,mo
       b.disabled=disabled;b.textContent=label;item.append(b);list.append(item);return b;
     }
     if(iap)return rubyPacks.forEach((pack,i)=>{
-      const steps=bag.rubySteps??0,locked=steps>=6||i!==Math.min(steps,1);
-      const b=card(pack.name+" +10칸",pack.price,online?"준비 중":locked?"잠김":"확장하기",online||locked);
+      const steps=bag.rubySteps??0,full=rubyRoom(bag)<10,locked=full||steps>=6||i!==Math.min(steps,1);
+      const b=card(pack.name+" +10칸",pack.price,online?"준비 중":full?"최대 120칸":locked?"잠김":"확장하기",online||locked);
       b.onclick=()=>{
         try{local.rubyUpgrade(steps);d.close()}catch(e){p.textContent=(e as Error).message}
       };

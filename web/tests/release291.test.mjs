@@ -74,7 +74,7 @@ test("300 practical exam finishes in 75 wall seconds at 12 fps and 83ms",()=>{
       clock.advance(frame,dt=>{
         if(s>=practicalLength)return 0;
         v=Math.min(6.5,v+4*dt);
-        const target=taskAt(s).id===4?-.65*Math.cos(Math.PI*(s-slalom.start)/4.5):0;
+        const target=taskAt(s).id===4?-.65*Math.cos(Math.PI*(s-slalom.start)/5.5):0;
         const step=practicalStep(s,x,contact,v,Math.max(-1,Math.min(1,(x-target)*18)),dt);
         ({s,x,contact,speed:v}=step);hits+=+step.hit;
         return v*dt;

@@ -232,7 +232,8 @@ body #fam.oak.home-menu .menu-group button small{max-width:44%;text-overflow:ell
 .set-view{display:grid;grid-template-columns:37% 1fr;gap:12px}
 .set-view aside{position:sticky;top:0;align-self:start;text-align:center}
 .set-view canvas{display:block;margin:auto;width:min(100%,39vh);border-radius:18px}
-#panel.oak .set-view section button{display:flex;justify-content:space-between;width:100%;padding:9px 12px;margin:4px 0;font-size:12px}
+#panel.oak .set-view section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-content:start}
+#panel.oak .set-view section button{display:grid;align-content:center;gap:2px;width:100%;min-height:43px;padding:4px;margin:0;font-size:11px;line-height:1.2;border:1px solid #e7cda7;border-radius:11px;background:var(--tile-face);box-shadow:var(--rim);color:var(--ink)}
 #panel.oak .box-card{display:grid;width:100%;grid-template-columns:75px auto;text-align:left;margin:6px 0}
 .box-card .chest{grid-row:1/3}
 .box-list section{overflow:auto;max-height:55vh}

@@ -11,3 +11,23 @@ export function courseVehicle(stunt:boolean,equipped:number,local=false){
 }
 export type Bike=typeof BIKES[number];
 export const licensed=(style:number,license:boolean)=>style===0||license;
+
+// Camera-relative steering shared by the field rider and the free-driving exam.
+export function driveBike(bike:Bike,speed:number,heading:number,input:{moveX:number;moveZ:number;yaw:number},dt:number,now:number,guide?:{target:number;assist:number},boost=0){
+  const {moveX,moveZ,yaw}=input,amount=Math.min(1,Math.hypot(moveX,moveZ));
+  if(!amount)return {speed:0,heading,dx:0,dz:0};
+  const diff=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
+  const limit=bike.steerRate*dt;
+  const target=Math.atan2(-moveX,-moveZ)-yaw;
+  speed=Math.min(bike.maxSpeed*(1+boost),speed+dt*bike.accel*(1+boost));
+  const clamp=(a:number)=>Math.max(-limit,Math.min(limit,a));
+  let turn=clamp(diff(target-heading));
+  if(guide){
+    const error=diff(guide.target-heading);
+    const weight=Math.min(.82,guide.assist*1.8);
+    turn+=weight*(clamp(error)-turn);
+  }
+  heading+=turn+Math.sin(now*.006)*(1-bike.steerStability)*dt;
+  const step=speed*dt*amount;
+  return {speed,heading,dx:step*Math.sin(heading),dz:step*Math.cos(heading)};
+}

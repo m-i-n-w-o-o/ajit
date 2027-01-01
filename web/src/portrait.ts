@@ -16,7 +16,7 @@ export class Portrait {
     this.scene.add(this.doll.root,sun,new T.HemisphereLight(0xfff8e9,0xffdeb9,2));
   }
   async refresh(outfit:Wardrobe,canvas=document.querySelector<HTMLCanvasElement>("#portrait")!,operator=false,motion?:{name:EmoteName;age:number}){
-    const key=JSON.stringify([operator,outfit.selected,outfit.equipped,outfit.skin,outfit.face]);
+    const key=JSON.stringify([operator,outfit.selected,outfit.equipped,outfit.skin,outfit.face,outfit.hairStyle,outfit.hairColor,outfit.eyes,outfit.eyeColor,outfit.mouth,outfit.faceShape]);
     if(key===this.last&&canvas.id==="portrait")return;
     this.last=key;
     await this.doll.ready;

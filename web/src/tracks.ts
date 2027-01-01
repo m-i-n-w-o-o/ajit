@@ -175,21 +175,21 @@ function buildExam(){
   }
   path(0,3,[[5,0]]);
   // 3 m legs and 10 m between virtual corners, 1 m inner fillet.
-  path(1,1,[[1.5,0],[1.5*pi/2,-pi/2],[7,0],[1.5*pi/2,pi/2],[1.5,0]]);
+  path(1,2.2,[[.5,0],[2.5*pi/2,-pi/2],[5,0],[2.5*pi/2,pi/2],[.5,0]]);
   path(0,3,[[33,0],[8*pi,-pi]]);
   // Two alternating bends return to the original tangent and lateral offset.
-  path(2,1,[[5.5,-1],[11,2],[11,-2],[11,2],[5.5,-1]]);
+  path(2,2.2,[[5.5,-1],[11,2],[11,-2],[11,2],[5.5,-1]]);
   path(0,3,[[6*pi,pi],[10,0]]);
-  path(3,.4,[[.4,0],[15,0],[.4,0]]);
-  path(0,3,[[10,0],[6*pi,-pi]]);
-  path(4,3,[[49.5,0]]);
-  path(5,3,[[5*pi,pi],[36,0],[6*pi,-pi]]);
+  path(3,1.4,[[.4,0],[15,0],[.4,0]]);
+  path(0,3,[[14.5,0],[6*pi,-pi]]);
+  path(4,3,[[56.5,0]]);
+  path(5,3,[[5*pi,pi],[25,0],[6*pi,-pi]]);
   path(6,3,[[340-s,0]]);
 }
 buildExam();
 export const practicalLength=practical.at(-1)!.s;
 export const slalom=tasks.find(t=>t.id===4)!;
-export const coneStations=Array.from({length:10},(_,i)=>slalom.start+(i+1)*4.5);
+export const coneStations=Array.from({length:10},(_,i)=>slalom.start+(i+1)*5.5);
 export const taskAt=(s:number)=>tasks.find(t=>s<t.end)??tasks.at(-1)!;
 export function practicalStep(s:number,x:number,contact:boolean,v:number,axis:number,dt:number){
   const speed=taskAt(s).id===3?Math.min(3.6,v):v;
@@ -201,4 +201,32 @@ export function practicalStep(s:number,x:number,contact:boolean,v:number,axis:nu
   const hit=obstacle||(!contact&&Math.abs(raw)>=edge);
   return {s:next,x:Math.max(-edge,Math.min(edge,raw)),contact:Math.abs(raw)>=(contact?edge-.05:edge),
     hit,speed:hit?speed*.5:speed,obstacle};
+}
+
+// Project the actual tyre displacement onto nearby segments only. Progress cannot
+// jump to another lane even when the return leg passes within a few metres.
+export function examContact(s:number,x:number,z:number,contact:boolean){
+  let lo=0,hi=practical.length-1;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(practical[m].s<s-3)lo=m;else hi=m}
+  let best=Infinity,next=s;
+  for(let i=lo;i<practical.length-1&&practical[i].s<s+3;i++){
+    const a=practical[i],b=practical[i+1],dx=b.p.x-a.p.x,dz=b.p.z-a.p.z;
+    const u=Math.max(0,Math.min(1,((x-a.p.x)*dx+(z-a.p.z)*dz)/(dx*dx+dz*dz)));
+    const d=(x-a.p.x-u*dx)**2+(z-a.p.z-u*dz)**2;
+    if(d<best){best=d;next=a.s+u*(b.s-a.s)}
+  }
+  const f=at(practical,next),task=taskAt(next);
+  const lat=(x-f.p.x)*f.r.x+(z-f.p.z)*f.r.z;
+  const edge=task.span/2-tyreHalf-(task.id===3?0:practicalLine);
+  const crossing=coneStations.findIndex(d=>s<d&&next>=d);
+  const obstacle=crossing>=0&&lat*(crossing%2?-1:1)<.28;
+  const blocked=Math.abs(lat)>=edge;
+  const offset=Math.max(-edge,Math.min(edge,lat));
+  return {s:next,x:offset,hit:obstacle||(!contact&&blocked),obstacle,
+    contact:Math.abs(lat)>=(contact?edge-.05:edge),position:point(f,offset)};
+}
+export function guideTarget(s:number,lat:number){
+  const t=at(practical,Math.min(s+.65,practicalLength)).t;
+  const lane=taskAt(s).id===4?-.88*Math.cos(Math.PI*(s+1.4-slalom.start)/5.5):0;
+  return Math.atan2(t.x,t.z)-.55*(lat-lane);
 }

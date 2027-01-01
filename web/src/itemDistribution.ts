@@ -7,12 +7,12 @@ export type Source=keyof typeof labels;
 export const channels=Object.keys(labels) as Source[];
 export type Rule=Record<Source,boolean>;
 export type Rules=Record<string,Rule>;
-// Keep the 533-entry distribution protocol and its historical grade buckets
+// Keep legacy IDs in the distribution protocol and its historical grade buckets
 // compatible with server snapshots. Local catalog displays use records directly.
 export const items=Array.from(records.values()).filter(i=>!i.key.startsWith("d:")||Number(i.key.slice(2))<42).map(i=>{
   const gear=i.key.startsWith("i:")?samples[Number(i.key.slice(2))]:undefined;
   const id=Number(i.key.slice(2));
-  const tier=i.grade==="기본"?0:gear?.slot===11?3:id>=15&&id<=44&&gear?(id<30?1:2):tierFor(gear?.number??0);
+  const tier=i.grade==="기본"?0:gear?.slot===2&&id>=153&&id<=273?3:id>=15&&id<=44&&gear?(id<30?1:2):tierFor(gear?.number??0);
   const tool=gear&&toolFor(id);
   const grade=tool?["5등급","3등급","1등급"][tool.tier]:i.key.startsWith("d:")&&id>=24?"3등급":originalGrade.get(i.key)??i.grade;
   return {...i,grade,cost:i.key==="rename"?fees.family:i.price,defaults:i.sources,option:option(i),
@@ -23,6 +23,9 @@ export const byKey=new Map(items.map(v=>[v.key,v]));
 export const storageKey="ajit.distribution.v2";
 export function validate(data:unknown):Rules{
   const rules=data as Rules;
+  if(rules&&Object.keys(rules).length===records.size-24&&Array.from({length:24},(_,i)=>"i:"+(423+i)).every(k=>!(k in rules))){
+    for(let i=423;i<=446;i++)rules["i:"+i]={...records.get("i:"+i)!.sources};
+  }
   if(!rules||Object.keys(rules).length!==records.size||Array.from(records.values()).some(({key})=>{
     const row=rules[key];
     return !row||Object.keys(row).length!==channels.length||channels.some(c=>typeof row[c]!=="boolean");
