@@ -1,0 +1,47 @@
+name: Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: APK type (release is unsigned)
+        type: choice
+        options: [debug, release]
+        default: debug
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - run: npm ci
+      - run: npm run android:sync
+      - name: Assemble APK
+        working-directory: web/android
+        env:
+          VARIANT: ${{ inputs.variant }}
+        run: ./gradlew --no-daemon ":app:assemble${VARIANT^}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ajit-${{ inputs.variant }}
+          path: web/android/app/build/outputs/apk/${{ inputs.variant }}/*.apk
+          if-no-files-found: error
+          retention-days: 7
