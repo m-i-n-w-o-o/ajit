@@ -147,7 +147,6 @@
 #brick-tray [data-op=fill]{background:var(--leaf);color:white}
 #overlay.building .toast{top:62px;bottom:auto;z-index:11}
 #overlay.indoors #exit-room{right:var(--right)}
-#room-fade:not([hidden]){position:fixed;inset:0;display:grid;place-items:center;pointer-events:auto;z-index:50;background:var(--paper);color:var(--ink);font:750 16px system-ui}
 
 #overlay #chat-dock{background:rgba(44,33,21,var(--shade));backdrop-filter:blur(calc(var(--shade)*14px));-webkit-backdrop-filter:blur(calc(var(--shade)*14px))}
 #overlay #chat-dock.folded{width:auto;height:auto;min-height:0;background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0}

@@ -1,8 +1,9 @@
+import {flight} from "./stairwell";
 import {suites} from "./themes";
 import * as T from "three";
 import {bricks} from "./economy";
 import {enabled} from "./itemDistribution";
-import {key,STEPS,type Layout,decorate} from "./decor";
+import {key,type Layout,decorate} from "./decor";
 import {floorY,STOREY,endCourse,legacyCells,snapped,mortar,MAX_BUILDING_HEIGHT} from "./grid";
 import {ceiling} from "./house";
 import type {Plot,ResourceKind} from "./types";
@@ -13,16 +14,11 @@ export function displayFloor(level:number,building=level+1):Layout{
   const reverse=level%2===1;
   const id=[10,11].find(n=>enabled("d:"+n,"shop"));
   const items:Layout["items"]=[];
-  if(id!==undefined)for(let i=1;i<=STEPS;i++){
-    // Alternate direction along the same two walls. The front stays
-    // clear on every floor and step one is beside the previous hatch.
-    const k=reverse?20-i:i;
-    items.push({id,step:i,turn:0,x:k<=10?5:15-k,z:k<=10?5-k:-5});
-  }
+  items.push(...flight(level,id));
   for(const [n,x,z,turn] of [...suites[building-1][level][1],[level?2:4,0,5,0],[0,3,5,0],[1,-3,5,0],[0,-5,-2,1],[0,-5,1,1]]){
     if(enabled("d:"+n,"shop"))items.push({id:n,x,z,turn,step:0});
   }
-  return {items,theme:suites[building-1][level][0],hole:id===undefined?undefined:key(reverse?5:-5,reverse?5:-5)};
+  return {items,theme:suites[building-1][level][0],hole:key(reverse?5:-5,reverse?5:-5)};
 }
 export interface DisplayHome {plot:Plot;levels:number;cells:number[];decor:Layout[]}
 export function showhomes(scene:T.Scene,sources:Map<ResourceKind,T.InstancedMesh>,joints:T.InstancedMesh){
@@ -51,7 +47,7 @@ export function showhomes(scene:T.Scene,sources:Map<ResourceKind,T.InstancedMesh
     root.add(seams);
     wall.computeBoundingSphere();root.add(wall);
     decor.forEach((layout,j)=>{
-      ceiling(facade,"#8b8579",floorY+j*STOREY,layout);
+      ceiling(facade,"#8b8579",floorY+j*STOREY,layout,j===levels-1);
       decorate(facade,layout,5.6,true,floorY+j*STOREY);
     });
     homes.set(plot.id,{plot,levels,cells,decor});

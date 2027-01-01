@@ -1,11 +1,12 @@
 import {available,remote,rpc} from "./online";
 import {panel} from "./neighbours";
 import {won} from "./economy";
-export function bindStorage(body:HTMLElement,visit:()=>boolean,transfer:(bank:boolean,index:number)=>void){
+export function bindStorage(local:import("./localFinance").LocalFinance,body:HTMLElement,visit:()=>boolean,transfer:(bank:boolean,index:number)=>void){
   const left=body.querySelector<HTMLElement>(".pocket")!,right=body.querySelector<HTMLElement>(".vault")!;
   let drag:{id:number;button:HTMLElement;other:HTMLElement;ghost:HTMLElement;x:number;y:number}|undefined;
   const savings=body.querySelector(".cash-row span")!;
-  if(remote.active&&available("cashBank")){
+  if(!remote.active)savings.textContent="은행 예금 "+won(local.cash(0).deposit);
+  else if(available("cashBank")){
     void rpc("cash_bank",{delta:0,request_id:null}).then(row=>{
       savings.textContent="은행 예금 "+won(row.deposit);
     }).catch(()=>{savings.textContent="은행 예금 조회 실패"});
@@ -43,9 +44,9 @@ export function bindStorage(body:HTMLElement,visit:()=>boolean,transfer:(bank:bo
   body.onpointercancel=body.onlostpointercapture=e=>{if(e.pointerId===drag?.id)finish()};
   const search=right.querySelector("input")!;
   search.oninput=()=>right.querySelectorAll<HTMLElement>("[data-transfer]").forEach(b=>b.hidden=!b.title.includes(search.value.trim()));
-  body.querySelectorAll<HTMLButtonElement>("[data-cash]").forEach(b=>b.onclick=()=>void cashDialog(b.dataset.cash==="out",visit));
+  body.querySelectorAll<HTMLButtonElement>("[data-cash]").forEach(b=>b.onclick=()=>void cashDialog(local,b.dataset.cash==="out",visit));
 }
-export async function cashDialog(withdraw:boolean,visit:()=>boolean){
+export async function cashDialog(local:import("./localFinance").LocalFinance,withdraw:boolean,visit:()=>boolean){
   if(!visit())return;
   const verb=withdraw?"출금":"입금";
   const {d,p,button,foot}=panel("은행 "+verb,"상점과 경매장에서는 보유 현금만 사용합니다.");
@@ -60,23 +61,28 @@ export async function cashDialog(withdraw:boolean,visit:()=>boolean){
     section.querySelector("div")!.append(b);
   }
   button("닫기");
-  const request=crypto.randomUUID?.();
+  const online=remote.active,request=crypto.randomUUID?.();
   const submit=button(verb,async()=>{
     const value=Number(amount.value);
-    if(busy||!visit()||!remote.active||!available("cashBank"))return;
+    if(busy||!visit()||online!==remote.active||!available("cashBank"))return;
     if(!Number.isSafeInteger(value)||value<1||value>max){note.textContent="금액과 잔액을 확인해 주세요.";return}
     busy=submit.disabled=true;
     try{
-      await rpc("cash_bank",{delta:withdraw?-value:value,request_id:request});
-      d.close();window.dispatchEvent(new Event("ajit:sync"));
-    }catch(e){note.textContent=(e as Error).message+" 잔액을 다시 확인해 주세요."}
+      const delta=withdraw?-value:value;
+      if(online){
+        await rpc("cash_bank",{delta,request_id:request});
+        window.dispatchEvent(new Event("ajit:sync"));
+      }else local.cash(delta);
+      d.close();
+    }catch(e){if(!online)busy=submit.disabled=false;note.textContent=(e as Error).message+" 잔액을 다시 확인해 주세요."}
   });
   submit.disabled=true;
-  if(!request||!remote.active||!available("cashBank")){note.textContent="서버 업데이트 전에는 입출금이 차단됩니다.";return}
+  if(online&&(!request||!available("cashBank"))){section.querySelectorAll("input,button").forEach(b=>b.setAttribute("disabled",""));note.textContent="서버 업데이트 전에는 입출금이 차단됩니다.";return}
   try{
-    const row=await rpc("cash_bank",{delta:0,request_id:null});
+    const row=online?await rpc("cash_bank",{delta:0,request_id:null}):local.cash(0);
     max=withdraw?row.deposit:row.money;
-    section.querySelector("strong")!.textContent="보유 현금 "+won(row.money)+" · 은행 예금 "+won(row.deposit);
+    section.querySelector("strong")!.textContent="보유 현금 "+won(row.money)+" · 은행 예금 "+won(row.deposit)+
+      (online?"":" · 가방 "+local.bagSlots()+"칸");
     for(const entry of row.history){
       const line=document.createElement("p");line.textContent=new Date(entry.at).toLocaleString("ko-KR")+" · "+(entry.delta>0?"입금 ":"출금 ")+won(Math.abs(entry.delta));section.append(line);
     }

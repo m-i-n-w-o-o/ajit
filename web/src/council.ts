@@ -89,11 +89,11 @@ export function councilExterior(){
     blocks.push({x:x+site.x,z:z+site.z,w:w/2,d:d/2,top,step});
   }
   // The recess leaves a walkable threshold between the two jambs.
-  block(0,-.38,20,7.24,6.7);block(0,0,6.2,6.4,12.7);
+  block(0,-.38,20,7.24,6.735);block(0,0,6.2,6.4,12.7);
   box(ivory,0,3.2,-.4,19.94,6.38,7.12);
   box(brick,0,1,-.37,20,2,7.23);
   box(stone,0,2.07,-.36,20.12,.18,7.3);
-  box(ivory,0,6.39,-.36,20.32,.28,7.45);
+  box(ivory,0,6.38,-.36,20.32,.244,7.45);
   box(stone,0,6.1,-.37,20.16,.14,7.36);
   box(slate,0,6.62,-.37,19.92,.23,7.06);
   for(const s of sides){
@@ -133,7 +133,7 @@ export function councilExterior(){
   }
   arch(0,landing,3.38,1.02,2.34,walnut,stone);
   for(const x of [-.14,.14])pole(gold,x,3.23,3.54,.04,.32);
-  box(ivory,0,6.34,1.1,6.66,.42,8.23);
+  box(ivory,0,6.31,4.215,6.66,.36,1.99);
   for(let i=0;i<12;i++)box(stone,(i-5.5)*.54,6.08,4.95,.22,.23,.29);
   const triangle=new T.Shape();triangle.moveTo(-3.47,0);triangle.lineTo(0,1.36);triangle.lineTo(3.47,0);
   add(new T.ExtrudeGeometry(triangle,{depth:2,bevelEnabled:false}),ivory,0,6.54,3.21);
@@ -209,23 +209,20 @@ export function councilExterior(){
   return {mesh,blocks,benches};
 }
 
-export type Seat=Bench&{kind:"chair"|"delegate"|"visitor"};
+export type Seat=Bench&{kind:"chair"|"delegate"};
 const bound=(x:number,z:number,w:number,d:number):Bounds=>({
   min:{x:x-w/2,z:z-d/2},max:{x:x+w/2,z:z+d/2}
 });
 const opening=1.26;
 const gate=bound(0,gateZ,2*opening,.19);
 const podium=(z:number)=>z<=-4.6?.72:z<=-4.08?.48:z<=-3.56?.24:0;
-const curve=(x:number)=>.026*Math.min(64,x*x);
-export function chamberFloor(x:number,z:number){
-  const depth=z+curve(x);
-  return podium(z)+(depth>=7.46?.48:depth>=5.41?.24:0);
-}
+export function chamberFloor(_x:number,z:number){return podium(z)}
 
 export class Chamber{
   readonly scene=new T.Scene();
   readonly seats:Seat[]=[];
   readonly solids:Bounds[]=[];
+  private apse=new T.Group();
   private walls:T.Mesh[]=[];
   private door:T.Mesh;
   constructor(){
@@ -253,6 +250,9 @@ export class Chamber{
       box(oak,0,.24*i+.12,(edge-10)/2,20,.24,edge+10);
       box(gold,0,.24*i+.2,edge,20,.07,.055);
     }
+    this.apse.name="apse";this.scene.add(this.apse);
+    {
+    const {bar,pole,finish}=craft();
     // Rounded apse behind the chair.
     for(let i=-6;i<=6;i++){
       const a=i*.17,x=4.9*Math.sin(a),z=-4.77-4.9*Math.cos(a);
@@ -265,9 +265,11 @@ export class Chamber{
         pole(walnut,lx,5.88,lz,.035,.81);
         pole("#ffdb8d",lx,5.27,lz,.154,.47);
         for(const h of [5,5.54])pole(walnut,lx,h,lz,.2,.09);
-        const glow=new T.PointLight("#ffbc59",3.5,2.6);glow.position.set(lx,5.26,lz);this.scene.add(glow);
+        const glow=new T.PointLight("#ffbc59",3.5,2.6);glow.position.set(lx,5.26,lz);this.apse.add(glow);
       }
       solid(x,z,.98,.66);
+    }
+    this.apse.add(finish());
     }
     for(const s of sides){
       pot(s*8.23,.72,-7.65);solid(s*8.23,-7.65,1,1);
@@ -342,21 +344,6 @@ export class Chamber{
       box(walnut,s*opening,.66,gateZ,.24,1.32,.25);
       pole(gold,s*opening,1.34,gateZ,.19,.09);
     }
-    // Two shallow curved terraces. Narrow strips keep the riser aligned
-    // with the same height function used for walking.
-    for(let j=0;j<2;j++){
-      for(let i=0;i<80;i++){
-        const x=-9.875+i*.25,start=5.41+2.05*j-curve(x);
-        box(oak,x,.12+j*.24,(10+start)/2,.25,.24,10-start);
-        box(gold,x,.20+j*.24,start,.25,.068,.05);
-      }
-      for(const s of sides)for(let k=0;k<3;k++){
-        const x=s*(2.72+2.34*k),z=6.68+2.05*j-curve(x),h=.24*(j+1);
-        shade.ellipse(x,h,z,1.51,.88);
-        bench(x,h,z,2.18,-1);solid(x,z,2.18,.73);
-        for(const offset of [-.51,.51])this.seats.push({kind:"visitor",x:x+offset,z,seatY:h+.65,facing:Math.PI});
-      }
-    }
     this.scene.add(finish(),shade.finish());
     for(let i=0;i<4;i++){
       const wall=craft();
@@ -378,13 +365,13 @@ export class Chamber{
   }
   view(camera:T.Vector3,allowed:boolean){
     this.door.visible=!allowed;
+    this.apse.visible=camera.z> -5.8;
     this.walls.forEach((wall,i)=>wall.visible=-(i%2?camera.x:camera.z)*(i<2?1:-1)<9.8);
   }
   nearest(p:T.Vector3,allowed:boolean){
     let best:Seat|null=null,dist=1.72;
     for(const seat of this.seats){
-      if(seat.kind!=="visitor"&&(!allowed||p.z>=gateZ))continue;
-      if(seat.kind==="visitor"&&p.z<gateZ)continue;
+      if(!allowed||p.z>=gateZ)continue;
       const d=Math.hypot(p.x-seat.x,p.z-seat.z);
       if(d<dist){best=seat;dist=d}
     }

@@ -37,7 +37,6 @@ body dialog.cash-window section small{color:#9d4625}
 #overlay .action-cluster #jump-button{grid-area:1/2;width:84px;height:84px}
 #overlay .action-cluster #attack{grid-area:2/2;width:68px;height:68px;background:linear-gradient(#ea954e,#ae472d);color:white;font-weight:900;border:3px solid #ffe3bb;box-shadow:var(--edge)}
 #overlay .action-cluster :is(#fly,#ride){grid-area:1/1}
-#overlay .action-cluster #descend{grid-area:2/1;width:54px;height:54px;color:white;background:#587d68;font-weight:800;box-shadow:var(--edge)}
 body dialog.appearance272.oak.beta-dialog[open]>section{display:grid;grid-template-columns:1fr 1fr;gap:12px;place-items:center}
 .appearance272 canvas{border-radius:18px;width:min(46dvh,100%);aspect-ratio:1}
 .appearance272 section div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -63,3 +62,9 @@ body dialog.cash-window.oak.beta-dialog[open]>section div{display:flex;gap:6px}
   body dialog.oak.beta-dialog.bag-upgrade[open] article{padding:3px;gap:2px}
   body dialog.oak.beta-dialog.bag-upgrade[open] article button{font-size:10px;padding:3px}
 }
+#overlay .action-cluster #jump-button.vertical{display:grid;grid-template-rows:1fr 1fr;grid-template-columns:100%;justify-content:stretch;place-items:stretch;padding:0;overflow:hidden;touch-action:none}
+#overlay #jump-button.vertical :is(span,small){display:none}
+#overlay #jump-button.vertical::before,#overlay #jump-button.vertical::after{width:100%;display:grid;place-items:center;font:bold 14px system-ui;color:white}
+#overlay #jump-button.vertical::before{content:"▲ 상승";background:#b45c2f}
+#overlay #jump-button.vertical::after{content:"▼ 하강";background:#526e55;border-top:2px solid #ffe5bd}
+#overlay #jump-button.vertical[data-axis="1"]::before,#overlay #jump-button.vertical[data-axis="-1"]::after{filter:brightness(1.32)}

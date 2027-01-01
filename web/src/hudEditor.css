@@ -1,11 +1,11 @@
 .safe279{position:fixed;inset:max(5px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));pointer-events:none}
 #overlay.custom279 .action-cluster{position:static;transform:none;filter:none;backdrop-filter:none}
-#overlay.custom279 :is(#joystick,#chat-dock,#jump-button,#attack,#emote-button,#fly,#descend,#ride){
+#overlay.custom279 :is(#joystick,#chat-dock,#jump-button,#attack,#emote-button,#fly,#ride){
  position:fixed!important;inset:var(--y279) auto auto var(--x279)!important;transform:translate(-50%,-50%) scale(var(--s279))!important;
  transform-origin:center;opacity:var(--o279)!important;margin:0!important;transition:none!important
 }
 #overlay.editing279>*:not(.action-cluster,#chat-dock,#joystick,#emote-button){visibility:hidden!important}
-body #overlay.custom279.editing279 :is(#fly,#ride,#descend){display:grid!important;place-content:center;border:2px dashed white;background:#aa956977;color:#fff;text-shadow:0 1px 2px #402710}
+body #overlay.custom279.editing279 :is(#fly,#ride){display:grid!important;place-content:center;border:2px dashed white;background:#aa956977;color:#fff;text-shadow:0 1px 2px #402710}
 #overlay.editing279 #chat-dock>*{visibility:hidden}
 #overlay.editing279 #chat-dock::after{content:"☵  채팅창";position:absolute;bottom:0;left:0;right:0;background:#fff6e2bf;border:2px solid #fff5e5;border-radius:15px;color:#654124;text-align:center;padding:8px;font-weight:800}
 body #overlay.custom279.editing279 :is(#attack,#jump-button,#emote-button){background:linear-gradient(#fffdf4,#f7dcae);color:#693d1f;border:2px solid #ffedca;box-shadow:0 3px 0 #95603a,inset 0 2px 3px white}

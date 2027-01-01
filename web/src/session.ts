@@ -34,6 +34,7 @@ export type Progress={
   mining?:{node:string;strikes:number;elapsed:number;impact:number|null;blows:number;pushLimit:number;tied:boolean};
   wardrobe?:import("./wardrobe").Wardrobe; location?:LocationState;
   collection?:import("./market").Collection;
+  savings?:import("./localFinance").Ledger;
   bag?:import("./bag").Bag;ropes?:number;ropeWear?:number;furnishings?:number[];starterBricks?:boolean; money?:number; pack?:ResourceStack[]; bank?:ResourceStack[]; expansions?:number;
   tool?:string; family?:FamilyState; xp:number;
 };

@@ -2,7 +2,7 @@ import "./hudEditor.css";
 
 const defaults={
   joystick:[.09,.77],"chat-dock":[.45,.90],"jump-button":[.83,.75],attack:[.715,.68],
-  "emote-button":[.72,.905],fly:[.895,.57],ride:[.95,.72],descend:[.93,.9]
+  "emote-button":[.72,.905],fly:[.895,.57],ride:[.95,.72]
 };
 type Id=keyof typeof defaults;
 type Placement={x:number;y:number;scale:number;opacity:number};

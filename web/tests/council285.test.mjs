@@ -14,18 +14,18 @@ test("285 verified administrator or first three officers per top-three family",(
 });
 
 const hall=new Chamber();
-test("285 nine delegates in three groups, one chair, public gallery outside rail",()=>{
+test("285 nine delegates in three groups, one chair, flat public lobby",()=>{
   const delegates=hall.seats.filter(v=>v.kind==="delegate");
   assert.equal(delegates.length,9);
   for(const yaw of [-Math.PI/2,Math.PI/2,Math.PI])assert.equal(delegates.filter(v=>v.facing===yaw).length,3);
   assert.equal(hall.seats.filter(v=>v.kind==="chair").length,1);
-  assert.equal(hall.seats.filter(v=>v.kind==="visitor").length,24);
+  assert.equal(hall.seats.filter(v=>v.kind==="visitor").length,0);
   for(const seat of hall.seats){
-    const p=new Vector3(seat.x,0,seat.z+(seat.kind==="visitor"?-.8:.84));
+    const p=new Vector3(seat.x,0,seat.z+.84);
     hall.move(p,0,0,true);
     assert.equal(hall.nearest(p,true)?.kind,seat.kind);
-    assert.equal(hall.nearest(p,false)?.kind,seat.kind==="visitor"?"visitor":undefined);
-    assert.equal(seat.z>gateZ,seat.kind==="visitor");
+    assert.equal(hall.nearest(p,false)?.kind,undefined);
+    assert.equal(seat.z>gateZ,false);
   }
 });
 test("285 public rail blocks diagonal, jumping and fast sweeps, central gate only opens for members",()=>{
@@ -43,7 +43,7 @@ test("285 public rail blocks diagonal, jumping and fast sweeps, central gate onl
   hall.move(p,0,7,true);
   assert(p.z>9.2);
 });
-test("285 accessible central aisle, podium and gallery steps within normal walking height",()=>{
+test("285 accessible central aisle, podium and flat public floor within normal walking height",()=>{
   for(let x=-9;x<=9;x++)for(let z=-9;z<9;z+=.12)
     assert(Math.abs(chamberFloor(x,z)-chamberFloor(x,z+.12))<=.241);
   for(const x of [-.8,0,.8]){
@@ -88,6 +88,17 @@ test("285 walking from spawn reaches every permitted seat and no restricted seat
         seen.add(id);queue.push([i+x,j+z]);
       }
     }
-    assert.deepEqual([...hall.seats].filter(v=>reached.has(v)!==(allowed||v.kind==="visitor")),[]);
+    assert.deepEqual([...hall.seats].filter(v=>reached.has(v)!==allowed),[]);
+  }
+});
+
+test("290/291 flat lobby, apse hides behind chair independently of access",()=>{
+  for(let z=gateZ+.5;z<=9.5;z+=.1)for(let x=-9;x<=9;x++)assert.equal(chamberFloor(x,z),0);
+  for(const allowed of [false,true]){
+    hall.view(new Vector3(0,7,-12),allowed);
+    assert.equal(hall.apse.visible,false);
+    assert.equal(hall.door.visible,!allowed);
+    hall.view(new Vector3(0,5,8),allowed);
+    assert.equal(hall.apse.visible,true);
   }
 });

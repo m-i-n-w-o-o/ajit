@@ -3,7 +3,7 @@ import {panel} from "./neighbours";
 import {capacity,packs,prices,type Bag} from "./bag";
 import {won} from "./economy";
 
-export function expandBag(bag:Bag,money:number,iapFirst=false){
+export function expandBag(local:import("./localFinance").LocalFinance,bag:Bag,money:number,iapFirst=false){
   const {d,p,foot,button}=panel("가방 확장","");
   d.classList.add("oak","bag-upgrade");
   const nav=document.createElement("nav"),list=document.createElement("section");
@@ -11,7 +11,7 @@ export function expandBag(bag:Bag,money:number,iapFirst=false){
   const close=button("×");
   close.setAttribute("aria-label","닫기");d.prepend(close);
   foot.textContent="현재 "+capacity(bag)+"칸 · 보유 "+won(money);
-  const ready=remote.active&&available("bagExpand");
+  const online=remote.active,ready=available("bagExpand");
   let pending=false;
   function draw(iap:boolean){
     list.replaceChildren();
@@ -29,18 +29,21 @@ export function expandBag(bag:Bag,money:number,iapFirst=false){
       const label=i<bag.stage?"완료":i>bag.stage?"이전 단계 필요":!ready?"준비 중":money<price?"잔액 부족":"확장하기";
       const b=card(i+1+"차 · +10칸",price,label,i!==bag.stage||!ready||money<price);
       b.onclick=()=>{
-        if(pending||!remote.active||!available("bagExpand"))return;
+        if(pending||remote.active!==online||!available("bagExpand"))return;
         const ask=panel("가방 확장",won(price)+"으로 10칸을 추가할까요?");
         ask.button("취소");ask.button("확인",async()=>{
           ask.d.close();
-          if(pending||!d.open||!remote.active||!available("bagExpand"))return;
+          if(pending||!d.open||remote.active!==online||!available("bagExpand"))return;
           pending=true;d.querySelectorAll("button").forEach(el=>el.disabled=true);
           try{
-            await rpc("expand_bag",{expected_stage:i});
-            window.dispatchEvent(new Event("ajit:sync"));d.close();
+            if(online){
+              await rpc("expand_bag",{expected_stage:i});
+              window.dispatchEvent(new Event("ajit:sync"));
+            }else local.upgrade(i);
+            d.close();
           }catch(e){
             p.textContent=(e as Error).message;
-            window.dispatchEvent(new Event("ajit:sync"));close.disabled=false;
+            if(online)window.dispatchEvent(new Event("ajit:sync"));close.disabled=false;
           }
         });
       };

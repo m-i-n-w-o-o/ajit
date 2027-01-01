@@ -1,3 +1,5 @@
+import {architecture} from "./joinery";
+import {rails} from "./roofGuard";
 import {plotPositions,signPose} from "./plots";
 import {councilExterior,site} from "./council";
 import {oakShell,casement} from "./joinery";
@@ -149,7 +151,7 @@ export class AjitWorld {
   ceilingLimit(p:Point){
     let limit=36;
     for(const b of this.obstacles){
-      if(b.bottom===undefined||b.bottom<=p.y+2.1||b.bottom>=limit+2.11)continue;
+      if(b.node&&!b.node.visible||b.bottom===undefined||b.bottom<=p.y+2.1||b.bottom>=limit+2.11)continue;
       if(covers({x:b.x,z:b.z,hx:b.w+.34,hz:b.d+.34,yaw:b.yaw,top:b.bottom},p.x,p.z))limit=b.bottom-2.11;
     }
     return limit;
@@ -192,6 +194,7 @@ export class AjitWorld {
     this.buildMiningNodes();
     const council=councilExterior();
     scene.add(council.mesh);
+    this.guard({x:site.x,z:site.z-.37,hx:9.96,hz:3.53,top:6.735});
     this.fadeables.push(council.mesh);
     this.obstacles.push(...council.blocks);
     this.benches.push(...council.benches);
@@ -423,6 +426,7 @@ export class AjitWorld {
     };
     roof(8.05,6.5,4.68,-.12);
     roof(7.725,6.175,4.98,-.12);
+    this.guard(this.surfaces.at(-1)!);
     if(isShop){
       const eave=rotate(0,-.12,yaw);
       this.obstacles.push({x:centerX+eave.x,z:centerZ+eave.z,w:8.05,d:6.5,yaw,bottom:4.01,top:4.68});
@@ -460,8 +464,8 @@ export class AjitWorld {
     }
     fixture(15.9,.32,12.85,0,4.18,-.12,wood);
     fixture(16.1,.34,13,0,4.51,-.12,green);
-    fixture(15.45,.18,12.35,0,4.77,-.12,"#9cad79");
-    for(let i=0;i<31;i++)fixture(.17,.12,12.24,i*.5-7.5,4.92,-.12,green);
+    fixture(15.45,.27,12.35,0,4.815,-.12,"#9cad79");
+    for(let i=0;i<31;i++)fixture(.17,.028,12.24,i*.5-7.5,4.966,-.12,green);
     const sign=lettering(label,4.45,1.1,"#40593d");sign.position.set(0,3.46,5.96);shell.add(sign);
     const ramp=new THREE.Mesh(new THREE.BoxGeometry(5,.12,1.03),this.mat("#d7caba"));
     ramp.position.set(0,.07,6.49);ramp.rotation.x=Math.atan(.18);group.add(ramp);
@@ -573,6 +577,7 @@ export class AjitWorld {
     const {x,y,z}=g.position;
     this.block(x,z,11,8.6,y+courses[0].top);
     this.orient(g,this.obstacles.length-1);
+    this.guard({...courses[0],x,z,top:y+courses[0].top,yaw:g.rotation.y});
     for(const c of courses)this.surfaces.push({...c,x,z,top:y+c.top,yaw:g.rotation.y});
   }
   private buildFacilities(): void {
@@ -965,11 +970,45 @@ export class AjitWorld {
   }
 
 
+  private readonly homeRails=new THREE.Group();
+  private gates:{node:THREE.Group;home:boolean;x:number;z:number;top:number}[]=[];
+  flightOpenings(p:Point,active:boolean){
+    for(const b of this.gates)b.node.visible=!(active&&Math.abs(p.y-b.top)<3&&Math.hypot(p.x-b.x,p.z-b.z)<2);
+  }
+  private guard(surface:Surface,home=false){
+    const fixed=architecture();
+    const spans=rails(surface,home?(x,z,y)=>this.bridgeAt(x,z,y):undefined);
+    for(const b of spans){
+      const node=b.gate?new THREE.Group():undefined;
+      const {box,finish}=node?architecture():fixed;
+      this.obstacles.push({...b,finished:home,node});
+      const p=rotate(b.x-surface.x,b.z-surface.z,-b.yaw);
+      const along=b.w>b.d,half=Math.max(b.w,b.d),n=Math.ceil(half*2/1.45);
+      for(let i=0;i<=n;i++){
+        const u=(half-.05)*(2*i/n-1);
+        box("#674a36",p.x+(along?u:0),.435,p.z+(along?0:u),.1,.858,.1);
+      }
+      box("#c28b57",p.x,.916,p.z,b.w*2,.088,b.d*2);
+      box("#886044",p.x,.43,p.z,b.w*2,.066,b.d*2);
+      if(node){
+        node.add(finish());node.rotation.y=b.yaw;node.position.set(surface.x,surface.top,surface.z);
+        (home?this.homeRails:this.scene).add(node);
+        this.gates.push({node,home,x:b.x,z:b.z,top:surface.top});
+      }
+    }
+    const m=fixed.finish();m.name="roof-guard";m.rotation.y=surface.yaw??0;
+    m.position.set(surface.x,surface.top,surface.z);
+    (home?this.homeRails:this.scene).add(m);
+  }
   private doorKey="";
   syncDoors(plots:(Plot & {top:number})[],own?:Plot){
-    const key=doorKey(plots,own?.id);
+    const key=doorKey(plots,own?.id)+JSON.stringify(this.obstacles.filter(v=>v.level===32));
+    if(!this.homeRails.parent)this.scene.add(this.homeRails);
     if(this.doorKey===key)return;
     this.doorKey=key;
+    this.gates=this.gates.filter(g=>!g.home);
+    this.homeRails.traverse(m=>{if(m instanceof THREE.Mesh){m.geometry.dispose();m.material.dispose()}});
+    this.homeRails.clear();
     for(let i=this.surfaces.length-1;i>=0;i--)if(this.surfaces[i].roof)this.surfaces.splice(i,1);
 
     for(let i=this.obstacles.length-1;i>=0;i--){
@@ -977,7 +1016,7 @@ export class AjitWorld {
     }
     for(const plot of plots){
       const {solid,slab}=roofGeometry(plot);
-      this.obstacles.push(solid);this.surfaces.push(slab);
+      this.obstacles.push(solid);this.surfaces.push(slab);this.guard(slab,true);
       // syncLots owns neighbouring façades, including doors and roof trim.
     }
   }

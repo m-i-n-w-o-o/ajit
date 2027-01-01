@@ -13,7 +13,8 @@ export const edge=(x:number,z:number)=>Math.max(Math.abs(x),Math.abs(z))===5;
 export const key=(x:number,z:number)=>(z+5)*11+x+5;
 export const cellAt=(n:number)=>({x:n%11-5,z:Math.floor(n/11)-5});
 export const blank=():Layout=>({items:[]});
-export const STEPS=20;
+export {steps as STEPS} from "./stairwell";
+import {steps as STEPS} from "./stairwell";
 export function valid(item:Placement){
   const {x,z,id,step}=item;
   return Number.isInteger(x)&&Number.isInteger(z)&&Math.max(Math.abs(x),Math.abs(z))<=5&&

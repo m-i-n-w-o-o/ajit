@@ -16,7 +16,7 @@ import type { GameSnapshot, ResourceKind } from "./types";
 export interface UIHandlers {
   onFlight:()=>void;
   onRide:()=>void;
-  onDescend:()=>void;
+  finance:import("./localFinance").LocalFinance;
   onAttack:()=>void;
   onJump: () => void;
   onEmote: (name: EmoteName) => void;
@@ -50,7 +50,7 @@ export class GameUI {
   private selected=-1;
   private toastTimer = 0;
   private speechTimer = 0;
-  descending=()=>false;
+  vertical=0;
   attacking=()=>false;
   private jumpHeld=()=>false;
   get jumping(){return this.jumpHeld()}
@@ -88,7 +88,6 @@ export class GameUI {
         <button id="exit-build">나가기</button>
       </div>
       <div id="build-lift"><button data-lift="1">↑ 상승</button><button data-lift="-1">↓ 하강</button></div>
-      <div id="room-fade" hidden></div>
       <button id="exit-room" class="hidden">1층 나가기 ↗</button>
 
       <div class="world-tag"><span class="world-ping"></span><span id="world-message">채널을 둘러보세요</span></div>
@@ -115,7 +114,7 @@ export class GameUI {
       <div class="action-cluster">
         <button id="fly" class="hidden">비행</button>
         <button id="ride" class="hidden">탑승</button>
-        <button id="descend" class="hidden">↓ 하강</button><button id="attack">공격</button>
+        <button id="attack">공격</button>
         <button id="jump-button" class="action-button jump-action" aria-label="점프"><span>${clay("jump")}</span><small>점프</small></button>
 
       </div>
@@ -154,16 +153,17 @@ export class GameUI {
     // Secondary touches don't reliably synthesize clicks in mobile Safari.
     const actions: Record<string,()=>void>={
       fly:this.handlers.onFlight,ride:this.handlers.onRide,
-      "jump-button":this.handlers.onJump,descend:this.handlers.onDescend,attack:this.handlers.onAttack,
+      "jump-button":this.handlers.onJump,attack:this.handlers.onAttack,
       "emote-button":()=>this.root.querySelector("#emote-palette")?.classList.toggle("hidden"),
       "sit-button":this.handlers.onSitToggle
     };
     for(const [id,activate] of Object.entries(actions)){
       const button=this.root.querySelector<HTMLButtonElement>("#"+id)!;
       const enabled=()=>!button.disabled&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible";
-      const held=bindHold(button,enabled,activate);
+      const held=bindHold(button,enabled,activate,id==="jump-button"?v=>{
+        this.vertical=v;button.dataset.axis=String(v);
+      }:undefined);
       if(id==="jump-button")this.jumpHeld=held;
-      if(id==="descend")this.descending=held;
       if(id==="attack")this.attacking=held;
       // Retain keyboard and assistive activation without replaying a pointer tap.
       button.addEventListener("click",event=>{if(event.detail===0&&enabled())activate()});
@@ -199,7 +199,7 @@ export class GameUI {
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
       if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");this.root.querySelector("#panel-body")!.scrollTop=0;return}
-      if(d.action==="bag-expand"&&this.snapshot)return expandBag(this.snapshot.bag,this.snapshot.money,button.getAttribute("aria-label")==="인앱 확장");
+      if(d.action==="bag-expand"&&this.snapshot)return expandBag(this.handlers.finance,this.snapshot.bag,this.snapshot.money,button.getAttribute("aria-label")==="인앱 확장");
       if(d.action==="expand"){this.handlers.onExpand();return}
       if (button.dataset.panel) { this.openPanel(button.dataset.panel); return; }
       if (button.id === "panel-close"||d.action==="bank-close") { this.closePanel(); return; }
@@ -470,7 +470,7 @@ export class GameUI {
       name==="bank"?'<button data-action="deposit">일괄 보관</button><button data-action="expand">칸 확장</button><button class="coral" data-action="bank-close">닫기</button>' :'아이템을 선택해 미리 입어 보세요'):"";
     panel.classList.remove("hidden");
     if(name==="bank"){
-      bindStorage(body,()=>this.handlers.canVisit("bank"),this.handlers.onTransfer);
+      bindStorage(this.handlers.finance,body,()=>this.handlers.canVisit("bank"),this.handlers.onTransfer);
       body.querySelector(".pocket h3")!.after(panel.querySelector("nav.folders")!.cloneNode(true));
     }else body.onpointerdown=body.onpointermove=body.onpointerup=body.onpointercancel=body.onlostpointercapture=null;
     if(name==="bag"){

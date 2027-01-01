@@ -1,3 +1,4 @@
+import {carve,openings,landing,stairs} from "./stairwell";
 import {slabHalf} from "./traversal";
 import {finished,STOREY,center,DX,DZ,DY,LAYER,floorY} from "./grid";
 import * as T from "three";
@@ -15,22 +16,25 @@ function box(parent:T.Object3D,color:string,w:number,h:number,d:number,x:number,
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color}));
   m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
 }
-export function ceiling(group:T.Group,color:string,base:number,layout:Layout,half=slabHalf,pitch=1.02){
-  const h=base+STOREY-.09;
-  const slab=(x:number,z:number,w:number,d:number)=>{
-    if(w>.001&&d>.001)box(group,color,w,.18,d,x,h,z);
-  };
-  if(layout.hole===undefined){slab(0,0,2*half,2*half);return}
-  const p=cellAt(layout.hole),x=p.x*pitch,z=p.z*pitch,a=pitch/2;
-  // Exterior hatch is closed between passages. Interior stairwells stay open.
-  if(group.name!=="ceiling"&&half===slabHalf){
-    box(group,"#91734f",pitch,.12,pitch,x,h+.03,z);
-    box(group,"#594c42",.32,.025,.08,x,h+.10,z);
+export function ceiling(group:T.Group,color:string,base:number,layout:Layout,top=false){
+  const y=base+STOREY;
+  const level=Math.round((base-floorY)/STOREY),door=landing(layout,level);
+  const {x,z,nx,nz}=door;
+  const cuts=top?[{x,z,w:1.34,d:1.34}]:openings(stairs(layout,level),1.02);
+  for(const p of carve({x:0,z:0,w:slabHalf*2,d:slabHalf*2},cuts)){
+    box(group,color,p.w,.16,p.d,p.x,y-.08,p.z).name="roof-slab";
   }
-  for(const side of [-1,1]){
-    slab((x+side*(half+a))/2,0,half-side*x-a,2*half);
-    slab(x,(z+side*(half+a))/2,2*a,half-side*z-a);
-  }
+  if(!top)return;
+  const frame=new T.Group();frame.name="roof-door";
+  frame.position.set(x,y,z);frame.rotation.y=Math.atan2(nx,nz);
+  group.add(frame);
+  box(frame,"#bf9863",1.338,.14,1.338,0,-.072,0);
+  for(const side of [-1,1])box(frame,"#694733",.14,2.46,.2,side*.79,1.234,.56);
+  box(frame,"#8c603c",1.88,.21,.38,0,2.58,.56);
+  box(frame,"#50665b",2.06,.13,1.94,0,2.76,0);
+  const leaf=box(frame,"#ab7245",.1,2.32,1.32,.9,1.18,-.24);
+  leaf.rotation.y=.08;
+  box(frame,"#edbd65",.16,.11,.12,.8,1.06,-.76);
 }
 export class House {
   readonly shell=new T.Group();
@@ -41,14 +45,18 @@ export class House {
   private guards:ReturnType<typeof stairBounds>=[];
   private risers:T.Box3[]=[];
   private roomKey="";
+  readonly origin=new T.Vector3();
   cutaway(camera:T.Vector3){
+    camera=camera.clone().sub(this.origin);
     for(const wall of this.walls)wall.visible=camera.dot(wall.position)<wall.position.lengthSq();
   }
   slide(pos:T.Vector3,dx:number,dz:number,jump=false,flight=false){
     // Adjacent treads are walkable. Stop at the side of taller risers
     // unless the entire avatar can pass under the stringer.
+    pos.sub(this.origin);
     const blocked=this.risers.filter(b=>b.max.y>pos.y+.32&&b.min.y<pos.y+2.10);
     slideRoom(pos,dx,dz,[...this.solids,...blocked,...(flight?[]:activeGuards(this.guards,pos.y,jump))],this.halfX,this.halfZ);
+    pos.add(this.origin);
   }
   halfX=10
   halfZ=10
@@ -62,41 +70,52 @@ export class House {
     this.halfX=half(r-l+DX);this.halfZ=half(t-b+DZ);
 
   }
+  get stairHalf(){return Math.min(this.halfX,this.halfZ)}
   private roof=new T.Group();
   private fixtures=new T.Group();
   private furnishings=new T.Group();
   private roofColor="#44594d";
   private signature="";
-  showRoom(layout:Layout){
-    const signature=JSON.stringify([layout,this.halfX,this.halfZ]);
+  showRoom(layout:Layout,below:Layout|undefined){
+    this.furnishings.position.copy(this.origin);
+    const signature=JSON.stringify([layout,below,this.halfX,this.halfZ]);
     if(this.roomKey===signature)return;
     this.roomKey=signature;
     this.furnishings.traverse(disposePart);
     const underside=new T.Group();underside.name="ceiling";
-    ceiling(underside,"#e9e4da",0,layout,this.halfX,pitch(this.halfX));
+    const stride=pitch(this.stairHalf);
+    for(const p of carve({x:0,z:0,w:2*this.halfX,d:2*this.halfZ},openings(layout.items,stride)))
+      box(underside,"#e9e4da",p.w,.16,p.d,p.x,STOREY-.08,p.z);
     // Only the underside is visible; the overhead camera sees the room through it.
     for(const face of underside.children)if(face instanceof T.Mesh){
       face.geometry.clearGroups();
       face.geometry.setDrawRange(18,6);
     }
     this.furnishings.clear();this.furnishings.add(underside);this.roomScene.add(this.furnishings);
-    this.walls=cozyRoom(this.furnishings,layout,this.halfX,this.halfZ);
-    this.solids=decorate(this.furnishings,layout,this.halfX);
+    const lower=below?.items.filter(p=>stair(p.id)&&p.step>=13)??[];
+    this.walls=cozyRoom(this.furnishings,layout,this.halfX,this.halfZ,openings(lower,stride));
+    if(lower.length){
+      const lowerRun=new T.Group();
+      decorate(lowerRun,{items:lower},this.stairHalf);
+      lowerRun.position.y=-STOREY;this.furnishings.add(lowerRun);
+    }
+    const content=new T.Group();
+    this.solids=decorate(content,layout,this.stairHalf);
+    this.furnishings.add(content);
     for(const bounds of this.solids){
       const c=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
       const shadow=new T.Mesh(new T.PlaneGeometry(size.x+.55,size.z+.55),new T.MeshBasicMaterial({
         transparent:true,depthWrite:false,map:this.contact,opacity:.38}));
       shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,.012,c.z);this.furnishings.add(shadow);
     }
-    const stride=pitch(this.halfX);
-    this.guards=stairBounds(layout.items.filter(v=>stair(v.id)),stride,STOREY/STEPS,this.halfX,this.halfZ);
+    this.guards=stairBounds(layout.items.filter(v=>stair(v.id)&&v.step!==STEPS),stride,STOREY/STEPS,this.halfX,this.halfZ);
     this.risers=layout.items.filter(v=>stair(v.id)).map(v=>{
       const y=v.step*STOREY/STEPS;
       return new T.Box3().setFromCenterAndSize(new T.Vector3(v.x*stride,y-.27,v.z*stride),
         new T.Vector3(stride*.88,.54,stride*.88));
     });
     if(layout.hole!==undefined){
-      const {x,z}=cellAt(layout.hole),d=pitch(this.halfX);
+      const {x,z}=cellAt(layout.hole),d=pitch(this.stairHalf);
       for(const a of [-1,1]){
         box(this.furnishings,"#997954",.09,.1,d,x*d+a*d/2,STOREY-.1,z*d);
         box(this.furnishings,"#997954",d,.1,.09,x*d,STOREY-.1,z*d+a*d/2);
@@ -107,13 +126,13 @@ export class House {
     const sig=levels+JSON.stringify(layouts);
     if(sig===this.signature)return;
     this.signature=sig;
-    for(const c of this.roof.children)if(c instanceof T.Mesh){c.geometry.dispose();c.material.dispose()}
+    this.roof.traverse(disposePart);
     this.fixtures.traverse(disposePart);
     this.roof.clear();this.fixtures.clear();
     for(let i=0;i<levels;i++){
       const layout=layouts[i]??blank(),base=floorY+i*STOREY;
       decorate(this.fixtures,layout,5.6,true,base);
-      ceiling(this.roof,this.roofColor,base,layout);
+      ceiling(this.roof,this.roofColor,base,layout,i===levels-1);
     }
   }
   private contact=(()=>{

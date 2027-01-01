@@ -53,3 +53,19 @@ export function finish(b:Journal,entry:RecordTime,bike?:Bike,passengers=0){
   }
   return 0;
 }
+
+// Only the race uses uncapped wall time. Discard long background stalls.
+export class RaceClock {
+  private remainder=0;
+  reset(){this.remainder=0}
+  advance(seconds:number,run:(dt:number)=>number){
+    const dt=1/60;
+    this.remainder+=Math.min(.25,Math.max(0,seconds));
+    let distance=0;
+    while(this.remainder+1e-10>=dt){
+      this.remainder-=dt;
+      distance+=run(dt);
+    }
+    return distance;
+  }
+}

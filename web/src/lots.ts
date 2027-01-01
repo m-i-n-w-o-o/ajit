@@ -99,7 +99,7 @@ export function syncLots(root:T.Group,plots:Plot[],f:Family,meshes:Map<ResourceK
       const levels=finished(cells);
       for(let i=0;i<levels;i++){
         const layout=s.decor?.[i];
-        ceiling(facade,"#44594d",floorY+i*STOREY,layout??blank());
+        ceiling(facade,"#44594d",floorY+i*STOREY,layout??blank(),i===levels-1);
         decorate(facade,layout??blank(),5.6,true,floorY+i*STOREY);
       }
     }

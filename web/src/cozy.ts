@@ -1,24 +1,28 @@
+import {carve,type Rect} from "./stairwell";
 import * as T from "three";
 import {architecture,casement,WALL} from "./joinery";
 import {pitch,stair,type Layout} from "./decor";
 import {STOREY} from "./grid";
 
 const cream="#f7e7cf",oak="#be8553",dark="#8d5935",cap="#dca36c";
-export function cozyRoom(group:T.Group,layout:Layout,hx:number,hz:number){
+export function cozyRoom(group:T.Group,layout:Layout,hx:number,hz:number,cuts:Rect[]=[]){
   const floor=architecture(),walls:T.Group[]=[];
+  function plank(c:string,x:number,y:number,z:number,w:number,h:number,d:number){
+    for(const p of carve({x,z,w,d},cuts))floor.box(c,p.x,y,p.z,p.w,h,p.d);
+  }
   const n=Math.ceil(hx*3.7),w=2*hx/n;
   for(let i=0;i<n;i++){
     const x=-hx+(i+.5)*w;
     for(let z=-hz;z<hz;){
       const end=Math.min(hz,z+(z===-hz?1+(i*7%6):5));
-      floor.box(["#d4a375","#dbaf80","#e0b78b","#d9a87b"][(i+Math.round(z+hz))%4],x,-.055,(end+z)/2,w-.009,.11,end-z-.014);
+      plank(["#d4a375","#dbaf80","#e0b78b","#d9a87b"][(i+Math.round(z+hz))%4],x,-.055,(end+z)/2,w-.009,.11,end-z-.014);
       z=end;
     }
   }
-  floor.box(dark,0,-.13,0,hx*2,.04,hz*2);
-  floor.box("#7a985a",0,.017,hz-1.03,2,.032,1.64);
+  plank(dark,0,-.13,0,hx*2,.04,hz*2);
+  plank("#7a985a",0,.017,hz-1.03,2,.032,1.64);
   group.add(floor.finish());
-  const d=pitch(hx);
+  const d=pitch(Math.min(hx,hz));
   for(let i=0;i<4;i++){
     const wall=new T.Group(),side=i%2,half=side?hz:hx,normal=side?hx:hz;
     wall.rotation.y=i*Math.PI/2;

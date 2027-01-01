@@ -74,7 +74,7 @@ export function estate(title="아지트 부동산",trim="#345f59"){
   oakShell(group,5.5,4,4,0,0);
   box(trim,0,4.17,0,11.6,.34,8.6);
   box("#f8f0de",0,4.46,0,10.9,.24,7.92);
-  for(const [i,c] of courses.entries())box(i%2?trim:"#52665d",0,c.top-.075,0,2*c.hx,.15,2*c.hz);
+  for(const [i,c] of courses.entries())box(i%2?trim:"#52665d",0,c.top-.068,0,2*c.hx,.136,2*c.hz);
   for(const x of [-3.32,0,3.32]){
     const frame=casement(2.82,2.56,true);frame.position.set(x,.29,4.08);group.add(frame);
     box("#476262",x,1.50,4.13,2.92,2.78,.11);

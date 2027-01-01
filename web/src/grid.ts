@@ -94,9 +94,12 @@ export function snapped(id:number){
     .setPosition(center(id));
 }
 export function mortar(id:number){
-  const {w,d,side}=footprint(id);
+  const {w,d,side,y}=footprint(id);
+  // Recess only the top of the joint where a finished course meets the slab.
+  const inset=y%32===31?.003:0,at=center(id);
+  at.y-=inset/2;
   return new Matrix4().makeRotationY(side?Math.PI/2:0)
-    .scale(new Vector3((side?d:w)*UNIT,DY,(side?w:d)*UNIT-.009)).setPosition(center(id));
+    .scale(new Vector3((side?d:w)*UNIT,DY-inset,(side?w:d)*UNIT-.009)).setPosition(at);
 }
 // 118 blocks per full course, six omitted below the door lintel.
 export const FIRST_FLOOR=118*32-6*17;
