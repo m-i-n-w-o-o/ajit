@@ -1,8 +1,9 @@
+import {tools,toolTiers,firstTool} from "./tools.ts";
 import {points,records,gmOnly} from "./classification";
 import {samples,operatorIds,slots,shopName} from "./gear";
 import {enabled} from "./itemDistribution";
 export * from "./gear";
-export const direct=(id:number)=>isAdmin()||enabled("i:"+id,"shop");
+export const direct=(id:number)=>enabled("i:"+id,"shop");
 // Preview roles are provisioned outside character creation. Production fails closed
 // until the authenticated server provides verified roles and command handlers.
 let admin=false;
@@ -30,9 +31,12 @@ export function displayRack({owned,selected,equipped}:Wardrobe,category:number){
 
   const order=groups[category];
   const cards=samples.map((_,id)=>id)
-    .filter(id=>order.includes(samples[id].slot)&&direct(id)&&!operatorIds.includes(id))
+    .filter(id=>id<firstTool&&order.includes(samples[id].slot)&&direct(id)&&!operatorIds.includes(id))
     .sort((a,b)=>points(records.get("i:"+a)!.grade)-points(records.get("i:"+b)!.grade)||samples[a].price-samples[b].price||
       order.indexOf(samples[a].slot)-order.indexOf(samples[b].slot)).map(card);
-  const admin=category===0&&canUse(operatorIds[0])&&operatorIds.some(direct)?`<h3>운영자 아이템 세트</h3>${operatorIds.every(direct)?'<button id="royal-set">풀세트 착용 · 0원</button>':""}<div class="rack">${operatorIds.filter(direct).map(card).join("")}</div>`:"";
-  return '<div class="rack">'+cards.join("")+'</div>'+admin;
+  const sheet=category===1&&tools.some(t=>direct(t.id))?'<section class="tool-sheet"><b>스윙 도구</b>'+tools.filter(t=>!t.tier).map(t=>'<b>'+t.kind+'</b>').join("")+
+    toolTiers.map((tier,n)=>`<strong>${tier}<small>${tools[n].price.toLocaleString()}원</small></strong>`+
+      tools.filter(t=>t.tier===n).map(t=>direct(t.id)?`<button data-sample="${t.id}" title="${t.material}" aria-pressed="${equipped[2]&&selected[2]===t.id}"><img src="${import.meta.env.BASE_URL}thumbs/i-${t.id}.webp" alt="${t.name}"></button>`:"<span></span>").join("")).join("")+'</section>':"";
+  return sheet+'<div class="rack">'+cards.join("")+'</div>';
+
 }

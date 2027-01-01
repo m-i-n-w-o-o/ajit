@@ -1,3 +1,4 @@
+import {isGrant,toolFor} from "./tools.ts";
 import {goods,type Kind} from "./economy.ts";
 import {fees,records,option,gmOnly} from "./classification.ts";
 import {samples,tierFor} from "./gear.ts";
@@ -41,7 +42,17 @@ export function saveRules(data:Rules){
 if(typeof window!=="undefined")window.addEventListener("storage",e=>{
   if(e.key===storageKey||e.key===null){rules=read();window.dispatchEvent(new Event("distributionchange"))}
 });
-export const enabled=(key:string,source:Source)=>records.get(key)?.grade!=="기본"&&rules[key]?.[source]===true&&(!gmOnly(key)||source==="admin");
+let serverOffersTools=()=>true;
+export function toolAvailability(check:()=>boolean){serverOffersTools=check}
+export function enabled(key:string,source:Source){
+  const row=records.get(key);
+  if(!row||row.grade==="기본"||gmOnly(key)&&source!=="admin")return false;
+  if(source==="shop"){
+    if(isGrant(key)||!row.price)return false;
+    if(key.startsWith("i:")&&toolFor(Number(key.slice(2)))&&!serverOffersTools())return false;
+  }
+  return rules[key]?.[source]===true;
+}
 export const pool=(source:Source,admin=false)=>items.filter(i=>enabled(i.key,source)&&(admin||!gmOnly(i.key)));
 export const eventPool=()=>pool("event");
 export const miningPool=(admin=false)=>pool("mine",admin).filter(i=>i.weight>0);

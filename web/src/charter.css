@@ -1,0 +1,58 @@
+#overlay #panel.oak[data-view=shop]:has(.tool-sheet){width:min(740px,90vw)}
+#panel .tool-sheet{display:grid;grid-template-columns:82px repeat(7,1fr);gap:4px;text-align:center;align-items:center;font-size:12px;margin-bottom:14px;color:#5e4029}
+#panel .tool-sheet small{display:block;font-size:11px;color:#886042}
+#panel .tool-sheet button{display:grid;place-items:center;padding:1px;min-height:0;height:clamp(40px,14vh,82px);background:linear-gradient(#fffdf5,#f3e7cd);border:1px solid #e4cda8;box-shadow:0 2px 2px #76481f26;border-radius:11px}
+#panel .tool-sheet img{height:clamp(38px,13vh,78px);max-width:100%;object-fit:contain}
+#panel .tool-sheet button[aria-pressed=true]{outline:2px solid #738b48}
+#mini-map .council.map-label,#town-map .council.map-label{background:#304f62;color:#fff5cf;border-radius:5px;white-space:nowrap}
+#charter{width:min(710px,92vw);max-height:98vh;max-width:none;margin:auto;border:6px solid #ad7043;border-radius:21px;padding:0 12px 12px;background:#faeed8;color:#58351f;font:bold 13px/1.3 system-ui;box-shadow:inset 0 0 0 3px #edc699,0 10px 26px #3a281975}
+#charter::backdrop{background:#331b0b73}
+#charter header{text-align:center;margin:0 -12px 9px;padding:6px;background:linear-gradient(#e2a774,#c38452);box-shadow:0 3px 4px #79472968}
+#charter header b{display:inline-block;padding:3px 40px;border-radius:10px;background:#ffe9c5;box-shadow:0 2px 4px #74361080;font-size:18px}
+#charter button{color:inherit;font:inherit;min-width:0;min-height:0;padding:0;border:1px solid #b98151;background:linear-gradient(#fff4dd,#efcf9e);border-radius:10px;box-shadow:inset 0 2px 2px #fff9,0 2px 3px #7846234d}
+#charter header button{position:absolute;right:10px;width:30px;font-size:21px;background:none;border:0;box-shadow:none}
+#charter section{display:grid;grid-template-columns:54% 1fr;gap:12px}
+#charter .lots{position:relative;background:radial-gradient(ellipse,#f6ecd3 22%,#ccd8a3 25%,#e3ebbe 52%,#bdcf93);height:94px;border-radius:10px;box-shadow:inset 0 1px 4px #5f542670;display:grid;place-items:center;color:#617342}
+#charter .lots button{position:absolute;transform:translate(-50%,-50%);width:7.8%;height:12px;border-radius:4px;font-size:10px;line-height:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fffaf0;box-shadow:none}
+#charter .lots button:disabled{background:#a9977f;color:white;opacity:.75;font-size:8px}
+#charter .lots button[aria-pressed=true],#charter .policy [aria-pressed=true]{background:linear-gradient(#afc977,#84a350);color:white;border-color:#768f48}
+#charter .garden{height:clamp(90px,28vh,165px);margin:6px 0;position:relative;border-radius:12px;border:3px solid #fffbec;background:url("../../docs/design/fam-sign-v2-294.png") 14.6% 41.3% / 236% 286%;box-shadow:0 2px 5px #62350f66}
+#charter i{position:absolute;right:6px;bottom:5px;background:#fff4dd;padding:3px 7px;border-radius:8px;font-style:normal}
+#charter .standing{position:absolute;left:12%;top:26%;width:46%;height:45%;background:linear-gradient(#dfa56f,#faddad,#c58751);border:4px ridge #9d623d;border-radius:5px;display:grid;place-items:center;color:#573118;overflow-wrap:anywhere;text-align:center;box-shadow:0 3px 3px #40220c61;line-height:1.1}
+#charter .standing:before,#charter .standing:after{content:"";position:absolute;left:-6%;top:-25%;width:10%;height:174%;border-radius:4px;background:linear-gradient(90deg,#71452a,#c08550,#73442b)}
+#charter .standing:after{left:96%}
+#charter .standing[data-tier="1"]{background:linear-gradient(#959a9b,#43484d);border-color:#656464;color:white}
+#charter .standing[data-tier="2"]{background:#332634;border-color:#442d43;color:#ffe88f;text-shadow:0 0 5px orange;box-shadow:inset 0 0 0 2px #ffac88}
+#charter nav,#charter footer,#charter .policy{display:flex;gap:8px}
+#charter button{flex:1}
+#charter nav button{display:grid;justify-items:center;padding:3px 0;gap:6px;background:#fff6e4;font-size:11px}
+#charter nav [aria-pressed=true]{outline:2px solid #df8b2a}
+#charter nav .standing{position:relative;inset:auto;width:44px;height:18px}
+#charter small{font-size:10px;background:#92a859;color:white;border-radius:8px;padding:1px 5px}
+#charter nav button:nth-child(2) small{background:#d78940}
+#charter nav button:last-child small{background:#895535}
+#charter aside{display:flex;flex-direction:column;justify-content:space-between;padding:14px;border-radius:18px;border:5px ridge #cf915e;background:linear-gradient(135deg,#fff5dd,#f6e3c5);box-shadow:0 4px 6px #71371652}
+#charter strong{text-align:center;font-size:17px}
+#charter input{display:block;margin-top:5px;width:100%;padding:8px;background:#fff9eb;border:1px solid #c59560;border-radius:9px;color:inherit}
+#charter .policy button,#charter footer button{height:34px}
+#charter .policy [aria-pressed=true]:before{content:"✓ "}
+#charter footer button:last-child{color:white;background:linear-gradient(#eb9454,#bf4724);border:2px solid #a6431c}
+#charter output{text-align:right;font-size:12px}
+#charter .lots button{height:10px;line-height:8px;font-size:9px}
+#charter .lots button:disabled{font-size:7px}
+#charter .garden .standing{padding:0 7px}
+#charter .garden .standing:before,#charter .garden .standing:after{height:155%}
+#charter nav .standing:before,#charter nav .standing:after{height:190%}
+#panel .tool-sheet{margin-bottom:30px}
+body #town-map.oak .atlas .map-label{padding:1px 5px;line-height:1.05;font-size:10px}
+body #town-map.oak .atlas .map-label.council{background:#364e62;color:#fff6dd}
+body dialog#course-overview{margin:auto;overflow:hidden;border:0;padding:0;border-radius:15px;max-width:100vw;max-height:100vh;width:min(100vw,216vh);background:#f9f3e5}
+#course-overview canvas{display:block;width:100%}
+#course-overview button{position:absolute;right:12px;top:9px;background:#815232;color:white;border:2px solid #fff1cb;border-radius:50%;width:32px;height:32px;padding:0;font-size:19px}
+body dialog.town-view.oak .lots{position:relative;height:180px;background:#c6d697;border-radius:12px}
+body dialog.town-view.oak .lots button{position:absolute;transform:translate(-50%,-50%);width:7%;min-width:0;min-height:0;height:14px;border-radius:4px;font-size:10px;line-height:12px;padding:0}
+body dialog.town-view.oak .lots button[aria-pressed=true]{background:#8d4d21;color:white}
+@media (min-width:810px){
+  body dialog#town-map.oak[open]{translate:55px 0}
+  body dialog#town-map.oak::backdrop{backdrop-filter:none;background:#35231038}
+}

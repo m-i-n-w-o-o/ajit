@@ -11,7 +11,12 @@ export function advance(t:number,speed:number,bike:Bike,gas:number,dt:number){
   const accel=gas*bike.accel*LOOP_ACCEL_MULTIPLIER-15*f.t.y-3*(1-f.n.y)-1;
   return Math.max(-10,Math.min(bike.maxSpeed*1.65,speed+dt*accel));
 }
-export const failed=(hits:number,ms:number)=>hits>=3||ms>=60000;
+export const raceTime=(stunt:boolean)=>stunt?60000:75000;
+export const failed=(hits:number,ms:number,stunt=false)=>hits>=3||ms>=raceTime(stunt);
+export function veteranBuff(at?:number,now=Date.now()){
+  const days=at&&at>0?(now-at)/86400000:0;
+  return days>=30?.35:days>=7?.25:days>=1?.15:0;
+}
 export const fell=(x:number)=>Math.abs(x)>width/2;
 export type Entry={id:string;name:string};
 type RecordTime=Entry&{ms:number;at:number};

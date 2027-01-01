@@ -11,7 +11,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 test("255,257,261,262 shop and bank boundaries",()=>{
   assert.doesNotMatch(read("../src/market.ts"),/24시간 등록/);
   assert.ok(JSON.parse(read("../release.json")).build>=272);
-  for(let i=0;i<402;i++)assert.ok(!description(i).includes("상점 판매"));
+  for(let i=0;i<423;i++)assert.ok(!description(i).includes("상점 판매"));
   assert.match(read("../src/exchange.ts"),/select\(selected===v\?undefined:v\)/);
   assert.doesNotMatch(read("../src/folderIcons.ts").split(" bank:").at(-1),/경매장/);
 });
@@ -27,7 +27,7 @@ test("256 descend wins simultaneous inputs, stops on ground or roof",()=>{
   }
 });
 test("264 extended S and narrow balance section",()=>{
-  assert.ok(practicalLength>165&&practicalLength<200);
+  assert.ok(Math.abs(practicalLength-340)<1e-6);
   const narrow=tasks.find(t=>t.id===3);
   assert.equal(practicalStep(narrow.start+1,0,false,4.5,0,.01).speed,3.6);
 });

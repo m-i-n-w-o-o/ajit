@@ -3,7 +3,7 @@
 export const protocol=1, schemaVersion=241;
 export const features=["profile","register","equip","rename","createFamily","race","craft","open","workshop","gm",
   "bank","player","market","membership","chat","face","skin","guide","commerce","adminShop"] as const;
-export type Feature=typeof features[number]|"bagExpand"|"cashBank"|"raceFree";
+export type Feature=typeof features[number]|"bagExpand"|"cashBank"|"raceFree"|"toolTiers"|"familyCharter";
 const legacy=new Set<Feature>(["profile","bank","player","market","membership","chat","face","skin","guide"]);
 export const unavailable="서버 업데이트 준비 중이에요. 이 기능은 잠시 이용할 수 없어요.";
 
@@ -17,13 +17,13 @@ export function permissions(report:unknown,beta:boolean){
     (!previous||k!=="commerce"&&k!=="adminShop")&&data.features![k]===true:beta&&legacy.has(k)));
   // Optional extension. A complete 241 deployment need not implement bag purchases.
   if(known&&data.schema_version===schemaVersion&&data.features!.bagExpand===true)allowed.add("bagExpand");
-  for(const key of ["cashBank","raceFree"] as const)
+  for(const key of ["cashBank","raceFree","toolTiers","familyCharter"] as const)
     if(known&&data.schema_version===schemaVersion&&data.features![key]===true)allowed.add(key);
   return allowed;
 }
 
 const routes:Record<string,Feature>={
-  cash_bank:"cashBank",admin_race:"raceFree",expand_bag:"bagExpand",shop_stock:"commerce",commerce_action:"commerce",my_profile:"profile",register_player:"register",name_available:"register",equip_player:"equip",
+  create_charter:"familyCharter",cash_bank:"cashBank",admin_race:"raceFree",expand_bag:"bagExpand",shop_stock:"commerce",commerce_action:"commerce",my_profile:"profile",register_player:"register",name_available:"register",equip_player:"equip",
   rename_player:"rename",race_action:"race",bank_move:"bank",player_action:"player",
   family_action:"membership",family_status:"membership",say:"chat",set_face:"face",skin_ticket:"skin",
   gm_task:"gm",consume_ai:"guide"

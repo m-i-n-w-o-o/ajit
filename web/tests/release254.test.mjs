@@ -17,7 +17,7 @@ test("273 exact single white splash and progressbar",()=>{
   assert.match(css,/arrival-art[^}]*object-fit:contain/);
 });
 test("253 every catalog gear thumbnail is present and the auction timer remains three hours",()=>{
-  for(let id=0;id<402;id++)assert.equal(read("../public/thumbs/i-"+id+".webp").slice(0,4),"RIFF");
+  for(let id=0;id<423;id++)assert.equal(read("../public/thumbs/i-"+id+".webp").slice(0,4),"RIFF");
   assert.match(read("../src/exchange.ts"),/경매 3시간/);
   assert.match(read("../src/inventory.ts"),/착용 중/);
 });

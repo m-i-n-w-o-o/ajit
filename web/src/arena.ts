@@ -1,3 +1,6 @@
+import {courseOverview} from "./courseOverview";
+import {Vehicle} from "./vehicle";
+import {raceTime,veteranBuff} from "./circuit";
 import {confirmChoice} from "./input";
 import {isAdmin} from "./wardrobe";
 import {display,matrix} from "./board";
@@ -11,7 +14,7 @@ import {advance,arenas,ENTRY_FEE,failed,fell,finish,journal,length,STUNT_PRIZE_M
 import type {ChibiCharacter} from "./character";
 import type {InputFrame} from "./input";
 
-type Hooks={id:string;guest:()=>string|null;token:(t:string)=>void;name:()=>string;pay:(delta:number)=>boolean;license:()=>void;style:()=>number;duo:()=>boolean;
+type Hooks={renderer:T.WebGLRenderer;veteran:()=>number|undefined;id:string;guest:()=>string|null;token:(t:string)=>void;name:()=>string;pay:(delta:number)=>boolean;license:()=>void;style:()=>number;duo:()=>boolean;
   enter:(style:number)=>void;exit:(x:number,z:number)=>void;tell:(message:string)=>void;allowed:()=>boolean};
 
 const vec=(v:V)=>new T.Vector3(v.x,v.y,v.z);
@@ -21,6 +24,7 @@ function orient(o:T.Object3D,f:Frame){
 }
 function build(scene:T.Scene,i:number){
   const {x,z}=arenas[i],group=new T.Group(),path=i?stunt:license;
+  if(!i)parkBike(group);
   group.name=i?"88열차":"면허 시험장";
   group.position.set(x,i?thickness:.06,z);scene.add(group);
   const end=path.at(-1)!.s;
@@ -130,9 +134,14 @@ function build(scene:T.Scene,i:number){
 }
 // Full-size exam yard, outside the village footprint. No scaled-down gates,
 // cars or buildings need to be moved to fit the four measured tasks.
+function parkBike(parent:T.Group){
+  const bike=new Vehicle(1).root;
+  bike.name="시험용 오토바이";bike.position.set(2.8,0,0);bike.rotation.y=-1.1;
+  parent.add(bike);
+}
 function buildYard(scene:T.Scene){
   const yard=new T.Group();
-  yard.name="2종 소형 기능시험장";yard.position.set(-350,.06,0);yard.visible=false;scene.add(yard);
+  yard.name="2종 소형 면허시험장";yard.position.set(-350,.06,0);yard.visible=false;scene.add(yard);
   const batches=new Map<string,T.BufferGeometry[]>();
   function add(color:string,g:T.BufferGeometry){
     g.deleteAttribute("uv");const group=batches.get(color)??[];group.push(g);batches.set(color,group);
@@ -144,14 +153,30 @@ function buildYard(scene:T.Scene){
   const bounds=new T.Box3().setFromPoints(frames.map(f=>vec(f.p)));
   const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
   const road="#505860",white="#fbf7e7",yellow="#ffce43",green="#225249",orange="#ff662c";
-  box("#8eaf78",220,.15,210,center.x,-.29,center.z);
-  box(road,size.x+13,.16,size.z+13,center.x,-.09,center.z);
+  box("#957154",size.x+13,1.6,size.z+13,center.x,-.99,center.z);
+  box("#a6bd71",size.x+13,.16,size.z+13,center.x,-.09,center.z);
+  parkBike(yard);
+  for(let j=0;j<6;j++){
+    const z=bounds.min.z-8-j*1.4;
+    box("#947655",42,j+.8,1.4,center.x,j/2+.28,z);
+    box("#e6c694",42,.18,1.4,center.x,j+.78,z);
+    for(let i=-2;i<=2;i++)box("#624936",7,.24,.5,center.x+i*8,j+1,z);
+  }
+  for(let j=0;j<18;j++){
+    const hill=new T.SphereGeometry(8,10,7).scale(1,1.45+.62*Math.sin(j),1);
+    add(j%2?"#759957":"#658855",hill.translate(center.x-44+j*5,3,bounds.min.z-17));
+  }
   for(const sign of [-1,1]){
     const x=center.x+sign*(size.x/2+5.5),z=center.z+sign*(size.z/2+5.5);
     box(white,.09,.02,size.z+11,x,0,center.z);box(white,size.x+11,.02,.09,center.x,0,z);
     for(const h of [.46,.92]){
       box("#c6cac6",.08,.08,size.z+12,x+sign*.5,h,center.z);
       box("#c6cac6",size.x+12,.08,.08,center.x,h,z+sign*.5);
+    }
+    for(let k=0;k<12;k++){
+      const x=center.x+sign*(size.x/2+4),z=bounds.min.z+k*5.2;
+      box("#86592d",.37,2,.37,x,.8,z);
+      for(let n=0;n<3;n++)add(n?"#538341":"#356341",new T.ConeGeometry(1.55-n*.25,3,9).translate(x,2+n,z));
     }
     for(let j=bounds.min.z-6;j<=bounds.max.z+6;j+=3)box(green,.12,1,.12,x+sign*.5,.5,j);
     for(let j=bounds.min.x-6;j<=bounds.max.x+6;j+=3)box(green,.12,1,.12,j,.5,z+sign*.5);
@@ -177,15 +202,22 @@ function buildYard(scene:T.Scene){
   for(const task of tasks){
     const {start,end,id,span}=task,w=span/2;
     const section=[at(frames,start),...frames.filter(f=>f.s>start&&f.s<end),at(frames,end)];
+    strip(road,section,[[-Math.max(w+.2,1.3),-.005],[Math.max(w+.2,1.3),-.005]]);
     if(id===3)strip("#d7d2c1",section,[[-w,-.065],[-w,0],[w,0],[w,-.065]]);
     else{
-      strip(id===5?road:"#444d55",section,[[-w,0],[w,0]]);
+      strip("#444d55",section,[[-w,0],[w,0]]);
+      if(id===2||id===5){
+        for(let s=start;s<end;s+=1.5){
+          const a=at(frames,s),b=at(frames,Math.min(end,s+1.5));
+          for(const side of [-1,1])strip((s-start)%3?white:"#c65641",[a,b],[[side*w,.015],[side*(w+.19),.015]].sort((a,b)=>a[0]-b[0]) as Section[]);
+        }
+      }
       for(const side of [-1,1]){
         const line=side*(w-practicalLine/2);
         strip(id===5?white:yellow,section,[[line-practicalLine/2,.009],[line+practicalLine/2,.009]]);
       }
     }
-    if(id>=1&&id<=4)sign(exams[id],section[0],id===4?-3:2.35);
+    if(id>=1&&id<=6)sign(exams[id],section[0],id===4?-3:2.35);
     if(id===3)continue;
     for(let s=start+1.35;s<end-.5;s+=id===4?2.25:3.6){
       const lane=(d:number)=>id===4?.64*Math.sin((d-start)*Math.PI/4.5-Math.PI/2):0;
@@ -194,6 +226,9 @@ function buildYard(scene:T.Scene){
       g.setIndex([0,1,5,0,5,6,2,3,4]);g.computeVertexNormals();add(white,g);
     }
   }
+  sign("시험용 오토바이",at(frames,1.8),-3);
+  sign("2종 소형 면허시험장",at(frames,4),0,true);
+  sign("계단식 관중석",{...frames[0],p:{x:center.x,y:0,z:bounds.min.z-7}},0,true);
   for(const s of coneStations){
     const p=at(frames,s).p;
     box(orange,.4,.05,.4,p.x,.03,p.z);
@@ -202,8 +237,11 @@ function buildYard(scene:T.Scene){
   }
   for(const s of [1,practicalLength-.5]){
     const f=at(frames,s);
-    sign(s===1?"START":"FINISH",f,0,true);
-    strip(white,[at(frames,s),at(frames,s+.28)],[[-1.5,.02],[1.5,.02]]);
+    sign(s===1?"출발선":"도착",f,0,true);
+    for(let row=0;row<2;row++)for(let n=0;n<10;n++){
+      const start=s+row*.24,x=-1.5+.3*n;
+      strip((row+n)%2?white:"#bb4435",[at(frames,start),at(frames,start+.24)],[[x,.023],[x+.3,.023]]);
+    }
   }
   for(const [color,parts] of batches){
     const mesh=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({color,roughness:.9}));
@@ -257,17 +295,30 @@ export class Circuit{
     const b=this.read(i),d=document.createElement("dialog");d.className="gm-plan";
     d.innerHTML="<h3></h3><p></p><pre></pre><button>닫기</button> <button>1,000원 · 접수 / 예약</button>";
     d.querySelector("h3")!.textContent=arenas[i].name;
-    d.querySelector("p")!.textContent=i?"앞으로 가속 · 좌우 균형 유지 · 최단 시간 순 · 일요일 20시 10만원 "+STUNT_PRIZE_MODE:"2종 소형 · 굴절 → 곡선 → 좁은길 감속 → 연속 S자 → 급회전 → 연속진로전환. 앞쪽으로 가속하고 좌우로 균형을 잡아 화살표 쪽으로 콘을 번갈아 피하세요. 선·콘 접촉 3회 또는 60초 경과 시 탈락합니다.";
+    d.querySelector("p")!.textContent=i?"앞으로 가속 · 좌우 균형 유지 · 최단 시간 순 · 일요일 20시 10만원 "+STUNT_PRIZE_MODE:"2종 소형 면허시험장 · 340m / 75초 · "+exams.slice(1).join(" → ")+" · 콘 10개를 번갈아 피하세요. 도착선에서 가속을 놓으세요. 선·콘 접촉 3회 탈락.";
     d.querySelector("pre")!.textContent="대기열  "+(b.queue.map(p=>p.name).join(" → ")||"없음")+"\n"+(i?"주간 순위":"최근 합격자")+"\n"+b.records.map((r,n)=>(i?n+1+"위 ":"")+r.name+" · "+(r.ms/1000).toFixed(2)+"초 "+new Date(r.at).toLocaleString("ko-KR")).join("\n");
     const [close,start]=d.querySelectorAll("button");close.onclick=()=>d.close();
     if(!i){
       const practice=document.createElement("button");
       practice.textContent="마을 연습 · 무료 (면허 미발급)";
       practice.onclick=()=>{d.close();void this.join(0,true)};d.append(practice);
-      start.textContent="시험 보기 · 시티 스쿠터 대여 · 1,000원";
+      start.textContent="시험 보기 · "+(this.h.style()?"내 오토바이":"시험용 오토바이")+" · 1,000원";
+      const help=document.createElement("button");
+      help.textContent="동승 도움 요청";
+      help.onclick=()=>{
+        d.close();
+        const room=document.querySelector<HTMLSelectElement>("#chat-room")!;
+        room.selectedIndex=0;room.dispatchEvent(new Event("change"));
+        const form=document.querySelector<HTMLFormElement>("#chat-dock-form")!;
+        form.querySelector<HTMLInputElement>("#chat-dock-input")!.value="면허시험장에서 베테랑 동승 도움 부탁드려요!";
+        form.requestSubmit();
+      };
+      const view=document.createElement("button");view.textContent="시험장 보기";
+      view.onclick=()=>courseOverview(this.yard,this.h.renderer);
+      d.append(help,view);
     }
     if(isAdmin()&&(!remote.active||available("raceFree")))start.textContent="운영자 무료 접수";
-    if(!available("race")){start.disabled=true;start.textContent="접수 · 서버 업데이트 대기"}
+    if(remote.active&&!available("race")){start.disabled=true;start.textContent="접수 · 서버 업데이트 대기"}
     start.onclick=()=>{d.close();void this.join(i)};
     document.body.append(d);d.onclose=()=>d.remove();d.showModal();
   }
@@ -318,15 +369,15 @@ export class Circuit{
     if(this.running||this.pending||!this.h.allowed())return;
     const b=this.read(i),now=Date.now(),id=this.h.id;
     tick(b,now,!!i);
-    const vehicle=courseVehicle(!!i,this.h.style());
+    const vehicle=courseVehicle(!!i,this.h.style(),!remote.active);
     if(!vehicle.loan&&!vehicle.sku)return this.h.tell("오토바이를 장착하세요.");
     if(!practice){
-      if(!available("race"))return this.h.tell(unavailable);
+      if(remote.active&&!available("race"))return this.h.tell(unavailable);
       if(remote.active){
         if(b.active)return;
         this.pending=true;
         try{
-          const args={guest_id:i?this.h.guest():null,bike:vehicle.sku??null};
+          const args={guest_id:i?this.h.guest():null,bike:i?vehicle.sku:null};
           if(isAdmin()&&!available("raceFree")&&!confirmChoice("현재 서버는 운영자 무료 접수를 지원하지 않아요. 1,000원을 내고 참가할까요?"))return;
           const session=isAdmin()&&available("raceFree")?await rpc("admin_race",args):await rpc("race_action",{op:"start",...args});
           this.runId=session.token;this.stage=0;this.fault="";this.proof=Promise.resolve();
@@ -341,12 +392,12 @@ export class Circuit{
         b.queue.push({id,name:this.h.name()});tick(b,now,!!i);
       }
       if(b.active||b.queue[0].id!==id){this.store(i,b);return this.h.tell("예약 완료 · 순서가 되면 알려 드려요.")}
-      b.queue.shift();b.active=id;b.turn=0;b.expires=now+65000;this.store(i,b);
+      b.queue.shift();b.active=id;b.turn=0;b.expires=now+raceTime(!!i)+5000;this.store(i,b);
     }
     this.practice=practice;this.active=i;this.yard.visible=this.official;this.started=Date.now();this.style=vehicle.style;
     this.duo=!!i&&this.h.duo();this.t=this.speed=this.x=this.hits=this.recover=0;this.touching=false;
     this.h.enter(this.style);this.hint.hidden=false;
-    this.hint.textContent="60초 · 기권";orient(this.player.root,this.route[0]);
+    this.hint.textContent=raceTime(!!i)/1000+"초 · 기권";orient(this.player.root,this.route[0]);
     this.hint.onclick=()=>this.end(false,"기권");
   }
   poll(p:T.Vector3){
@@ -385,8 +436,8 @@ export class Circuit{
     const i=this.active,now=Date.now(),ms=now-this.started;
     const gas=-input.moveZ,bike=BIKES[this.style-1];
     this.duo&&=this.h.duo();
-    this.hint.textContent=this.recover?"추락 · 회복 중":(i?Math.floor(100*this.t/length)+"%":(this.official?exams[taskAt(this.t).id]+" · ":"")+this.hits+"/3회")+" · "+Math.ceil((60000-ms)/1000)+"초 · 기권";
-    if(failed(this.hits,ms)){this.end(false,"시간 초과");return 0}
+    this.hint.textContent=this.recover?"추락 · 회복 중":(i?Math.floor(100*this.t/length)+"%":(this.official?exams[taskAt(this.t).id]+" · ":"")+this.hits+"/3회")+" · "+Math.ceil((raceTime(!!i)-ms)/1000)+"초 · 기권";
+    if(failed(this.hits,ms,!!i)){this.end(false,"시간 초과");return 0}
     if(this.recover){
       p.y=Math.max(.04,p.y-10*dt);p.x-=Math.sign(this.x)*dt;
       this.player.root.quaternion.identity();
@@ -399,8 +450,10 @@ export class Circuit{
       if(!this.t)this.speed=Math.max(0,this.speed);
       this.x+=input.moveX*dt*4;
     }else if(this.official){
-      const v=T.MathUtils.clamp(this.speed+dt*(gas?gas*4:-this.speed*6),0,4.5);
-      const next=practicalStep(this.t,this.x,this.touching,v,input.moveX,dt);
+      const boost=this.h.duo()?veteranBuff(this.h.veteran()):0;
+      if(boost)this.hint.textContent+=" · 동승 +"+Math.round(boost*100)+"%";
+      const v=T.MathUtils.clamp(this.speed+dt*(gas?gas*4*(1+boost):-this.speed*6),0,6.5*(1+boost));
+      const next=practicalStep(this.t,this.x,this.touching,v,input.moveX*(1-boost*.45),dt);
       this.t=next.s;this.x=next.x;this.speed=next.speed;this.touching=next.contact;
       if(next.hit){
         this.hits++;
@@ -422,6 +475,7 @@ export class Circuit{
     orient(this.player.root,f);
     if(i&&fell(this.x)){this.recover=now+1800+p.y*100;this.player.mount(undefined);return 0}
     if(this.hits>=3)this.end(false,"경계선 3회 · 탈락");
+    else if(this.official&&this.t>=practicalLength&&this.speed>.15)this.hint.textContent="가속을 놓아 급정거하세요 · "+Math.ceil((75000-ms)/1000)+"초";
     else if(this.t>=(i?length:this.official?practicalLength:examLength))this.end(true,i?"88열차 완주!":this.practice?"연습 완주!":"오토바이 면허 합격!");
     return Math.abs(this.speed)*dt;
   }

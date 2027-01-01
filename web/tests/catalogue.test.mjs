@@ -9,8 +9,8 @@ import {rotate,facing,clearance,sites,gardenRows,gardenX,pads} from "../src/fron
 
 test("classification, source flags, locked wings and box draws",()=>{
   const count=(key,names)=>names.map(n=>items.filter(i=>i[key]===n).length);
-  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,120,219,59,42,39,10]);
-  assert.deepEqual(count("grade",grades),[10,148,111,127,55,35,17,9]);
+  assert.deepEqual(count("tab",tabs.slice(1)),[8,15,120,219,80,42,39,10]);
+  assert.deepEqual(count("grade",grades),[10,155,111,134,55,42,17,9]);
   const rules=defaults();
   for(const [key,i] of records)assert.deepEqual(rules[key],i.sources);
   globalThis.localStorage={setItem(){}};

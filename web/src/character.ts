@@ -1,3 +1,5 @@
+import {toolMesh} from "./toolMesh";
+import {toolFor,swingDuration} from "./tools";
 import {jetpack} from "./jetpack";
 import {Vehicle} from "./vehicle";
 import {staff} from "./regalia";
@@ -148,6 +150,9 @@ export class ChibiCharacter {
     const grip=this.hoe.children[0];
     if(!grip)return;
     const item=samples[state.selected[2]];
+    grip.children[4]?.removeFromParent();
+    const custom=state.equipped[2]&&toolFor(state.selected[2]);
+    if(custom){grip.children.forEach(v=>v.visible=false);grip.add(toolMesh(custom.id));return}
     grip.children[1].visible=!item&&!purchasedTool;
     const royal=item?.style===3;
     grip.children[0].visible=!royal;
@@ -209,7 +214,8 @@ export class ChibiCharacter {
     return (bone??this.root).getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,bone?.06:.62,0));
   }
   strikePoint(){
-    const [,blade,pick]=this.hoe.children[0].children;
+    const [,blade,pick,,custom]=this.hoe.children[0].children;
+    if(custom)return custom.localToWorld(new THREE.Vector3(0,.55,0));
     const tips=blade.visible?[blade.localToWorld(new THREE.Vector3(0,0,.09))]:
       pick.children.map(o=>o.localToWorld(new THREE.Vector3(0,.105,0)));
     const dir=this.root.getWorldDirection(new THREE.Vector3());
@@ -235,7 +241,7 @@ export class ChibiCharacter {
     }
     if (this.action !== "emote") this.emote = null;
     if (this.action === "sit") this.sitBlend = Math.min(1, this.sitBlend + dt * 7);
-    const phase=(now-this.swingStart)/480;
+    const phase=(now-this.swingStart)/swingDuration(this.outfit.selected[2]);
     const swinging=phase>=0&&phase<1&&!this.vehicle&&!this.planning;
     this.mech?.step(now/1000,distance,this.action,!!this.vehicle,age,swinging?phase:-1,this.combo);
     this.current?.appearance.flap(now/1000,flying);

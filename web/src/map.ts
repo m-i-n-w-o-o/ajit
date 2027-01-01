@@ -1,3 +1,4 @@
+import {site} from "./council";
 import {rings} from "./navigation";
 import {arenas} from "./circuit";
 import type {AjitWorld} from "./world";
@@ -27,7 +28,8 @@ export class TownMap {
       const button=(e.target as Element).closest<HTMLElement>("[data-place]");
       const pin=this.places.find(p=>p.id===button?.dataset.place);
       if(pin){
-        this.modal.close();this.travel(pin.x,pin.z+(pin.kind==="service"?2:6.6));return;
+        this.modal.close();if(pin.kind==="council")return this.travel(site.x+2.6,site.z+11.7);
+        this.travel(pin.x,pin.z+(pin.kind==="service"?2:6.6));return;
       }
       if(!this.large.contains(e.target as Node))return;
       const r=this.large.getBoundingClientRect();
@@ -43,6 +45,7 @@ export class TownMap {
       id:service,name:({shop:"상점",bank:"은행",estate:"부동산",auction:"경매장",furniture:"가구 상점"})[service],kind:"service",
       x:npc.position.x,z:npc.position.z
     }));
+    this.places.unshift({id:"council",kind:"council",name:"♜ 도시 의회",x:site.x,z:site.z});
     for(const a of arenas)this.places.push({...a,id:a.name,kind:"service"});
     for(const p of this.world.plots){
       if(p.ownerId)this.places.push({id:p.id,name:p.number+" · "+family.ownerName(p),x:p.x,z:p.z,kind:p===family.plot?"home":"neighbor"});
@@ -81,7 +84,7 @@ export class TownMap {
         map.append(dot);
         const tag=document.createElement(small?"span":"button");
         tag.className="map-label "+p.kind;tag.textContent=p.name;
-        const max=small?8:16;
+        const max=small?7:11;
         const half=rows[Number(p.x>=0)];
         const row=Math.max(0,Math.min(max-1,Math.floor((p.z+117)*max/234)));
         const next=Array.from({length:max},(_,i)=>i).sort((a,b)=>Math.abs(row-a)-Math.abs(row-b)).find(i=>!half.has(i));

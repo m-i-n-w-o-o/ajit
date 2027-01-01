@@ -1,3 +1,4 @@
+import {swingDuration} from "./tools";
 import {Chamber,councilAccess,chamberFloor,site,landing} from "./council";
 import {doorReached} from "./roomMotion";
 import {setupHUD} from "./hudEditor";
@@ -21,7 +22,7 @@ import {stats} from "./gear";
 import {Absence} from "./absence";
 import {App} from "@capacitor/app";
 import {Capacitor} from "@capacitor/core";
-import {byKey,enabled,mineReward,pool,type Item} from "./itemDistribution";
+import {byKey,enabled,mineReward,pool,toolAvailability,type Item} from "./itemDistribution";
 import {serverFor} from "./servers";
 import {Market,fresh,positive,type Person} from "./market";
 import {Neighbours} from "./peers";
@@ -31,7 +32,7 @@ import type {DemoUsers} from "./demoUsers";
 import {Portrait} from "./portrait";
 import {sound} from "./sound";
 import {watchUpdates} from "./updates";
-import {FittingRoom,confirmPurchase} from "./fitting";
+import {FittingRoom} from "./fitting";
 import type {Service} from "./plaza";
 import "./village.css";
 import {tag,tutorial} from "./neighbours";
@@ -69,6 +70,7 @@ import {stair,STEPS,key,cellAt,blank} from "./decor";
 const root = document.querySelector<HTMLElement>("#game-shell")!;
 const worldRoot = document.querySelector<HTMLElement>("#world")!;
 const overlay = document.querySelector<HTMLElement>("#overlay")!;
+toolAvailability(()=>available("toolTiers"));
 let game: AjitGame | null = null;
 
 const handlers: UIHandlers = {
@@ -97,10 +99,9 @@ const handlers: UIHandlers = {
     const full=host.querySelector<HTMLCanvasElement>("#mannequin");
     if(full&&game)game.market?.preview(full);
     const stock=host.querySelector<HTMLElement>("#supplies");if(stock&&game){
-    if(!enabled("family","shop"))stock.querySelector('[data-action="fam"]')?.remove();
     game.market.shop(stock);game.ropeShop(stock);game.extraShop(stock);
     const f=game.family;
-    if(f.leader&&f.state.created&&(enabled("rename","shop")||game.renamePass)){
+    if(f.leader&&f.state.created&&game.renamePass){
       const b=document.createElement("button");b.disabled=!!f.state.familyNameChangeCount;
       b.textContent=b.disabled?"팸명 변경권 · 인앱 "+won(fees.paidFamily)+" (준비 중)":"팸명 변경권 · "+won(fees.family);
       if(game.renamePass&&!b.disabled)b.textContent="팸명 변경권 사용";
@@ -113,7 +114,7 @@ const handlers: UIHandlers = {
   onGear: index=>game?.gear(index),
   onDeposit: () => game?.deposit(),
   onManage:()=>game?.family.manage(),
-  onCreateFam: () => game?.createFam(),
+
   onChat: (message) => game?.sendChat(message),
   onSitToggle: () => game?.toggleSit(),
 };
@@ -156,6 +157,7 @@ class AjitGame {
   private activeTool = "호미";
   private readonly map:TownMap;
   private flying=false;
+  licenseAt?:number;
   hasMotorcycleLicense=false;
   private motorSpeed=0;
   private mounted=false;
@@ -190,6 +192,10 @@ class AjitGame {
   }
   private ride(on:boolean){
     const item=this.vehicle;
+    if(on&&item&&!licensed(item.style,this.hasMotorcycleLicense)){
+      if(this.mounted)this.ride(false);
+      return ui.toast("오토바이 면허를 먼저 취득하세요.");
+    }
     if(on&&(!item||this.indoors||this.flying||!this.grounded))return;
     if(on){if(this.miningNode)this.stopMining();this.standUp();this.player.setSeated(false)}
     if(!on||!item?.style){
@@ -239,9 +245,8 @@ class AjitGame {
     if(this.outfit.owned.includes(id))return "";
     if(!this.canVisit("shop",false))return "상점에 가까이 가야 이용할 수 있어요.";
     if(this.used>=this.packSize)return "가방을 비우고 다시 시도하세요.";
-    if(isAdmin())return available("adminShop")?"":null;
     if(!direct(id))return "상점 직판 상품이 아니에요. 도감에서 획득처를 확인하세요.";
-    if(item.slot===6&&!licensed(item.style,this.hasMotorcycleLicense||isAdmin()))return "오토바이 면허를 먼저 취득하세요.";
+    if(isAdmin())return available("adminShop")?"":null;
     return "";
   }
 
@@ -297,30 +302,6 @@ class AjitGame {
       ui.toast((bought?"구매 완료 · 장착 실패 · ":"")+(e as Error).message);
       if(remote.active)window.dispatchEvent(new Event("ajit:sync"));
     }finally{this.shopping=false}
-  }
-
-  private async royalSet(){
-    if(!this.canVisit("shop"))return;
-    if(!isAdmin())return ui.toast(unavailable);
-    if(!available("adminShop"))return this.shopStatus();
-    if(remote.active){
-      try{
-        for(const id of operatorIds)if(!this.outfit.owned.includes(id)){
-          const row=await rpc("player_action",{op:"buy",sku:"i:"+id});
-          if(!row?.items?.some((v:{item_id:string;qty:number})=>v.item_id==="i:"+id&&v.qty>0))throw Error("구매 결과를 확인할 수 없어요.");
-          window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
-        }
-      }catch(e){return ui.toast((e as Error).message)}
-    }
-    if(!available("equip"))return ui.toast(unavailable);
-    if(!this.canVisit("shop")||!operatorIds.every(id=>canUse(id)&&direct(id)))return;
-    for(const id of operatorIds){
-      const {slot,name}=samples[id];
-      if(!this.outfit.owned.includes(id))this.outfit.owned.push(id);
-      this.outfit.selected[slot]=id;this.equipped[slot]=true;
-      if(slot===2)this.activeTool=name;
-    }
-    this.applyGear();ui.toast("운영자 세트를 착용했어요");
   }
 
   toggleRide(){if(!this.climb&&!this.circuit?.running)this.ride(!this.mounted)}
@@ -470,9 +451,6 @@ class AjitGame {
 
     this.world = new AjitWorld(this.scene);
     this.map=new TownMap(this.world,(x,z)=>this.travel(x,z));
-    overlay.addEventListener("click",e=>{
-      if((e.target as Element).closest("#royal-set"))this.royalSet();
-    });
     document.querySelector("#rope-climb")!.addEventListener("click",()=>this.useRope());
     document.querySelector("#rope-cancel")!.addEventListener("click",()=>this.reverseClimb(true));
     document.querySelector("#more")!.addEventListener("click",()=>{ui.closePanel();this.family.menu()});
@@ -566,7 +544,7 @@ class AjitGame {
         elapsed:Number.isFinite(this.lastMineAt)?Math.max(0,now-this.lastMineAt):3600,
         impact:Number.isFinite(this.impactAt)?Math.max(0,this.impactAt-now):null
       }:undefined;
-      arrival.saveProgress({skinTickets:this.skinTickets,hasMotorcycleLicense:this.hasMotorcycleLicense,mining,pendingMine:this.pending?.key,ropes:this.ropes,ropeWear:this.wear,furnishings:this.work.stock,collection:this.collection,starterBricks:this.starterBricks,xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
+      arrival.saveProgress({skinTickets:this.skinTickets,licenseAt:this.licenseAt,hasMotorcycleLicense:this.hasMotorcycleLicense,mining,pendingMine:this.pending?.key,ropes:this.ropes,ropeWear:this.wear,furnishings:this.work.stock,collection:this.collection,starterBricks:this.starterBricks,xp:this.xp,money:this.money,pack:this.pack,bank:this.bank,expansions:this.expansions,
         tool:this.activeTool,wardrobe:this.outfit,family:this.family.personal,
         ...(safe?{location:{x,y,z,yaw:this.input.yaw,facing:this.player.root.rotation.y}}:{})});
       return true;
@@ -582,6 +560,7 @@ class AjitGame {
       this.player.transparentOperator(remote.hidden);this.neighbours?.visibility();
     });
     this.skinTickets=profile.skinTickets??0;
+    this.licenseAt=profile.licenseAt;
     this.hasMotorcycleLicense=isAdmin()||profile.hasMotorcycleLicense===true;
     this.ropes=profile.ropes??0;this.wear=profile.ropeWear??0;
     this.work.stock=profile.furnishings??[];
@@ -645,8 +624,8 @@ class AjitGame {
     });
     this.syncFamily();
     this.outfit=wardrobe(profile.wardrobe);
-    if(enabled("i:"+starterTool,"admin")&&isAdmin()&&profile.tool==="초급 곡괭이"&&this.outfit.selected[2]<0){
-      if(!this.outfit.owned.includes(starterTool))this.outfit.owned.push(starterTool);
+    if((!remote.active||profile.tool==="초급 곡괭이"&&isAdmin())&&this.outfit.selected[2]<0&&!this.outfit.owned.includes(starterTool)){
+      this.outfit.owned.push(starterTool);
       this.outfit.selected[2]=starterTool;
     }
     this.activeTool=samples[this.outfit.selected[2]]?.name??"호미";
@@ -742,7 +721,7 @@ class AjitGame {
       if(!held)ui.toast("도구를 장착해 주세요.");return;
     }
     const now=performance.now(),gap=now-this.swingAt;
-    if(gap<480)return;
+    if(gap<swingDuration(this.outfit.selected[2]))return;
     this.swingIndex=(!held&&gap>1000)||!Number.isFinite(gap)?0:(this.swingIndex+1)%3;this.swingAt=now;
     this.player.swing(now,this.swingIndex);
   }
@@ -794,21 +773,23 @@ class AjitGame {
   private collection=fresh();
   private speedMultiplier=1;
   private photos=new Map<string,Portrait>();
-  private person=():Person=>({id:remote.active?"ajit.phase1.fam."+remote.id:this.family.key,name:this.nickname,level:this.level,gender:this.gender,
+  private person=():Person=>({licenseAt:this.licenseAt,id:remote.active?"ajit.phase1.fam."+remote.id:this.family.key,name:this.nickname,level:this.level,gender:this.gender,
     store:this.family.linked?.name,family:this.family.state.created?this.family.name:"",gear:this.outfit});
   private circuit?:Circuit;
   private startMarket(region:string){
     this.seatRegion=region;
     this.circuit=new Circuit(this.scene,region,{
-      id:this.family.key,guest:()=>this.neighbours?.passenger.replace("ajit.phase1.fam.","")||null,
+      renderer:this.renderer,id:this.family.key,guest:()=>this.neighbours?.passenger.replace("ajit.phase1.fam.","")||null,
       token:t=>{if(this.neighbours)this.neighbours.run=t},
-      name:()=>this.nickname,style:()=>(isAdmin()||this.hasMotorcycleLicense)?this.vehicle?.style??0:0,
+      name:()=>this.nickname,style:()=>this.vehicle?.style||this.outfit.owned.map(id=>samples[id]).find(v=>v?.slot===6&&v.style>0)?.style||0,
+      veteran:()=>this.neighbours?.people.find(p=>p.id===this.neighbours?.passenger)?.licenseAt,
       allowed:()=>!this.climb&&!this.isBuilding&&!this.indoors&&!this.onRoof&&!this.transitioning&&!this.neighbours?.driver&&!this.market?.trading,
       pay:delta=>{if(this.money+delta<0)return false;this.money+=delta;this.updateUI();return true},
-      license:()=>{this.hasMotorcycleLicense=true;this.updateUI()},
+      license:()=>{this.licenseAt??=Date.now();this.hasMotorcycleLicense=true;this.updateUI()},
       duo:()=>this.player.motor&&!!this.neighbours?.passenger,
       enter:style=>{
-        this.ride(false);this.stopMining();this.standUp();this.route=undefined;this.flying=false;
+        if(!this.neighbours?.passenger)this.ride(false);
+        this.stopMining();this.standUp();this.route=undefined;this.flying=false;
         this.relocate(this.circuit!.index?87:-87,89);
         this.playerPosition.y=.06;this.mounted=true;this.player.mount(style);
         overlay.classList.add("racing");
@@ -1306,9 +1287,6 @@ class AjitGame {
   }
   extraShop(host:HTMLElement){
 
-    const ticket=document.createElement("button");
-    ticket.disabled=true;ticket.textContent="닉네임 변경권 · 인앱 "+won(fees.paidNickname)+" (준비 중)";
-    host.prepend(ticket);
     for(const i of pool("shop",isAdmin())){
       const k=i.key;
       if(k.startsWith("i:")||k.startsWith("d:")||Object.hasOwn(goods,k)||["rope","family","rename"].includes(k))continue;
@@ -1530,16 +1508,6 @@ class AjitGame {
     this.updateUI();
   }
 
-  createFam(){
-    if(remote.active){ui.closePanel();this.family.estate();return}
-    if(!this.canVisit("shop"))return;
-    if(this.family.state.ticket){ui.closePanel();ui.toast("가방에서 팸 만들기 구매권을 사용하세요.");return}
-    if(this.family.state.created||this.family.plot){ui.closePanel();this.family.manage();return}
-    confirmPurchase("팸 만들기 구매권 · 부지 별도 경매",50000,this.money,()=>{
-      if(this.canVisit("shop")){ui.closePanel();this.family.buy(true)}
-    });
-  }
-
   private syncFamily(){
     const f=this.family;
     f.reconcileBridge();
@@ -1577,7 +1545,7 @@ class AjitGame {
     this.map.sync(f);
     ui.setFamily(f.state.plot,f.state.created?f.name:"",f.linked?.name??"");
     this.editor?.reload();
-    for(const plot of this.world.plots)this.world.paintPlot(plot,f.ownerName(plot));
+    for(const plot of this.world.plots)this.world.paintPlot(plot,f.ownerName(plot),(plot===f.plot?f.state:f.snapshot(plot))?.signTier);
     this.updateUI();
     if(this.started)this.updateAim();
   }
@@ -1912,6 +1880,7 @@ class AjitGame {
         !this.doors.some(d=>Math.abs(p.x-d.x)<1.2&&Math.abs(p.z-d.z-6)<1.1))this.doorLock=false;
     }
     if(this.isBuilding)return this.hover(input,dt);
+    if(this.mounted&&this.player.motor&&!this.hasMotorcycleLicense)this.ride(false);
     let intentLength = Math.hypot(input.moveX, input.moveZ);
     if(this.neighbours?.driverDoll){
       if(intentLength||input.jumpPressed||this.mounted)this.neighbours.exit();

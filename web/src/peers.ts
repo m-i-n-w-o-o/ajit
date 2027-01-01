@@ -1,10 +1,11 @@
+import {arenas} from "./circuit";
 import {confirmChoice} from "./input";
 import {liveBus,remote,rpc} from "./online";
 import {ChibiCharacter} from "./character";
 import type {Person} from "./market";
 import type {Scene} from "three";
 
-type Presence={style?:number;sitting?:boolean;motor:boolean;passenger:string;person:Person;x:number;y:number;z:number;yaw:number};
+type Presence={examLobby?:boolean;style?:number;sitting?:boolean;motor:boolean;passenger:string;person:Person;x:number;y:number;z:number;yaw:number};
 export class Neighbours {
   private bus?:Pick<BroadcastChannel,'postMessage'>;
   private peers=new Map<string,{doll:ChibiCharacter;person:Person;last:number}>();
@@ -15,15 +16,17 @@ export class Neighbours {
   private riding?:{run_id:string;driver:string};
   private confirmed=0;
   private confirming=false;
+  private examLobby=false;
+  private waiting=new Set<string>();
   passenger="";
   driver="";
   private riders=new Map<string,string>();
   private sent=-Infinity;
   constructor(region:string,scene:Scene,private me:string,private player:ChibiCharacter){
     const receive=(data:any)=>{
-      if(data.to===this.me&&data.action==="board"&&this.player.motor&&!this.passenger){
+      if(data.to===this.me&&data.action==="board"&&(this.player.motor||this.examLobby)&&!this.passenger){
         const guest=this.peers.get(data.from);
-        if(guest&&confirmChoice(guest.person.name+"님을 뒷자리에 태울까요?"))this.passenger=data.from;
+        if(guest&&(this.player.motor||this.waiting.has(data.from))&&confirmChoice(guest.person.name+"님을 뒷자리에 태울까요?"))this.passenger=data.from;
       }
       if(data.to===this.me&&data.action==="exit"&&this.passenger===data.from)this.passenger="";
       if(data.to===this.me&&data.action==="push")this.push?.(data.x,data.z);
@@ -48,7 +51,8 @@ export class Neighbours {
       const style=data.motor?data.style??1:undefined;
       if(other.doll.style!==style)other.doll.mount(style);
       other.doll.setSeated(!!data.sitting);
-      this.riders.set(person.id,data.motor?data.passenger:"");
+      if(data.examLobby)this.waiting.add(person.id);else this.waiting.delete(person.id);
+      this.riders.set(person.id,data.motor||data.examLobby?data.passenger:"");
       if(data.passenger===this.me&&data.motor&&!this.player.motor&&(!remote.active||this.requested===person.id)){
         this.driver=person.id;
         if(remote.active&&typeof data.run==="string"&&data.run.length===36&&!this.confirming&&(this.riding?.run_id!==data.run||performance.now()-this.confirmed>450)){
@@ -69,7 +73,7 @@ export class Neighbours {
     if(remote.admin&&remote.hidden){this.exit();this.bus?.postMessage({hidden:true,from:this.me})}
   }
   get driverDoll(){return this.peers.get(this.driver)?.doll}
-  canBoard(id:string){return this.peers.get(id)?.doll.motor&&!this.riders.get(id)}
+  canBoard(id:string){return !!this.peers.has(id)&&(this.peers.get(id)?.doll.motor||this.examLobby&&this.waiting.has(id))&&!this.riders.get(id)}
   board(to:string){this.requested=to;this.bus?.postMessage({action:"board",to,from:this.me})}
   exit(){
     if(this.riding)void rpc("race_action",{op:"leave",...this.riding}).catch(()=>{});
@@ -80,19 +84,23 @@ export class Neighbours {
   seat(){
     for(const [id,rider] of this.riders){
       const driver=this.peers.get(id)?.doll;
-      if(driver&&rider)this.peers.get(rider)?.doll.sitBehind(driver);
+      if(driver?.motor&&rider)this.peers.get(rider)?.doll.sitBehind(driver);
     }
-    this.peers.get(this.passenger)?.doll.sitBehind(this.player);
+    if(this.player.motor)this.peers.get(this.passenger)?.doll.sitBehind(this.player);
     if(this.driverDoll)this.player.sitBehind(this.driverDoll);
   }
   get roots(){return Array.from(this.peers.values(),p=>p.doll.root)}
   get people(){return Array.from(this.peers.values(),p=>p.person)}
   update(now:number,dt:number,person:()=>Person,pose:{x:number;y:number;z:number;yaw:number},indoors:boolean){
+    // A learner cannot mount a motorbike on the street. Reserve the rear
+    // seat in the exam lobby and attach the passenger only after mounting.
+    this.examLobby=!indoors&&!this.player.motor&&Math.hypot(pose.x-arenas[0].x,pose.z-arenas[0].z)<11;
+    if(!this.player.motor&&(!this.examLobby||!this.waiting.has(this.passenger)))this.passenger="";
     if(!indoors&&!(remote.admin&&remote.hidden)&&now-this.sent>(this.player.motor?115:remote.active?185:500)){
-      this.sent=now;this.bus?.postMessage({run:this.run,person:person(),motor:this.player.motor,style:this.player.style,sitting:this.player.getAction()==="sit",passenger:this.passenger,...pose});
+      this.sent=now;this.bus?.postMessage({examLobby:this.examLobby,run:this.run,person:person(),motor:this.player.motor,style:this.player.style,sitting:this.player.getAction()==="sit",passenger:this.passenger,...pose});
     }
     for(const [id,p] of this.peers){
-      if(now-p.last>4000){p.doll.root.removeFromParent();this.peers.delete(id);this.riders.delete(id);if(this.passenger===id)this.passenger="";if(this.driver===id)this.exit()}
+      if(now-p.last>4000){p.doll.root.removeFromParent();this.peers.delete(id);this.waiting.delete(id);this.riders.delete(id);if(this.passenger===id)this.passenger="";if(this.driver===id)this.exit()}
       else p.doll.update(dt,now,0,true);
     }
   }

@@ -13,7 +13,7 @@ import {samples,description,completedSet,isAdmin,type Wardrobe} from "./wardrobe
 import type {ResourceStack} from "./types";
 import "./market.css";
 
-export type Person={store?:string;id:string;name:string;gender:"male"|"female";level:number;family:string;gear:Wardrobe};
+export type Person={licenseAt?:number;store?:string;id:string;name:string;gender:"male"|"female";level:number;family:string;gear:Wardrobe};
 export type Collection={extras?:Record<string,number>;boxes:number[];seen:number[];friends:string[]};
 export const fresh=():Collection=>({boxes:[0,0,0,0,0],seen:[],friends:[]});
 export const commands=[
@@ -225,7 +225,7 @@ export class Market{
   shop(host:HTMLElement){
     const b=this.read(),div=document.createElement("section");div.className="stock";
     const display=(stock:Record<string,number>)=>{
-      div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop")||isAdmin())
+      div.innerHTML="<h3>유저 벽돌 재고</h3>"+bricks.filter(k=>enabled(k,"shop"))
         .sort((x,y)=>retail(x)-retail(y)).map(k=>'<button data-do="'+k+'"><strong class="shop-name">'+goods[k][0]+'</strong><img width="32" height="32" alt="" src="'+import.meta.env.BASE_URL+'thumbs/'+k+'.webp">'+'<span>'+(stock[k]??0)+"개 · "+won(retail(k))+"</span>"+'</button>').join("");
     };
     const refresh=()=>{if(remote.active){
@@ -235,7 +235,7 @@ export class Market{
     refresh();
     div.onclick=async e=>{
       const target=(e.target as HTMLElement).closest("button"),key=target?.dataset.do as Kind;
-      if(!target||target.disabled||!key)return;
+      if(!target||target.disabled||!key||!enabled(key,"shop"))return;
       if(!remote.active)return void this.stock(key,-1);
       if(!this.h.shop())return this.h.toast("상점에 가까이 가세요.");
       target.disabled=true;

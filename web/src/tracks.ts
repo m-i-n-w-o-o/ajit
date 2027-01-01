@@ -152,7 +152,7 @@ export function trestles(){
 // Korean class 2 small motorcycle skills test, Road Traffic Act Enforcement
 // Rule annex 23 §2. The four marked tasks are linked by unscored access roads.
 export const practicalLine=.10,tyreHalf=.06;
-export const exams=["진입로","① 굴절","② 곡선","③ 좁은길","④ 연속진로전환","연결로","종료"];
+export const exams=["연결로","1. 굴절 코스","2. 연속 S자","3. 좁은길 감속","4. 콘 슬라럼","5. 급회전","6. 도착 · 급정거"];
 export type Task={id:number;start:number;end:number;span:number};
 export const tasks:Task[]=[],practical:Frame[]=[];
 function buildExam(){
@@ -176,20 +176,20 @@ function buildExam(){
   path(0,3,[[5,0]]);
   // 3 m legs and 10 m between virtual corners, 1 m inner fillet.
   path(1,1,[[1.5,0],[1.5*pi/2,-pi/2],[7,0],[1.5*pi/2,pi/2],[1.5,0]]);
-  path(5,3,[[4,0]]);
-  // Two 3/8-circumference arcs. Radius measured to the outer edge.
-  path(2,1,[[5.5*pi*.75,-pi*.75],[5.5*pi*.75,pi*.75]]);
-  path(5,3,[[5,0]]);
+  path(0,3,[[33,0],[8*pi,-pi]]);
+  // Two alternating bends return to the original tangent and lateral offset.
+  path(2,1,[[5.5,-1],[11,2],[11,-2],[11,2],[5.5,-1]]);
+  path(0,3,[[6*pi,pi],[10,0]]);
   path(3,.4,[[.4,0],[15,0],[.4,0]]);
-  // Two linked S turns return to the same heading before the hairpin.
-  path(5,3,[[6,0],[4,-.8],[8,1.6],[8,-1.6],[8,1.6],[4,-.8],[12,0],[4.5*pi,pi],[3,0]]);
-  path(4,3,[[27,0]]);
-  path(6,3,[[4,0]]);
+  path(0,3,[[10,0],[6*pi,-pi]]);
+  path(4,3,[[49.5,0]]);
+  path(5,3,[[5*pi,pi],[36,0],[6*pi,-pi]]);
+  path(6,3,[[340-s,0]]);
 }
 buildExam();
 export const practicalLength=practical.at(-1)!.s;
 export const slalom=tasks.find(t=>t.id===4)!;
-export const coneStations=Array.from({length:5},(_,i)=>slalom.start+(i+1)*4.5);
+export const coneStations=Array.from({length:10},(_,i)=>slalom.start+(i+1)*4.5);
 export const taskAt=(s:number)=>tasks.find(t=>s<t.end)??tasks.at(-1)!;
 export function practicalStep(s:number,x:number,contact:boolean,v:number,axis:number,dt:number){
   const speed=taskAt(s).id===3?Math.min(3.6,v):v;

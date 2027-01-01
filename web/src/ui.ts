@@ -30,7 +30,6 @@ export interface UIHandlers {
   onGear:(index:number)=>void;
   onExpand:()=>void;
   onDeposit: () => void;
-  onCreateFam: () => void;
   onManage:()=>void;
   onChat: (message: string) => void;
   onSitToggle: () => void;
@@ -212,7 +211,6 @@ export class GameUI {
       }
       if (button.dataset.action === "sell") this.handlers.onSell(button.dataset.kind as ResourceKind);
       if (button.dataset.action === "deposit") this.handlers.onDeposit();
-      if (button.dataset.action === "fam") this.handlers.onCreateFam();
     });
 
     this.root.addEventListener("submit", (event) => {
@@ -453,7 +451,7 @@ export class GameUI {
     const views: Record<string, { title: string; kicker: string; content: string }> = {
       bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected,this.category):""},
       bank:{kicker:"",title:"아지트 은행",content:name==="bank"?inventory(this.snapshot,true,-1,this.category):""},
-      shop:{kicker:this.city+" 광장",title:"아지트 상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category)+(this.category===1?`<section id="supplies"><button data-action="fam" class="shop-item">${icon("bag")}${this.snapshot.plot?"팸 관리":"팸 만들기 구매권 · 50,000원"}</button>
+      shop:{kicker:this.city+" 광장",title:"아지트 상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category)+(this.category===1?`<section id="supplies">
         <h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div></section>`:""):""},
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
       ranking: { kicker: this.city+" · 1채널", title: this.city+" 채널 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },

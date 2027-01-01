@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import {tools,toolFor} from "./tools.ts";
 import {BIKES} from "./bikes.ts";
 import {basics,records,option,points,statSlots} from "./classification.ts";
 import type {Wardrobe} from "./wardrobe";
@@ -80,15 +81,16 @@ for(let i=1;i<4;i++)samples.push({...samples[54],style:i+1,color:"#"+BIKES[i].pa
 basics.forEach(([,name,slot,color],i)=>{
   if(slot>=0)samples.push({name,gender:"unisex",slot,color,style:i%2,bonus:0,price:0,option:"기본"});
 });
+for(const v of tools)samples.push({name:v.name,price:v.price,style:v.tier,slot:2,color:"#867452",option:"",gender:"unisex",bonus:v.power});
 samples.forEach((s,id)=>{
   const row=records.get("i:"+id)!;
   s.price=row.price;s.name=row.name;s.option=description(id);
-  if(statSlots.includes(s.slot))s.bonus=points(row.grade);
+  if(statSlots.includes(s.slot))s.bonus=toolFor(id)?.power??points(row.grade);
 });
 export function stats(w:Wardrobe){
   const bonus=completedSet(w)?records.get("i:"+w.selected[0])!.setBonus:0;
   const value=(slot:number)=>w.equipped[slot]&&samples[w.selected[slot]]?.slot===slot?samples[w.selected[slot]]?.bonus??0:0;
-  return statSlots.map(slot=>value(slot)+bonus);
+  return statSlots.map(slot=>value(slot)+bonus+(slot===3&&w.equipped[2]?toolFor(w.selected[2])?.luck??0:0));
 }
 
 // One category can contain three distinct pieces in the same set.

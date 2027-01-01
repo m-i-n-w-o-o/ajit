@@ -4,11 +4,11 @@ import {gmError} from '../src/gmErrors.ts'
 import {courseVehicle,BIKES} from '../src/bikes.ts'
 import {permissions,featureFor,features} from '../src/compatibility.ts'
 import {jetpack} from '../src/jetpack.ts'
-test('exam loans the same city scooter independently of ownership; stunt needs a bike',()=>{
+test('exam prefers owned bikes; online stunt needs a bike',()=>{
  for(const owned of [0,1,2,3,4]){
    const bike=courseVehicle(false,owned)
-   assert.deepEqual(bike,{style:1,loan:true,sku:null})
-   assert.equal(BIKES[bike.style-1].id,'city')
+   assert.equal(bike.loan,!owned);assert.equal(bike.style,owned||1)
+   assert.equal(BIKES[bike.style-1].id,BIKES[(owned||1)-1].id)
  }
  assert.equal(courseVehicle(true,0).sku,null)
  assert.equal(courseVehicle(true,4).sku,'i:395')

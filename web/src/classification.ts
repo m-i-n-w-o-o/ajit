@@ -1,3 +1,4 @@
+import {tools,isGrant} from "./tools.ts";
 import {hipNames,price} from "./itemNames.ts";
 import {goods,type Kind} from "./economy.ts";
 import {BIKES} from "./bikes.ts";
@@ -8,6 +9,12 @@ export const grades=["기본","5등급","4등급","3등급","2등급","1등급",
 // Extend a copy, leaving the reviewed design sheet untouched and old save IDs stable.
 const rows=structuredClone(data.items);
 export const records=new Map(rows.map(i=>[i.key,i]));
+for(const v of tools){
+  const key="i:"+v.id;
+  records.set(key,{key,name:v.name,category:"스윙 도구",tab:tabs[5],grade:["5등급","3등급","1등급"][v.tier],price:v.price,
+    option:v.material+" · 채굴력 +"+v.power+"% · 스윙 +"+v.speed+"% · 행운 +"+v.luck+"%",note:"",obtain:"상점 판매",setBonus:0,
+    sources:{shop:true,mine:false,box:false,admin:true,event:false}});
+}
 hipNames.forEach((name,i)=>{
   const key="d:"+(24+i);
   records.set(key,{key,name,category:i<9?"코지 가구":"블랙 가구",tab:tabs[6],grade:"3등급",price:price(24+i),option:"실내 설치",note:"",
@@ -43,7 +50,7 @@ for(const row of records.values()){
   if(row.key==="rename")row.price=1000000;
   if(row.key==="i:375")row.price=4000;
   if(row.key.startsWith("b:"))row.price=[14000,32000,38000,58000,68000][Number(row.key.slice(2))-1];
-  if(/^(look:|face:)/.test(row.key))row.sources.shop=false;
+  if(isGrant(row.key)||!row.price||row.grade==="기본")row.sources={...row.sources,shop:false};
 }
 export const gmOnly=(key:string)=>records.get(key)?.grade==="운영자(GM)";
 const score:Readonly<Record<string,number>>={"기본":0,"5등급":1,"4등급":2,"3등급":3,"2등급":4,"1등급":5,"S급":7,"운영자(GM)":0};

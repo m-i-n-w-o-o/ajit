@@ -1,3 +1,4 @@
+import {site} from "./council.ts";
 import {Vector3} from "three";
 import type {AjitWorld} from "./world";
 
@@ -6,7 +7,8 @@ export const rings=[52,80,111];
 type Lane={x:number;z:number};
 export function road(x:number,z:number,links:Lane[]=[]){
   const r=Math.max(Math.abs(x),Math.abs(z));
-  return links.some(p=>Math.abs(x-p.x)<=1.5&&Math.abs(z-p.z)<=14)||r<=40||Math.min(Math.abs(x),Math.abs(z))<=3||
+  const councilWalk=Math.abs(z-(site.z+12))<=1.5&&x>=site.x&&x<=-80;
+  return councilWalk||links.some(p=>Math.abs(x-p.x)<=1.5&&Math.abs(z-p.z)<=14)||r<=40||Math.min(Math.abs(x),Math.abs(z))<=3||
     rings.some(edge=>Math.abs(r-edge)<=(edge===111?1:3));
 }
 export function miningRoute(world:AjitWorld,start:Vector3,target:Vector3,exact=false){

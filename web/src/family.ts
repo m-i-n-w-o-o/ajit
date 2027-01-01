@@ -1,3 +1,5 @@
+import {openCharter} from "./charter";
+import {charterPrice} from "./plots";
 import {confirmChoice,promptText,showAlert} from "./input";
 import {adjacent,pair,resolveMerge,type Merge} from "./bridge";
 import {countdown,departure,lockout} from "./membership";
@@ -40,6 +42,7 @@ export const stores:Store[]=[
 type Coupon={id:string;issued:number;used:boolean};
 type Shell=Pick<FamilyState,"wall"|"cells"|"legacyCount"|"decor"|"finish">;
 export interface FamilyState {
+  signTier?:number;
   merge?:Merge;annexes?:Record<string,Shell>;
   memberKeys?:Record<string,string>;ownerName?:string;levels?:Record<string,number>;
   decor?:import("./decor").Layout[];
@@ -213,6 +216,7 @@ export class Family {
         ticket:false,plot:p.id,base:fam?.name??"",trade:false,storeId:"",consentStatus:"off",
         approval:false,requests:[],members:[],wall:"",coupons:{},created:true,gridVersion:2
       };
+      state.signTier=[0,1,2].includes(spec?.signTier)?spec.signTier:0;
       if(self){mine=p.id;state.plot=p.id}
       if(brick>=0||!self){
         state.wall=brick<0?"":String(brick).repeat(endCourse(spec.floors));
@@ -619,15 +623,27 @@ export class Family {
       (!this.leader?"팸장만 입찰할 수 있어요.":!this.state.created?btn("manage","팸 만들기"):mine?mine.choices.map((c,i)=>'<p>'+ (i+1)+'지망 · '+this.plots.find(p=>p.id===c.plot)?.number+'번 · '+won(c.price)+' 예치</p>').join(""):form+btn("submit","입찰금 예치 · 제출"))+
       '<article>부동산 공용 금고 · '+won(fund.balance)+' · 행사 70% / 소각 30% · 낙찰 '+fund.history.length+'건</article>'+btn("manage","팸 관리")+(isAdmin()?btn("settle","[운영자] 경매 마감"):""));
   }
-  buy(confirmed=false){
-    if(this.restricted())return;
-    if(remote.active){void town("팸·부지");return}
-    if(!enabled("family","shop"))return;
-    if(!this.state.created&&!this.state.ticket&&!confirmed&&!confirmChoice("팸 만들기 구매권을 구매하시겠습니까? (50,000원)"))return;
-    if(!this.state.created&&!this.state.ticket&&this.hooks.pay()){
-      this.state.ticket=true;this.save();this.dialog.close();showAlert("가방에 팸 만들기 구매권을 넣었어요.");return;
-    }
-    this.manage();
+  private charter(){
+    if(remote.active||this.restricted()||!this.leader||this.personal.created)return;
+    this.dialog.close();
+    openCharter(this.plots.map(p=>({...p,owner:p.ownerId?this.ownerName(p):""})),this.personal.ticket,async(name,id,tier,approval)=>{
+      let error="";
+      await this.exclusive(this.region,()=>{
+        this.occupancy();
+        const s=this.personal,book=this.book(),p=this.plots.find(p=>p.id===id);
+        if(remote.active||!this.leader||s.created||this.read()?.created||!p||p.ownerId||book.leases[id]){
+          error="부지를 다시 확인해 주세요.";return;
+        }
+        if(!/^[가-힣a-zA-Z0-9 ]{2,16}$/.test(name)||/피클|아지트|피코|아띠|운영|관리자|공식|안내원|admin|gm|시발|씨발|병신/i.test(name.replaceAll(" ",""))||this.duplicate(name)||stores.some(v=>v.name===name)){
+          error="이미 사용 중이거나 사용할 수 없는 팸명이에요.";return;
+        }
+        if(!this.hooks.pay(charterPrice(tier,s.ticket))){error="원화가 부족해요.";return}
+        Object.assign(s,{ticket:false,created:true,base:name,approval,plot:id,signTier:tier});
+        book.leases[id]={owner:this.key,price:10000};
+        this.commit(book);
+      });
+      return error;
+    });
   }
   ownsPlot(){
     return !!this.plot&&(!this.leader||this.plot.ownerId===this.key)&&localStorage.getItem(this.region+this.state.plot)===this.plot.ownerId&&!!this.plot.ownerId&&this.canBuild;
@@ -643,10 +659,11 @@ export class Family {
   manage(useTicket=false){
     if(remote.active){void town("팸·부지");return}
     const s=this.state;
+    if(useTicket&&!s.created)return this.charter();
     if(!this.plot){
       this.occupancy();
       this.page("팸 관리",s.created?escapeText(s.base)+this.storageInfo()+btn("settings","팸 설정")+btn("estate","월간 부지 경매"):
-        (s.ticket?(useTicket?familyGuide+this.naming()+btn("create","팸 개설"):"가방에서 팸 만들기 구매권을 사용하세요."):enabled("family","shop")?btn("buy","팸 만들기 구매권 · 50,000원"):"")+
+        btn("charter","팸 개설 · 건설")+
         this.plots.filter(p=>p.ownerId).map(p=>'<button data-fam="join" data-id="'+p.id+'">'+escapeText(this.ownerName(p))+(this.snapshot(p)?.requests.includes(this.nickname)?" · 승인 대기":" · 가입")+'</button>').join(""));
       return;
     }
@@ -743,12 +760,8 @@ export class Family {
     if(id==="region"){this.dialog.close();return this.hooks.region()}
     if(id==="ranking"){this.dialog.close();return this.hooks.rank()}
     if(id==="estate")return this.estate();
-    if(id==="create"&&s.ticket&&!s.created&&this.leader){
-      if(!/^[가-힣a-zA-Z0-9]{2,16}$/.test(s.base)||/피클|아지트|피코|아띠|운영|관리자|공식|안내원|admin|gm|시발|씨발|병신/i.test(s.base)||this.duplicate(s.base))
-        return showAlert("이미 사용 중이거나 사용할 수 없는 팸명이에요.");
-      s.ticket=false;s.created=true;this.save();return this.manage();
-    }
-    if(id==="buy")return this.buy();
+    if(id==="manage")return this.manage();
+    if(id==="charter")return this.charter();
     if(id==="submit")return this.bid();
     if(id==="settle"&&isAdmin())return this.closeMonth(true);
     if(id==="visit"||id==="build"){

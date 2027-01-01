@@ -125,16 +125,16 @@ test("acceleration at apex, forward traversal and duo prize",()=>{
   assert.equal(finish(b,e,BIKES[3],1),50000);assert.equal(finish(b,e,BIKES[3],1),0);
 });
 
-test("Korean motorcycle test yard: four separate tasks, no overlapping lanes",()=>{
+test("Korean motorcycle test yard: six separate tasks, no overlapping lanes",()=>{
   const {tasks,at,practical,coneStations,practicalLength}=m;
   const [turn,s,bridge,cones]=tasks.filter(t=>t.id>=1&&t.id<=4);
   assert.deepEqual([turn.span,s.span,bridge.span,cones.span],[1,1,.4,3]);
   const start=at(practical,turn.start).p,end=at(practical,turn.end).p;
   near(end.x-start.x,10);near(start.z-end.z,6);
-  near(s.end-s.start,5.5*1.5*Math.PI);
+  near(s.end-s.start,44);
   near(bridge.end-bridge.start,15.8);near(at(practical,bridge.start+.4).p.y,.05);
-  near(cones.end-cones.start,27);assert.equal(coneStations.length,5);
-  for(let i=1;i<5;i++)near(coneStations[i]-coneStations[i-1],4.5);
+  near(cones.end-cones.start,49.5);assert.equal(coneStations.length,10);
+  for(let i=1;i<10;i++)near(coneStations[i]-coneStations[i-1],4.5);
   const samples=practical.filter((_,i)=>i%3===0);
   for(const f of samples)for(const g of samples){
     if(g.s-f.s<5)continue;
@@ -146,7 +146,7 @@ test("practical exam: steer alternating sides, reject a straight run",()=>{
   for(const follow of [true,false]){
     let s=0,v=0,x=0,hits=0,contact=false,t=0;
     while(s<m.practicalLength&&!failed(hits,t*1000)){
-      v=Math.min(4.5,v+4/60);
+      v=Math.min(6.5,v+4/60);
       const target=follow&&m.taskAt(s).id===4?-.65*Math.cos(Math.PI*(s-m.slalom.start)/4.5):0;
       const step=m.practicalStep(s,x,contact,v,Math.max(-1,Math.min(1,(x-target)*18)),1/60);
       ({s,x,contact,speed:v}=step);hits+=+step.hit;t+=1/60;

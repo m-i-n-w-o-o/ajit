@@ -12,7 +12,7 @@ test("wallet gates, spread, nominal box EV including required exchange costs",()
   assert.equal(walletStart(false,false),0);
   assert.equal(walletStart(false,true),999999999);
   for(const k of bricks)assert.equal(goods[k][1]/retail(k),.5);
-  assert.equal(items.length,512);
+  assert.equal(items.length,533);
   for(const i of items)assert.equal(records.get(i.key).option,option(i));
   const pools=recipes.map((_,i)=>boxPool(i+1));
   assert.deepEqual(pools.map(p=>p.length),[15,15,16,48,32]);
@@ -45,7 +45,7 @@ test("license ring buffer, disqualification and expired reservations",()=>{
   track.tick(b,now+30100,false);assert.equal(b.queue.length,0);
   for(let n=0;n<12;n++)assert.equal(track.finish(b,entry(n)),0);
   assert.equal(b.records.length,10);assert.equal(b.records.at(-1).id,"u2");
-  assert(track.failed(3,0)&&track.failed(0,60000)&&!track.failed(2,59999));
+  assert(track.failed(3,0)&&track.failed(0,75000)&&!track.failed(2,74999));
   assert(licensed(0,false));
   BIKES.forEach((bike,i)=>{
     assert(!licensed(i+1,false)&&licensed(i+1,true));

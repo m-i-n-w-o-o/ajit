@@ -30,7 +30,7 @@ export const previewAuth: AuthAdapter={
 
 export type LocationState={x:number;y:number;z:number;yaw:number;facing:number};
 export type Progress={
-  skinTickets?:number;hasMotorcycleLicense?:boolean;nameChanges?:number;familyIdentity?:string;pendingMine?:string;
+  skinTickets?:number;licenseAt?:number;hasMotorcycleLicense?:boolean;nameChanges?:number;familyIdentity?:string;pendingMine?:string;
   mining?:{node:string;strikes:number;elapsed:number;impact:number|null;blows:number;pushLimit:number;tied:boolean};
   wardrobe?:import("./wardrobe").Wardrobe; location?:LocationState;
   collection?:import("./market").Collection;

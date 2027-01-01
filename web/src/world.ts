@@ -1,3 +1,4 @@
+import {plotPositions,signPose} from "./plots";
 import {councilExterior,site} from "./council";
 import {oakShell,casement} from "./joinery";
 import {covers,courses,doorKey,routeToEdge,roofGeometry,type Surface,type Point} from "./traversal";
@@ -632,19 +633,7 @@ export class AjitWorld {
   }
 
   private buildPlots(): void {
-    const positions: Array<{x:number;z:number}>=[];
-    for(const side of [-1,1])for(const x of [-64,-46,-28,-10,10,28,46,64]){
-      positions.push({x,z:side*66},{x:side*66,z:x});
-    }
-    // Corners belong to the north/south rows.
-    for(let i=positions.length-1;i>=0;i--)if(Math.abs(positions[i].x)===66 && Math.abs(positions[i].z)===64)positions.splice(i,1);
-    for(const side of [-1,1]){
-      for(const x of [-63,-45,-27,27,45,63])positions.push({x,z:side*94});
-      for(const z of [-54,-36,-18,18,36])positions.push({x:side*94,z});
-    }
-    // Keep ownership keys attached to their original coordinates across upgrades.
-    const ordered=positions.map((position,index)=>({...position,index}))
-      .sort((a,b)=>a.x*a.x+a.z*a.z-b.x*b.x-b.z*b.z||a.index-b.index);
+    const ordered=plotPositions();
     ordered.forEach((position, rank) => {
       const index=position.index;
       const id = `PLOT-${String(index + 1).padStart(3, "0")}`;
@@ -661,12 +650,19 @@ export class AjitWorld {
       reverse.rotation.y=Math.PI;reverse.position.z=-.012;
       reverse.userData.plot=id;board.add(reverse);
       board.name="sign-"+id;board.userData.plot=id;this.plotSigns.push(board);
-      board.position.set(plot.x-4.8,1.26,plot.z+7.26);
+      const {x,z,yaw}=signPose(plot);
+      board.position.set(x,1.26,z);board.rotation.y=yaw;
       this.scene.add(board);
       this.block(board.position.x,board.position.z,1.52,.18,1.725);
       this.addRectSurface(board.position.x,board.position.z,.76,.09,1.725);
       board.userData.surface=this.surfaces.at(-1);
-      board.attach(this.addBox("plot-post",board.position.x,.55,board.position.z,.14,1.1,.14,"#845e44"));
+      board.userData.surface.yaw=yaw;
+      board.userData.block=this.obstacles.at(-1);
+      board.userData.block.yaw=yaw;
+      for(const dx of [-.58,.58]){
+        const post=this.addBox("plot-post",0,0,0,.13,1.6,.14,"#845e44");
+        board.add(post);post.position.set(dx,-.45,0);
+      }
       this.addRectSurface(plot.x,plot.z,PLOT_SIZE/2,PLOT_SIZE/2,.13);
       for(const sign of [-1,1]){
         this.addRectSurface(plot.x+sign*7,plot.z,.11,7.1,.28);
@@ -937,16 +933,17 @@ export class AjitWorld {
     for(let i=this.obstacles.length-1;i>=0;i--)if(this.obstacles[i].lot)this.obstacles.splice(i,1);
     syncLots(this.lots,this.plots,f,this.brickMeshes,b=>this.obstacles.push({...b,lot:true}),this.connection);
   }
-  paintPlot(plot:Plot,name:string){
+  paintPlot(plot:Plot,name:string,tier=0){
     const pad=this.plotMeshes.get(plot.id)!;
-    if(pad.userData.owner===name)return;
+    if(pad.userData.owner===name&&pad.userData.tier===tier)return;
+    pad.userData.tier=tier;
     pad.userData.owner=name;
     const board=this.plotSigns[plot.number-1];
-    const face=lettering(name||String(plot.number),1.52,.93,"#785238","#fff6d7");
+    const face=lettering(name||String(plot.number),1.52,.93,["#785238","#505964","#302a41"][tier],tier===2?"#ffce71":"#fff6d7");
     const oldMat=board.material as THREE.MeshBasicMaterial;
     oldMat.map?.dispose();oldMat.dispose();
     board.material=(board.children[0] as THREE.Mesh).material=face.material;
-    board.userData.text=board.children[0].userData.text=name||String(plot.number);face.geometry.dispose();board.scale.x=name?2:1;board.userData.surface.hx=.76*board.scale.x;
+    board.userData.text=board.children[0].userData.text=name||String(plot.number);face.geometry.dispose();board.scale.x=name?2:1;board.userData.block.w=board.userData.surface.hx=.76*board.scale.x;
     (pad.material as THREE.MeshStandardMaterial).color.set(name?"#74b69c":"#c59e6c");
     const old=pad.getObjectByName("family-name") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>|undefined;
     if(old){

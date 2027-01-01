@@ -1,3 +1,5 @@
+import {openCharter} from "./charter";
+import {plotPositions} from "./plots";
 import {thumb,exchange} from "./exchange";
 import {unavailable} from "./compatibility";
 import {countdown} from "./membership";
@@ -29,6 +31,7 @@ export async function town(tab:string,peer="",refresh=true){
     input.type="number";input.min=String(quantity);input.value=String(quantity);input.setAttribute("aria-label",label+" 수량 또는 원화");
     const b=button(label,async()=>{
       if(b.disabled)return;
+      if(op==="plot"&&!item()){p.textContent="지도에서 입찰할 부지를 선택해 주세요.";return}
       b.disabled=true;
       try{
         await rpc("market_action",{op,target,sku:item(),amount:quantity?+input.value:0});
@@ -49,17 +52,42 @@ export async function town(tab:string,peer="",refresh=true){
     if(tab==="팸·부지"){
       const data=await rpc("family_status"),end=performance.now()+data.remaining;
 
+      const {data:plots}=await db.from("plots").select("plot_no,winning_bid,families(name)").not("family_id","is",null);
+      const lots=plotPositions().map((pos,index)=>{
+        const plot=plots?.find(p=>p.plot_no===index+1);
+        return {...pos,id:String(index+1),number:index+1,owner:plot?(plot.families as any)?.name||"점유":""};
+      });
       const field=document.createElement("input");host.append(field);
       if(data.id&&!data.leader){
         field.remove();line(data.name+" · 팸장만 입찰할 수 있어요.");
       }else if(data.id){
-        field.placeholder="부지 번호 1~50";field.type="number";field.min="1";field.max="50";
+        field.type="hidden";
+        const map=document.createElement("div");map.className="lots";
+        for(const lot of lots){
+          const pin=button(String(lot.number),()=>{
+            field.value=lot.id;
+            for(const p of map.children)p.setAttribute("aria-pressed",String(p===pin));
+          });
+          pin.title=lot.owner;pin.style.left=50+lot.x*.46+"%";pin.style.top=50+lot.z*.45+"%";
+          map.append(pin);
+        }
+        host.append(map);
         line(data.name+" · 신청 순서대로 3지망까지 예치합니다.");
         row("입찰","plot",null,()=>field.value,10000);
       }else{
         host.insertAdjacentHTML("beforeend",familyGuide);
-        field.placeholder="팸 이름";field.maxLength=16;
-        row("팸 개설 · 50,000원","family",null,()=>field.value);
+        if(available("familyCharter")&&plots){
+          field.remove();
+          host.append(button("팸 개설 · 건설",()=>openCharter(lots,false,async(name,id,tier,approval)=>{
+            try{
+              await rpc("create_charter",{name,plot_no:Number(id),sign_tier:tier,approval});
+              d.close();window.dispatchEvent(new Event("ajit:sync"));return "";
+            }catch(e){return (e as Error).message}
+          })));
+        }else{
+          field.placeholder="팸 이름";field.maxLength=16;
+          row("팸 개설 · 50,000원","family",null,()=>field.value);
+        }
         const families=await db.from("families").select("id,name").order("name");
         for(const fam of families.data??[]){
           const join=button(fam.name+" 가입",async()=>{
@@ -77,7 +105,6 @@ export async function town(tab:string,peer="",refresh=true){
         controls.forEach(b=>b.disabled=true);
         countdown(host,()=>end-performance.now(),()=>controls.forEach(b=>b.disabled=false));
       }
-      const {data:plots}=await db.from("plots").select("plot_no,winning_bid,families(name)").not("family_id","is",null);
       for(const lot of plots??[])line(lot.plot_no+"번 · "+(lot.families as any)?.name+" · "+won(lot.winning_bid));
     }else if(tab==="거래"){
       const {data}=await db.from("deals").select("*").eq("status","open");
