@@ -1,3 +1,4 @@
+import {hipModel} from "./hip";
 import {oakShell,casement,architecture} from "./joinery";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -6,7 +7,7 @@ import {STOREY} from "./grid";
 export {names,price} from "./itemNames";
 import {names} from "./itemNames";
 export type Placement={id:number;x:number;z:number;turn:number;step:number};
-export type Layout={items:Placement[];hole?:number};
+export type Layout={theme?:string;items:Placement[];hole?:number};
 export const stair=(id:number)=>id===10||id===11;
 export const edge=(x:number,z:number)=>Math.max(Math.abs(x),Math.abs(z))===5;
 export const key=(x:number,z:number)=>(z+5)*11+x+5;
@@ -31,7 +32,8 @@ function model(id:number){
   const cyl=(c:string,x:number,y:number,z:number,r:number,h:number,b=r)=>add(c,new T.CylinderGeometry(r,b,h,32),x,y,z);
   const legs=(x:number,z:number,h:number)=>{for(const a of [-x,x])for(const b of [-z,z])cyl(wood,a,h/2,b,.058,h,.045)};
   const knob=(x:number,y:number,z:number)=>box(brass,x,y,z,.04,.16,.065);
-  if(id<8){
+  if(id>=24)g.add(hipModel(id));
+  else if(id<8){
     const frame=["#875334",ivory,olive,"#474e52","#945a37",ivory,olive,"#684029"][id],door=id>=4;
     const h=door?2.95:1.52,w=door?1.95:1.45;
     const arch=id===2||id===6,top=arch?h-w/2:h;
@@ -167,7 +169,7 @@ export function decorate(group:T.Group,l:Layout,half:number,outside=false,base=0
     }
     group.add(m);
     // Flat rugs are walkable. Use the rotated meshes including arms and legs.
-    if(!outside&&p.id>=12&&p.id!==21)solids.push(new T.Box3().setFromObject(m,true));
+    if(!outside&&p.id>=12&&![21,27,36].includes(p.id))solids.push(new T.Box3().setFromObject(m,true));
   }
   if(!outside){
     const steps=l.items.filter(p=>stair(p.id)).sort((a,b)=>a.step-b.step);

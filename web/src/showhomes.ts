@@ -1,3 +1,4 @@
+import {suites} from "./themes";
 import * as T from "three";
 import {bricks} from "./economy";
 import {enabled} from "./itemDistribution";
@@ -8,7 +9,7 @@ import type {Plot,ResourceKind} from "./types";
 
 // Separate from the 50 auction parcels. Each upper landing is clear of
 // the previous floor's opening, so the player can walk off in either direction.
-export function displayFloor(level:number):Layout{
+export function displayFloor(level:number,building=level+1):Layout{
   const reverse=level%2===1;
   const id=[10,11].find(n=>enabled("d:"+n,"shop"));
   const items:Layout["items"]=[];
@@ -18,10 +19,10 @@ export function displayFloor(level:number):Layout{
     const k=reverse?20-i:i;
     items.push({id,step:i,turn:0,x:k<=10?5:15-k,z:k<=10?5-k:-5});
   }
-  for(const [n,x,z,turn] of [[15,-2,-2,0],[16,1,-1,0],[17,2,-1,3],[18,3,-3,0],[22,-3,2,0],[23,3,2,0],[21,0,1,0],[level?2:4,0,5,0],[0,3,5,0],[1,-3,5,0],[0,-5,-2,1],[0,-5,1,1]]){
+  for(const [n,x,z,turn] of [...suites[building-1][level][1],[level?2:4,0,5,0],[0,3,5,0],[1,-3,5,0],[0,-5,-2,1],[0,-5,1,1]]){
     if(enabled("d:"+n,"shop"))items.push({id:n,x,z,turn,step:0});
   }
-  return {items,hole:id===undefined?undefined:key(reverse?5:-5,reverse?5:-5)};
+  return {items,theme:suites[building-1][level][0],hole:id===undefined?undefined:key(reverse?5:-5,reverse?5:-5)};
 }
 export interface DisplayHome {plot:Plot;levels:number;cells:number[];decor:Layout[]}
 export function showhomes(scene:T.Scene,sources:Map<ResourceKind,T.InstancedMesh>,joints:T.InstancedMesh){
@@ -37,7 +38,7 @@ export function showhomes(scene:T.Scene,sources:Map<ResourceKind,T.InstancedMesh
     const lod=new T.LOD(),root=new T.Group(),far=new T.Group(),facade=new T.Group();
     facade.name=plot.id;facade.position.set(plot.x,0,plot.z);scene.add(facade);facade.add(lod);
     lod.addLevel(root,0);lod.addLevel(far,24,.08);
-    const cells=legacyCells(endCourse(levels)),decor=Array.from({length:levels},(_,j)=>displayFloor(j));
+    const cells=legacyCells(endCourse(levels)),decor=Array.from({length:levels},(_,j)=>displayFloor(j,levels));
     const source=sources.get(materials[i%materials.length])!;
     const wall=new T.InstancedMesh(source.geometry,source.material,cells.length);
     const seams=new T.InstancedMesh(joints.geometry,joints.material,cells.length);

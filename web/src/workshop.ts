@@ -5,7 +5,9 @@ import type {Family,FamilyState} from "./family";
 import {bricks,goods,won} from "./economy";
 import {choose} from "./rope";
 
+const sections=["외벽 · 계단","실내 가구","코지","블랙"];
 function art(id:number){
+  if(id>=24)return `<img class="piece hip" src="${import.meta.env.BASE_URL}thumbs/d-${id}.webp" alt="${names[id]}">`;
   const col=id%4,row=Math.floor(id%12/4);
   return '<i class="piece '+(id<12?"outer":"inner")+'" style="background-position:'+((id<12?[14,41,68,94]:[2,34,66,98])[col])+'% '+(id<12?[12,49,87]:[1,50,99])[row]+'%"></i>';
 }
@@ -22,7 +24,7 @@ export class Workshop{
   private step=1;
   constructor(private fam:()=>Family,private buy:(value:number)=>boolean,private save:()=>void){
     window.addEventListener("distributionchange",()=>{
-      if(this.d.open&&this.d.querySelector(".catalogue"))this.shop(this.d.querySelector(".inner")?1:0);
+      if(this.d.open&&this.d.querySelector(".catalogue"))this.shop(Number(this.d.querySelector<HTMLElement>("nav [aria-pressed=true]")?.dataset.tab??0));
     });
     this.d.id="studio";document.body.append(this.d);
   }
@@ -34,13 +36,13 @@ export class Workshop{
     };
     if(!this.d.open)this.d.showModal();
   }
-  shop(tab=0,focus=tab*12){
-    const available=(id:number)=>Math.floor(id/12)===tab&&enabled("d:"+id,"shop");
+  shop(tab=0,focus=tab===3?33:tab*12){
+    const available=(id:number)=>(id>=33?3:Math.floor(id/12))===tab&&enabled("d:"+id,"shop");
     if(!available(focus))focus=names.findIndex((_,id)=>available(id));
-    if(focus<0)return this.open(tabs(["외벽 · 계단","실내 가구"],tab)+"<p>판매 중인 상품이 없어요.</p>",b=>this.shop(+b.tab!));
+    if(focus<0)return this.open(tabs(sections,tab)+"<p>판매 중인 상품이 없어요.</p>",b=>this.shop(+b.tab!));
     const items=names.map((name,id)=>available(id)?
       '<button data-item="'+id+'" title="'+name+'" aria-pressed="'+(focus===id)+'">'+art(id)+'</button>':"").join("");
-    this.open(tabs(["외벽 · 계단","실내 가구"],tab)+'<div class="catalogue">'+items+'</div><aside>'+art(focus)+
+    this.open(tabs(sections,tab)+'<div class="catalogue">'+items+'</div><aside>'+art(focus)+
       '<strong>'+names[focus]+'</strong><small>보유 '+(this.stock[focus]||0)+'개 · '+won(price(focus))+'</small><button data-buy>구매</button>'+
       (stair(focus)?'<button data-bulk>20칸 구매 · '+won(price(focus)*20)+'</button>':'')+'</aside>',b=>{
       if(b.tab!==undefined)return this.shop(+b.tab);

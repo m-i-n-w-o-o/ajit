@@ -47,3 +47,5 @@ dialog.decision::backdrop,#studio::backdrop{background:#251d134d;backdrop-filter
 #overlay.building #arrange{display:block;position:absolute;top:8px;left:calc(50% + 64px);z-index:15;pointer-events:auto}
 body #overlay:has(#panel[data-view=bag]:not(.hidden)),body #overlay:has(#panel[data-view=bag]:not(.hidden)) .scrim{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 #overlay #panel .buy-rope{background:var(--linen);color:var(--grove);font:700 14px system-ui;border:3px solid var(--linen-hi);border-radius:18px;box-shadow:var(--tile);padding:5px 12px}
+#studio img.piece.hip{object-fit:contain;width:100%;max-height:100%;background:none;min-height:0}
+#studio .catalogue:has(.hip){grid-template-columns:repeat(3,1fr)}

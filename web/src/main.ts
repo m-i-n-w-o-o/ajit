@@ -1,3 +1,5 @@
+import {doorReached} from "./roomMotion";
+import {setupHUD} from "./hudEditor";
 import {pitch as stairPitch} from "./decor";
 import {flightStep,ropePoint,type Passage} from "./traversal";
 import {shopNotice} from "./compatibility";
@@ -324,7 +326,7 @@ class AjitGame {
   private suppressJump=false;
   private launching=false;
   private flightControls(){
-    const allowed=(isAdmin()||hasWings(this.outfit))&&!this.indoors&&!this.climb&&!this.isBuilding&&!this.circuit?.running;
+    const allowed=(isAdmin()||(!this.indoors&&hasWings(this.outfit)))&&!this.climb&&!this.isBuilding&&!this.circuit?.running;
     if(!allowed)this.flying=false;
     this.input.minPitch=this.flying?-1.15:.04;
     this.input.pitch=Math.max(this.input.pitch,this.input.minPitch);
@@ -332,7 +334,7 @@ class AjitGame {
     ride.classList.toggle("hidden",!this.vehicle||this.indoors||this.flying||!!this.climb);
     ride.textContent=this.mounted?"하차":"탑승";
     const button=document.querySelector<HTMLButtonElement>("#fly")!;
-    button.classList.toggle("hidden",!allowed);
+    button.classList.toggle("hidden",!isAdmin()&&!allowed);
     const jump=document.querySelector<HTMLButtonElement>("#jump-button")!;
     document.getElementById("descend")!.classList.toggle("hidden",!this.flying);
     const label=this.flying?"상승":"점프";
@@ -341,7 +343,7 @@ class AjitGame {
   }
 
   toggleFlight(){
-    if(!this.started||this.climb||this.circuit?.running||this.transitioning||this.isBuilding||this.indoors||(!isAdmin()&&!hasWings(this.outfit)))return;
+    if(!this.started||this.climb||this.circuit?.running||this.transitioning||this.isBuilding||(!isAdmin()&&(this.indoors||!hasWings(this.outfit))))return;
     if(!this.flying){
       this.ride(false);this.stopMining();this.standUp();this.player.setSeated(false);
       this.grounded=false;
@@ -349,7 +351,7 @@ class AjitGame {
       const p=this.playerPosition;
       this.altitude=Math.min(36,p.y+3);
       // Separate the initial clearance from vertical speed integration.
-      p.y=Math.max(p.y,this.world.supportHeight(p.x,p.z,p.y+.06)+.38);
+      p.y=Math.max(p.y,this.support(p.x,p.z,p.y+.06)+.38);
       this.launching=true;
     }else this.suppressJump=ui.jumping;
     this.flying=!this.flying;this.velocityY=0;
@@ -494,6 +496,7 @@ class AjitGame {
     }
     ui.joystick.addEventListener("pointerdown",()=>this.stopMining());
     this.input = new InputController(this.renderer.domElement, ui.joystick, ui.knob);
+    setupHUD();
     this.resize();
     new ResizeObserver(()=>this.resize()).observe(worldRoot);
     window.addEventListener("resize", () => this.resize());
@@ -742,12 +745,14 @@ class AjitGame {
     this.swingIndex=(!held&&gap>1000)||!Number.isFinite(gap)?0:(this.swingIndex+1)%3;this.swingAt=now;
     this.player.swing(now,this.swingIndex);
   }
+  private railJump=false;
   jump(): void {
     if (!this.started||this.climb) return;
     if(this.flying){this.altitude=Math.min(36,this.altitude+.75);return}
     if (this.seated) this.standUp();
     if (!this.grounded) return;
     if(this.miningNode)this.stopMining();
+    this.railJump=this.indoors;
     this.velocityY = 6.8;
     this.grounded = false;
     this.player.trigger("jump");
@@ -1008,11 +1013,11 @@ class AjitGame {
     if(!this.indoors)return this.world.nearestBench(this.playerPosition);
     let best:Bench|null=null,distance=2.35;
     for(const p of this.layout.items){
-      if(p.id!==15&&p.id!==17)continue;
+      if(![15,17,24,30,33].includes(p.id))continue;
       const x=p.x*this.pitchCell,z=p.z*this.pitchCell,d=Math.hypot(x-this.playerPosition.x,z-this.playerPosition.z);
       if(d>=distance)continue;
-      const facing=p.turn*Math.PI/2,seatY=p.id===15?.76:.5;
-      best={x,z,facing,seatY,seats:seats(x,z,facing,p.id===15?2.35:.81,seatY)};
+      const facing=p.turn*Math.PI/2,seatY=p.id===17?.5:.76;
+      best={x,z,facing,seatY,seats:seats(x,z,facing,[15,24,33].includes(p.id)?2.35:.81,seatY)};
       distance=d;
     }
     return best;
@@ -1560,7 +1565,7 @@ class AjitGame {
     }
     if(this.roomPlot){
       if(!this.canVisitHome(this.roomPlot)||this.roomLevel>=this.roomFloors){if(this.indoors)this.leaveRoom();else this.relocate(0,0)}
-      else this.world.house.showRoom(this.layout);
+      else this.showInterior();
     }
     this.map.sync(f);
     ui.setFamily(f.state.plot,f.state.created?f.name:"",f.linked?.name??"");
@@ -1662,6 +1667,11 @@ class AjitGame {
   }
   private get layouts(){return this.roomPlot?this.roomData(this.roomPlot)?.decor:this.family.state.decor}
   private get layout(){return this.layouts?.[this.roomLevel]??blank()}
+  private showInterior(){
+    const layout=this.layout;
+    this.world.house.showRoom(layout);
+    document.querySelector("#exit-room")!.textContent=(layout.theme?layout.theme+" · ":"")+(this.roomLevel+1)+"층 나가기 ↗";
+  }
   private builtLevels=0;
   private get roofY(){return floorY+this.roomFloors*STOREY}
   private askDoor(plot?:Plot){
@@ -1705,7 +1715,7 @@ class AjitGame {
     if(up&&p.y>=STOREY-.02){
       this.hatchLock=true;
       if(this.roomLevel+1<this.roomFloors){
-        this.roomLevel++;p.y=0;this.world.house.showRoom(this.layout);
+        this.roomLevel++;p.y=0;this.showInterior();
       }else{
         this.indoors=false;this.onRoof=true;this.scene.visible=true;
         this.scene.add(this.player.root);overlay.classList.remove("indoors");
@@ -1715,7 +1725,7 @@ class AjitGame {
       }
     }else if(down&&(this.onRoof||p.y<.1)){
       if(this.onRoof)void this.enterRoom(lot,below,true);
-      else{this.roomLevel=below;this.world.house.showRoom(this.layout);this.landOnStep()}
+      else{this.roomLevel=below;this.showInterior();this.landOnStep()}
     }
   }
   private askRappel(){
@@ -1803,8 +1813,8 @@ class AjitGame {
       veil.hidden=true;veil.getAnimations().forEach(a=>a.cancel());this.transitioning=false;return;
     }
     this.world.house.resize(this.roomData(plot)?.cells??[]);this.roomPlot=plot;
-    this.indoors=true;this.flightControls();
-    this.world.house.roomScene.add(this.player.root);this.world.house.showRoom(this.layout);
+    this.flying=this.railJump=false;this.indoors=true;this.flightControls();
+    this.world.house.roomScene.add(this.player.root);this.showInterior();
     this.scene.visible=false;
     this.playerPosition.set(0,0,this.world.house.halfZ*.5);this.velocityY=0;this.grounded=true;
     if(fromRoof)this.landOnStep();
@@ -1920,7 +1930,7 @@ class AjitGame {
         const step=Math.hypot(dx,dz);dx=step*Math.sin(angle);dz=step*Math.cos(angle);
       }
       if(this.indoors){
-        this.world.house.slide(this.playerPosition,dx,dz);
+        this.world.house.slide(this.playerPosition,dx,dz,this.railJump&&!this.grounded,this.flying);
         if(this.roomLevel===0&&this.playerPosition.z>this.world.house.halfZ-1&&Math.abs(this.playerPosition.x)<1&&!this.doorLock)this.askDoor();
       }else if(this.onRoof){
         const lot=this.roomPlot??this.family.plot!,p=this.playerPosition;
@@ -1939,9 +1949,9 @@ class AjitGame {
         if(!this.miningNode||dx||dz)this.world.slide(this.playerPosition,dx,dz);
         this.collide(dt,dx,dz);
         if(!this.flying&&this.playerPosition.y<1)for(const plot of this.doors){
-          const threshold=plot.z+5.96;
-          if(Math.abs(this.playerPosition.x-plot.x)>.67||z<threshold||this.playerPosition.z>=threshold)continue;
-          this.playerPosition.z=threshold;
+          // Test the approach apron before the finished shell, jambs or
+          // wall colliders can push the capsule out of the threshold.
+          if(!doorReached(this.playerPosition.x-plot.x,this.playerPosition.z-plot.z,z-plot.z,this.playerPosition.y,dx,dz))continue;
           if(this.grounded&&!this.doorLock&&this.canVisitHome(plot)){this.askDoor(plot);return 0}
         }
       }
@@ -1965,13 +1975,13 @@ class AjitGame {
 
     const { x, z } = this.playerPosition;
     if(this.flying){
-      const floor=this.world.supportHeight(x,z,this.playerPosition.y+.15);
+      const floor=this.support(x,z,this.playerPosition.y+.15);
       const down=ui.descending()||performance.now()<this.dropUntil;
       const next=flightStep(this.playerPosition.y,this.altitude,floor,dt,pitchRate,ui.jumping||input.jumpHeld,down);
       if(down&&next.y<=floor+.001){
         this.toggleFlight();this.grounded=true;next.y=floor;this.dropUntil=0;
       }
-      const limit=this.world.ceilingLimit(this.playerPosition);
+      const limit=this.indoors?Math.max(STOREY-2.14,floor+.38):this.world.ceilingLimit(this.playerPosition);
       this.altitude=Math.min(limit,next.altitude);
       next.y=Math.min(limit,next.y);
       if(next.y>=this.altitude-.001)this.launching=false;
@@ -1980,6 +1990,7 @@ class AjitGame {
       this.player.root.position.copy(this.playerPosition);
       return intentLength;
     }
+    if(this.grounded)this.railJump=false;
     const STEP = 0.32;
     if (this.grounded) {
       // Follow the terrain height: step up small ledges/steps/rings, step down, or start falling off an edge.

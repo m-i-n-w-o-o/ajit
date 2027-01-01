@@ -1,3 +1,4 @@
+import {hipNames,price} from "./itemNames.ts";
 import {goods,type Kind} from "./economy.ts";
 import {BIKES} from "./bikes.ts";
 import data from "../../docs/design/item-classification-v1.json" with {type:"json"};
@@ -7,6 +8,11 @@ export const grades=["기본","5등급","4등급","3등급","2등급","1등급",
 // Extend a copy, leaving the reviewed design sheet untouched and old save IDs stable.
 const rows=structuredClone(data.items);
 export const records=new Map(rows.map(i=>[i.key,i]));
+hipNames.forEach((name,i)=>{
+  const key="d:"+(24+i);
+  records.set(key,{key,name,category:i<9?"코지 가구":"블랙 가구",tab:tabs[6],grade:"3등급",price:price(24+i),option:"실내 설치",note:"",
+    obtain:"가구점",setBonus:0,sources:{shop:true,mine:false,box:false,admin:true,event:false}});
+});
 for(const [i,bike] of BIKES.entries()){
   const key="i:"+(i?392+i:54);
   records.set(key,{...records.get("i:54")!,key,name:bike.name,price:bike.price,option:bike.grade+" · 2인승 · "+bike.maxSpeed+"m/s"});

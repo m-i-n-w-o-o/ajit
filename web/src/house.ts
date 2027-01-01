@@ -3,7 +3,7 @@ import {finished,STOREY,center,DX,DZ,DY,LAYER,floorY} from "./grid";
 import * as T from "three";
 import type {Plot} from "./types";
 import {cozyRoom} from "./cozy";
-import {slideRoom} from "./roomMotion";
+import {slideRoom,activeGuards,stairBounds} from "./roomMotion";
 import {stair,STEPS,pitch,decorate,cellAt,blank,type Layout} from "./decor";
 
 export function disposePart(o:T.Object3D){
@@ -38,16 +38,17 @@ export class House {
   readonly roomScene=new T.Scene();
   private walls:T.Group[]=[];
   private solids:T.Box3[]=[];
+  private guards:ReturnType<typeof stairBounds>=[];
   private risers:T.Box3[]=[];
   private roomKey="";
   cutaway(camera:T.Vector3){
     for(const wall of this.walls)wall.visible=camera.dot(wall.position)<wall.position.lengthSq();
   }
-  slide(pos:T.Vector3,dx:number,dz:number){
+  slide(pos:T.Vector3,dx:number,dz:number,jump=false,flight=false){
     // Adjacent treads are walkable. Stop at the side of taller risers
     // unless the entire avatar can pass under the stringer.
     const blocked=this.risers.filter(b=>b.max.y>pos.y+.32&&b.min.y<pos.y+2.10);
-    slideRoom(pos,dx,dz,this.solids.concat(blocked),this.halfX,this.halfZ);
+    slideRoom(pos,dx,dz,[...this.solids,...blocked,...(flight?[]:activeGuards(this.guards,pos.y,jump))],this.halfX,this.halfZ);
   }
   halfX=10
   halfZ=10
@@ -88,6 +89,7 @@ export class House {
       shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,.012,c.z);this.furnishings.add(shadow);
     }
     const stride=pitch(this.halfX);
+    this.guards=stairBounds(layout.items.filter(v=>stair(v.id)),stride,STOREY/STEPS,this.halfX,this.halfZ);
     this.risers=layout.items.filter(v=>stair(v.id)).map(v=>{
       const y=v.step*STOREY/STEPS;
       return new T.Box3().setFromCenterAndSize(new T.Vector3(v.x*stride,y-.27,v.z*stride),

@@ -361,7 +361,7 @@ export class Family {
       팸:row("manage","팸 관리",this.plot?this.plot.number+" · "+this.progress:"팸 만들기와 부지 선택")+row("estate","부동산","월간 입찰 · 방어"),
       친구:row("friends","친구 목록","친구 정보 · 1:1 거래"),
       도감:row("catalog","통합 아이템 도감","6개 분류 · 수집률")+row("exchange","행운상자 · 장비","교환 · 개봉 · 장착"),
-      설정:row("region","서버 변경","상세 지역별 진행도 이어하기")+this.labels.map((v,i)=>btn("label"+i,'<span>'+v+' 표시</span><i class="switch" aria-hidden="true"></i>',this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
+      설정:row("hud279","HUD 버튼 편집","위치 · 크기 · 투명도")+row("region","서버 변경","상세 지역별 진행도 이어하기")+this.labels.map((v,i)=>btn("label"+i,'<span>'+v+' 표시</span><i class="switch" aria-hidden="true"></i>',this.shown[i])).join("")+row("ranking","채널 순위")+row("camera","시점 초기화")+row("notice","공지 · 업데이트"),
     };
     if(remote.active)panes.팸=row("online-fam","팸·부지","온라인 개설 · 월간 입찰")+row("online-deal","거래","거래 요청 확인")+row("online-auction","경매장");
     if(remote.active)panes.우편함="";
@@ -734,6 +734,7 @@ export class Family {
       s.canBuild??={};s.canBuild[user]=!s.canBuild[user];this.save();return this.settings();
     }
     if(id==="notice")return this.page("공지",'<article>광역 서버와 통합 도감, 오토바이 동승 기능이 추가됐어요.</article>'+btn("idx-설정","돌아가기"));
+    if(id==="hud279"){this.dialog.close();window.dispatchEvent(new Event("ajit:edit-hud"));return}
     if(id==="camera"){this.dialog.close();return this.hooks.camera()}
     if(id==="me"){this.dialog.close();return this.hooks.exchange("내 프로필")}
     if(id==="close")return this.dialog.close();
