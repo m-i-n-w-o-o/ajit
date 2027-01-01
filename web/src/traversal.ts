@@ -15,6 +15,29 @@ export function covers(s:Surface,x:number,z:number){
 
 // Trim courses and the walkable roof use exactly the same extents.
 export const courses=Array.from({length:9},(_,i)=>({hx:5.95-i*.42,hz:4.55-i*.41,top:4.72+i*.14}));
+// InputController already normalizes the stick. Pitch rotates only the forward axis.
+export function flightVelocity(moveX:number,moveZ:number,yaw:number,pitch:number,speed:number){
+  const forward=moveZ*Math.cos(pitch),sin=Math.sin(yaw),cos=Math.cos(yaw);
+  return {
+    dx:(-cos*moveX+sin*forward)*speed,
+    dy:Math.sin(pitch)*moveZ*speed,
+    dz:(-sin*moveX-cos*forward)*speed
+  };
+}
+
+export function flightBank(pitch:number,roll:number,vertical:number,strafe:number,yawDelta:number,dt:number,active:boolean){
+  const turn=dt>0?Math.atan2(Math.sin(yawDelta),Math.cos(yawDelta))/dt:0;
+  // Local +Z faces forward. Turning toward local +X lowers that shoulder with negative roll.
+  const targetX=active?-.26*Math.max(-1,Math.min(1,vertical/9)):0;
+  const targetZ=active?Math.max(-.38,Math.min(.38,.30*strafe-.09*turn)):0;
+  const blend=1-Math.exp(-8*dt);
+  const ease=(from:number,to:number)=>{
+    const v=from+(to-from)*blend;
+    return !active&&Math.abs(v)<.016?0:v;
+  };
+  return {pitch:ease(pitch,targetX),roll:ease(roll,targetZ)};
+}
+
 export function flightStep(y:number,target:number,floor:number,dt:number,pitchRate:number,held:boolean,down=false){
   const min=Math.min(36,floor+(down?0:.38));
   const rate=down?-7:held?Math.max(5,Math.min(9,7+pitchRate)):pitchRate;

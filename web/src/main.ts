@@ -6,7 +6,7 @@ import {Chamber,councilAccess,chamberFloor,site,landing} from "./council";
 import {doorReached} from "./roomMotion";
 import {setupHUD} from "./hudEditor";
 import {pitch as stairPitch} from "./decor";
-import {flightStep,ropePoint,type Passage} from "./traversal";
+import {flightVelocity,flightStep,ropePoint,type Passage} from "./traversal";
 import {shopNotice} from "./compatibility";
 import {unavailable} from "./compatibility";
 import {town} from "./town";
@@ -1924,11 +1924,6 @@ class AjitGame {
       }
     }
     if (this.started) {
-      // Camera offset is (sin yaw, -cos yaw). Screen right is forward × up.
-      const sin=Math.sin(input.yaw), cos=Math.cos(input.yaw);
-      const forward=input.moveZ*(this.flying?Math.cos(input.pitch):1);
-      const moveX=-cos*input.moveX+sin*forward;
-      const moveZ=-sin*input.moveX-cos*forward;
       const running=input.running||intentLength>.91;
       const boost=isAdmin()?2.5:this.equipped[0]&&samples[this.outfit.selected[0]]?.style===3?2.5:1+stats(this.outfit)[0]/100;
       let speed=this.speedMultiplier*(this.flying?7.2:running?4.8:3.4)*(this.mounted?(this.vehicle?.style?2.5:1.65):boost);
@@ -1937,9 +1932,10 @@ class AjitGame {
         this.motorSpeed=intentLength?Math.min(bike.maxSpeed,this.motorSpeed+bike.accel*dt):0;
         speed=this.motorSpeed*this.speedMultiplier;
       }
-      if(this.flying&&!this.launching)pitchRate=Math.sin(input.pitch)*input.moveZ*speed;
+      const velocity=flightVelocity(input.moveX,input.moveZ,input.yaw,this.flying?input.pitch:0,speed);
+      if(this.flying&&!this.launching)pitchRate=velocity.dy;
       const {x,z}=this.playerPosition;
-      let dx=moveX*speed*dt,dz=moveZ*speed*dt;
+      let dx=velocity.dx*dt,dz=velocity.dz*dt;
       if(waypoint){
         const dist=Math.hypot(waypoint.x-x,waypoint.z-z);
         const scale=dist?Math.min(1,speed*dt/dist):0;
@@ -2239,7 +2235,7 @@ class AjitGame {
     const now=performance.now();
     if(ui.attacking())this.attack(true);
     this.player.stunned=this.circuit?.stunned??false;
-    this.player.update(dt,now,this.distanceMoved,this.grounded||this.isBuilding,this.velocityY,input.running||moveAmount>.91,this.flying);
+    this.player.update(dt,now,this.distanceMoved,this.grounded||this.isBuilding,this.velocityY,input.running||moveAmount>.91,this.flying,input.moveX);
     if(!this.indoors&&!this.isBuilding)this.demo?.update(now);
     if(!this.indoors&&!this.isBuilding)for(const {character} of this.world.staff)character.update(dt,now,0,true);
     if(this.started&&!this.isBuilding&&!this.indoors){

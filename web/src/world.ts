@@ -426,7 +426,6 @@ export class AjitWorld {
     };
     roof(8.05,6.5,4.68,-.12);
     roof(7.725,6.175,4.98,-.12);
-    this.guard(this.surfaces.at(-1)!);
     if(isShop){
       const eave=rotate(0,-.12,yaw);
       this.obstacles.push({x:centerX+eave.x,z:centerZ+eave.z,w:8.05,d:6.5,yaw,bottom:4.01,top:4.68});
@@ -577,7 +576,6 @@ export class AjitWorld {
     const {x,y,z}=g.position;
     this.block(x,z,11,8.6,y+courses[0].top);
     this.orient(g,this.obstacles.length-1);
-    this.guard({...courses[0],x,z,top:y+courses[0].top,yaw:g.rotation.y});
     for(const c of courses)this.surfaces.push({...c,x,z,top:y+c.top,yaw:g.rotation.y});
   }
   private buildFacilities(): void {

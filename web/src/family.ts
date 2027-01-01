@@ -342,16 +342,22 @@ export class Family {
   }
   menu(tab="메뉴"){
     if(tab==="메뉴"){
-      const tiles=[
-        ["bag","가방",clay("bag")],["shop","상점",clay("shop")],["auction","경매장",clay("bank")],["catalog","도감",clay("more")],
-        remote.active?["idx-우편함","우편함",clay("mail")]:["idx-친구","친구",clay("chat")],
-        ["map","동네 지도",clay("map")],["idx-팸","팸 · 랭킹",clay("ranking")],["idx-설정","설정",icon("settings")]
-      ];
-      this.page("아지트 메뉴",'<div class="identity">'+btn("idx-프로필",escapeText(this.nickname)+" · Lv."+this.hooks.level())+
-        '<strong>보유 '+won(this.hooks.balance())+'</strong></div><div class="launcher">'+
-        tiles.map(([id,label,img])=>btn(id,img+label)).join("")+'</div><footer>'+
-        btn("idx-친구","친구")+btn("idx-도감","행운상자 · 장비")+btn("ranking","랭킹")+
-        (isAdmin()?btn("idx-운영자","운영자"):"")+btn("notice","도움말")+'</footer>');
+      const item=(id:string,label:string,symbol:string,detail="")=>btn(id,
+        '<i>'+icon(symbol)+'</i><span>'+label+'</span>'+detail+icon("next"));
+      const group=(title:string,rows:string)=>'<div class="menu-group"><h3>'+title+'</h3>'+rows+'</div>';
+      const account='<small>'+escapeText(this.nickname)+' · Lv.'+this.hooks.level()+
+        '<br>보유 '+won(this.hooks.balance())+'</small>';
+      this.page("아지트 메뉴",
+        group("내 정보",item("idx-프로필","프로필","smile",account))+
+        group("가방 · 경제 · 거래",
+          item("bag","가방","bag")+item("shop","상점","shop")+item("auction","경매장","hammer")+
+          item("catalog","도감","book")+item("idx-도감","행운상자 · 장비","ticket"))+
+        group("팸 · 커뮤니티",
+          item("idx-팸","팸 · 랭킹","estate")+item("idx-친구","친구","group")+item("ranking","랭킹","star")+
+          (remote.active?item("idx-우편함","우편함","mail"):""))+
+        group("이동 · 설정",
+          item("map","동네 지도","map")+item("idx-설정","설정","settings")+item("notice","도움말","report"))+
+        (isAdmin()?group("운영자 전용",item("idx-운영자","운영자","key")):""));
       this.dialog.classList.add("oak","home-menu");
       const mail=this.dialog.querySelector<HTMLElement>('[data-fam="idx-우편함"]');
       if(mail)void mailBadge(mail);

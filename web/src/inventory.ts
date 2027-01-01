@@ -4,6 +4,8 @@ import {goods,bricks,won} from "./economy";
 import type {GameSnapshot,ResourceStack} from "./types";
 
 const paths:Record<string,string>={
+ mail:"M3 5h18v14H3ZM3 6l9 7 9-7",
+ map:"M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16",
  book:"M5 3H20V18H6Q2 20 6 21H20M5 3V18M9 4V17",
  audio:"M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19",
  settings:"M10 2h4l1 3 3 1 3-1 2 4-3 2v3l2 2-2 4-4-1-2 3h-4l-2-3-4 1-2-4 2-2v-3L1 9l2-4 3 1 3-1ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",

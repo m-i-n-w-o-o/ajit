@@ -60,19 +60,19 @@ body dialog.oak[open] >footer button:last-child,body dialog.oak.bag-upgrade arti
   flex:1 1 0;order:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
   width:100%;height:auto;min-height:0;max-height:none;max-width:none;display:block;margin:0;padding:2px 3px 5px;scrollbar-width:thin;scrollbar-color:#dcb78b transparent
 }
-#overlay #panel.oak #pack-meter:not(:empty),body dialog.oak[open]>footer,body #fam.oak.home-menu section footer{
+#overlay #panel.oak #pack-meter:not(:empty),body dialog.oak[open]>footer{
   flex:none;order:2;display:flex;align-items:center;justify-content:space-between;gap:6px;
   min-height:32px;padding:5px 2px 0;margin:0;border:0;border-top:2px solid #e5c99d;box-shadow:inset 0 1px white;background:none;color:var(--ink)
 }
 body dialog.oak[open]>footer p{flex:1;margin:0;padding:0;font:inherit;text-align:left;color:inherit}
-#overlay #panel.oak #pack-meter strong,.oak .identity strong{background:#f4e2c3;box-shadow:inset 0 1px 3px #c6905866;border-radius:10px;padding:6px 10px}
-#overlay #panel.oak #pack-meter strong:before,.oak .identity strong:before{content:"◉ ";color:#ae6b2c}
+#overlay #panel.oak #pack-meter strong{background:#f4e2c3;box-shadow:inset 0 1px 3px #c6905866;border-radius:10px;padding:6px 10px}
+#overlay #panel.oak #pack-meter strong:before{content:"◉ ";color:#ae6b2c}
 #overlay #panel.oak #pack-meter progress{flex:1;max-width:26%}
 #overlay #panel.oak :is(.rack,.bag-list),body dialog.oak.exchange236[open]>section{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:7px 10px;padding:2px
 }
 #overlay #panel.oak[data-view] :is(.rack button,.bag-card),body dialog.oak.exchange236 .exchange-item,
-body dialog.oak[open] article,body dialog#fam.oak[open] .launcher button,#overlay #panel.oak .ledger-row,
+body dialog.oak[open] article,#overlay #panel.oak .ledger-row,
 body dialog#fam.oak.indexed section.menu-cards button[data-fam],body dialog#fam.oak .sound label{
   border:1px solid #e7cda7;background:var(--tile-face);color:var(--ink);border-radius:12px;box-shadow:var(--rim);
   padding:6px;min-width:0;margin:0;font-size:inherit;opacity:1
@@ -118,12 +118,25 @@ body .bag-upgrade>p{text-align:center;margin:5px 0}
 body dialog.oak.bag-upgrade.beta-dialog article{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;min-height:49px}
 body .bag-upgrade article+article{margin-top:6px}
 body dialog.oak.bag-upgrade article button:disabled{color:#8e6949;opacity:.85}
-body dialog#fam.oak.home-menu[open]>section{display:flex;flex-direction:column;gap:9px;margin-top:13px}
-.oak .identity{display:flex;align-items:center;justify-content:space-between}
-body dialog#fam.home-menu .launcher{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:10px;flex:1}
-body dialog#fam.oak[open] .launcher button{display:grid;position:relative;align-content:center;justify-items:center;gap:3px;font-size:1.08em;font-weight:900}
-body dialog#fam.home-menu .launcher svg,.house-summary svg{height:min(12vh,72px);width:auto;color:#91765c;fill:#e4ccad;filter:drop-shadow(0 2px 1px #713f2240)}
-#fam .launcher [data-unread]:after{content:attr(data-unread);position:absolute;right:5px;top:5px;padding:3px 6px;border-radius:99px;color:white;background:#d7552e}
+body dialog#fam.oak.home-menu[open]>section{margin-top:13px}
+#fam.oak.home-menu .menu-group{display:block}
+#fam.oak.home-menu .menu-group h3{margin:14px 0 4px;padding:0 12px;font:800 12px/1.4 system-ui;color:#8a6a45}
+#fam.oak.home-menu .menu-group:first-child h3{margin-top:2px}
+#fam.oak.home-menu .menu-group button{
+  position:relative;display:flex;align-items:center;width:100%;min-height:48px;height:auto;margin:0;
+  padding:8px 12px;gap:10px;border:0;border-radius:0;background:transparent;box-shadow:none;
+  text-align:left;color:#302c24;font:800 15px/1.3 system-ui;touch-action:manipulation
+}
+#fam.oak.home-menu .menu-group button+button::before{content:"";position:absolute;top:0;left:44px;right:0;height:1px;background:#ead7b4}
+#fam.oak.home-menu .menu-group button:active{background:#f3e6cd}
+#fam.oak.home-menu .menu-group button:focus-visible{outline:2px solid #c28a5a;outline-offset:-2px}
+#fam.oak.home-menu .menu-group button i{display:grid;place-items:center;flex:none;width:34px;height:34px;background:#eaf0e1;color:#526746;border-radius:11px}
+#fam.oak.home-menu .menu-group i svg{width:21px;height:21px}
+#fam.oak.home-menu .menu-group button span{flex:1}
+#fam.oak.home-menu .menu-group button small{font:600 12px/1.4 system-ui;text-align:right;color:#615747}
+#fam.oak.home-menu .menu-group button>svg{width:18px;height:18px;color:#927956;flex:none}
+#fam.oak.home-menu .menu-group [data-unread]::after{content:attr(data-unread);position:absolute;right:42px;top:50%;transform:translateY(-50%);padding:2px 7px;border-radius:99px;font-size:12px;color:white;background:#b14034}
+.house-summary svg{height:min(12vh,72px);width:auto;color:#91765c;fill:#e4ccad;filter:drop-shadow(0 2px 1px #713f2240)}
 body dialog#fam.oak.indexed>nav{order:-1;margin:0 auto;height:auto;inset:auto;position:relative;overflow:auto;flex-flow:row nowrap}
 body dialog#fam.oak.indexed nav button{padding:5px 9px}
 body #fam.oak.indexed nav svg,body #fam.oak.indexed section>h3,body #fam.oak.indexed .sound legend{display:none}
@@ -156,14 +169,10 @@ body #town-map.oak footer nav button{flex:none;width:auto;color:#fff;background:
   #overlay #panel.oak[data-view] nav.folders button svg{display:none}
   body #fam.oak .sound input[type=range]{max-width:40%}
 }
-body dialog#fam.oak.indexed[open] nav button,body dialog#fam.oak.home-menu .identity button,body dialog#fam.oak.home-menu footer button{
+body dialog#fam.oak.indexed[open] nav button{
   margin:0;width:auto;min-height:26px;min-width:max-content;display:block;padding:5px 10px;background:linear-gradient(#fff8e6,#f6e0bd);border:1px solid #e5bd91;box-shadow:var(--rim);color:var(--ink);border-radius:14px
 }
 body dialog#fam.oak.indexed[open] nav button[aria-pressed=true]{background:var(--fruit);color:white}
-body dialog#fam.oak.home-menu .identity strong{white-space:nowrap}
-body dialog#fam.oak.home-menu section footer{justify-content:start}
-body dialog#fam.oak.home-menu section footer button:last-child{margin-left:auto}
-body dialog#fam.oak.home-menu .identity button{max-width:60%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 body dialog.oak.town-view[open]>section{grid-template-columns:repeat(2,minmax(0,1fr))}
 body dialog.oak.town-view article img,body dialog.oak.exchange236 .exchange-item img{margin:0}
 body dialog.oak.exchange236[data-exchange="아이템 선택하기"] .exchange-item:has(button:only-of-type):not(:has(label)){

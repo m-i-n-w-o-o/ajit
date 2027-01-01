@@ -1,3 +1,4 @@
+import {flightBank} from "./traversal";
 import {toolMesh} from "./toolMesh";
 import {toolFor,swingDuration} from "./tools";
 import {jetpack} from "./jetpack";
@@ -221,12 +222,14 @@ export class ChibiCharacter {
     const dir=this.root.getWorldDirection(new THREE.Vector3());
     return tips.sort((a,b)=>b.dot(dir)-a.dot(dir))[0];
   }
+  private bank={pitch:0,roll:0};
+  private lastYaw?:number;
   private swingStart=-Infinity;
   private combo=0;
   swing(now:number,index:number){this.swingStart=now;this.combo=index}
   planning=false;
   private plan?:THREE.Mesh;
-  update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false, flying=false) {
+  update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false, flying=false, strafe=0) {
     const moving = distance > 1e-6;
     if (this.action === "sit" && (moving || !grounded)) this.setSeated(false);
     const age = (now - this.actionStarted) / 1000;
@@ -248,9 +251,15 @@ export class ChibiCharacter {
     this.current?.appearance.express(this.emote,age);
     if (this.hoe.children.length)
       this.hoe.children[0].visible = this.action==="mine" || (this.action !== "emote" && this.action !== "sit");
-    this.visual.rotation.x=this.stunned?.34+.08*Math.sin(now*.009):0;
+    const yaw=this.root.rotation.y;
+    if(flying||this.bank.pitch||this.bank.roll){
+      this.bank=flightBank(this.bank.pitch,this.bank.roll,vertical,strafe,yaw-(this.lastYaw??yaw),dt,
+        flying&&!grounded&&!this.stunned&&!this.vehicle);
+    }
+    this.lastYaw=yaw;
+    this.visual.rotation.x=this.stunned?.34+.08*Math.sin(now*.009):this.vehicle?0:this.bank.pitch;
     if(this.stunned){this.visual.rotation.z=.14*Math.sin(now*.011);this.hoe.visible=false}
-    else if(!this.vehicle)this.visual.rotation.z=0;
+    else if(!this.vehicle)this.visual.rotation.z=this.bank.roll;
     if(this.vehicle&&this.current){
       const v=this.vehicle;
       v.step(distance,this.root.rotation.y,dt);
