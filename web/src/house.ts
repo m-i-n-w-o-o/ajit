@@ -25,6 +25,9 @@ export function ceiling(group:T.Group,color:string,base:number,layout:Layout,top
     box(group,color,p.w,.16,p.d,p.x,y-.08,p.z).name="roof-slab";
   }
   if(!top)return;
+  roofFrame(group,x,y,z,nx,nz);
+}
+function roofFrame(group:T.Group,x:number,y:number,z:number,nx:number,nz:number){
   const frame=new T.Group();frame.name="roof-door";
   frame.position.set(x,y,z);frame.rotation.y=Math.atan2(nx,nz);
   group.add(frame);
@@ -40,7 +43,15 @@ export class House {
   readonly shell=new T.Group();
   readonly sign=new T.Group();
   readonly roomScene=new T.Scene();
-  private walls:T.Group[]=[];
+  private layers:{group:T.Group;walls:T.Group[];solids:T.Box3[];guards:ReturnType<typeof stairBounds>;risers:T.Box3[]}[]=[];
+  private active=0;
+  activate(level:number){
+    const layer=this.layers[level];
+    if(!layer)return;
+    this.active=level;
+    this.origin.y=floorY+level*STOREY;
+    this.solids=layer.solids;this.guards=layer.guards;this.risers=layer.risers;
+  }
   private solids:T.Box3[]=[];
   private guards:ReturnType<typeof stairBounds>=[];
   private risers:T.Box3[]=[];
@@ -48,7 +59,10 @@ export class House {
   readonly origin=new T.Vector3();
   cutaway(camera:T.Vector3){
     camera=camera.clone().sub(this.origin);
-    for(const wall of this.walls)wall.visible=camera.dot(wall.position)<wall.position.lengthSq();
+    this.layers.forEach(({group,walls},i)=>{
+      group.visible=i<=this.active;
+      for(const wall of walls)wall.visible=camera.dot(wall.position)<wall.position.lengthSq();
+    });
   }
   slide(pos:T.Vector3,dx:number,dz:number,jump=false,flight=false){
     // Adjacent treads are walkable. Stop at the side of taller risers
@@ -76,12 +90,20 @@ export class House {
   private furnishings=new T.Group();
   private roofColor="#44594d";
   private signature="";
-  showRoom(layout:Layout,below:Layout|undefined){
-    this.furnishings.position.copy(this.origin);
-    const signature=JSON.stringify([layout,below,this.halfX,this.halfZ]);
-    if(this.roomKey===signature)return;
-    this.roomKey=signature;
-    this.furnishings.traverse(disposePart);
+  showRooms(plans:Layout[],level:number){
+    this.furnishings.position.set(this.origin.x,floorY,this.origin.z);
+    const signature=JSON.stringify([plans,this.halfX,this.halfZ]);
+    if(this.roomKey!==signature){
+      this.roomKey=signature;
+      this.furnishings.traverse(disposePart);
+      this.furnishings.clear();this.roomScene.add(this.furnishings);
+      this.layers=plans.map((layout,i)=>this.buildLayer(layout,plans[i-1],i,i===plans.length-1));
+    }
+    this.activate(level);
+  }
+  private buildLayer(layout:Layout,below:Layout|undefined,index:number,top:boolean){
+    const layer=new T.Group();layer.position.y=index*STOREY;
+    this.furnishings.add(layer);
     const underside=new T.Group();underside.name="ceiling";
     const stride=pitch(this.stairHalf);
     for(const p of carve({x:0,z:0,w:2*this.halfX,d:2*this.halfZ},openings(layout.items,stride)))
@@ -91,25 +113,23 @@ export class House {
       face.geometry.clearGroups();
       face.geometry.setDrawRange(18,6);
     }
-    this.furnishings.clear();this.furnishings.add(underside);this.roomScene.add(this.furnishings);
-    const lower=below?.items.filter(p=>stair(p.id)&&p.step>=13)??[];
-    this.walls=cozyRoom(this.furnishings,layout,this.halfX,this.halfZ,openings(lower,stride));
-    if(lower.length){
-      const lowerRun=new T.Group();
-      decorate(lowerRun,{items:lower},this.stairHalf);
-      lowerRun.position.y=-STOREY;this.furnishings.add(lowerRun);
+    layer.add(underside);
+    const walls=cozyRoom(layer,layout,this.halfX,this.halfZ,openings(below?.items??[],stride),index===0);
+    if(top){
+      const {end,nx,nz}=landing(layout,index);
+      roofFrame(layer,end.x*stride,STOREY,end.z*stride,nx,nz);
     }
     const content=new T.Group();
-    this.solids=decorate(content,layout,this.stairHalf);
-    this.furnishings.add(content);
-    for(const bounds of this.solids){
+    const solids=decorate(content,layout,this.stairHalf);
+    layer.add(content);
+    for(const bounds of solids){
       const c=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
       const shadow=new T.Mesh(new T.PlaneGeometry(size.x+.55,size.z+.55),new T.MeshBasicMaterial({
         transparent:true,depthWrite:false,map:this.contact,opacity:.38}));
-      shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,.012,c.z);this.furnishings.add(shadow);
+      shadow.rotation.x=-Math.PI/2;shadow.position.set(c.x,.012,c.z);layer.add(shadow);
     }
-    this.guards=stairBounds(layout.items.filter(v=>stair(v.id)&&v.step!==STEPS),stride,STOREY/STEPS,this.halfX,this.halfZ);
-    this.risers=layout.items.filter(v=>stair(v.id)).map(v=>{
+    const guards=stairBounds(layout.items.filter(v=>stair(v.id)&&v.step!==STEPS),stride,STOREY/STEPS,this.halfX,this.halfZ);
+    const risers=layout.items.filter(v=>stair(v.id)).map(v=>{
       const y=v.step*STOREY/STEPS;
       return new T.Box3().setFromCenterAndSize(new T.Vector3(v.x*stride,y-.27,v.z*stride),
         new T.Vector3(stride*.88,.54,stride*.88));
@@ -117,10 +137,11 @@ export class House {
     if(layout.hole!==undefined){
       const {x,z}=cellAt(layout.hole),d=pitch(this.stairHalf);
       for(const a of [-1,1]){
-        box(this.furnishings,"#997954",.09,.1,d,x*d+a*d/2,STOREY-.1,z*d);
-        box(this.furnishings,"#997954",d,.1,.09,x*d,STOREY-.1,z*d+a*d/2);
+        box(layer,"#997954",.09,.1,d,x*d+a*d/2,STOREY-.1,z*d);
+        box(layer,"#997954",d,.1,.09,x*d,STOREY-.1,z*d+a*d/2);
       }
     }
+    return {group:layer,walls,solids,guards,risers};
   }
   ceilings(levels:number,layouts:Layout[]){
     const sig=levels+JSON.stringify(layouts);

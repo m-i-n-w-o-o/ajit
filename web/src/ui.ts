@@ -1,3 +1,4 @@
+import {levelProgress} from "./level";
 import {bindStorage} from "./storage";
 import {bindHold} from "./input";
 import {expandBag} from "./bagDialog";
@@ -50,12 +51,12 @@ export class GameUI {
   private selected=-1;
   private toastTimer = 0;
   private speechTimer = 0;
-  vertical=0;
+  vertical=0; yawRate=0;
   attacking=()=>false;
   private jumpHeld=()=>false;
   get jumping(){return this.jumpHeld()}
   private chatSize = 0;
-  private readonly messages: ChatEntry[] = [{ name: "운영안내", text: "이곳은 로컬 미리보기 채팅입니다." }];
+  private readonly messages: ChatEntry[] = [];
 
   constructor(root: HTMLElement, handlers: UIHandlers) {
     this.root = root;
@@ -78,7 +79,7 @@ export class GameUI {
         <div id="player-card">
           <canvas id="portrait" width="160" height="160" aria-label="내 캐릭터"></canvas>
           <strong id="player-name"></strong>
-          <span>Lv.<b id="level-value">1</b></span>
+          <span>Lv.<b id="level-value">1</b> <progress id="xp-bar" max="100"></progress> <b id="xp-rate"></b></span><small id="xp-total"></small>
           <span id="family-name"></span><small id="store-name"></small>
         </div>
         <button id="mini-map" class="atlas" aria-label="동네 지도 확대"></button>
@@ -88,7 +89,7 @@ export class GameUI {
         <button id="exit-build">나가기</button>
       </div>
       <div id="build-lift"><button data-lift="1">↑ 상승</button><button data-lift="-1">↓ 하강</button></div>
-      <button id="exit-room" class="hidden">1층 나가기 ↗</button>
+      <button id="exit-room" class="hidden">의회 나가기 ↗</button>
 
       <div class="world-tag"><span class="world-ping"></span><span id="world-message">채널을 둘러보세요</span></div>
       <div class="demo-ribbon">게임 내 가상 재화·현금 환전 불가</div>
@@ -160,8 +161,8 @@ export class GameUI {
     for(const [id,activate] of Object.entries(actions)){
       const button=this.root.querySelector<HTMLButtonElement>("#"+id)!;
       const enabled=()=>!button.disabled&&button.getClientRects().length>0&&getComputedStyle(button).visibility==="visible";
-      const held=bindHold(button,enabled,activate,id==="jump-button"?v=>{
-        this.vertical=v;button.dataset.axis=String(v);
+      const held=bindHold(button,enabled,activate,id==="jump-button"?(v,yaw)=>{
+        this.vertical=v;this.yawRate=yaw;button.dataset.turn=String(Math.sign(yaw));button.dataset.axis=String(v);
       }:undefined);
       if(id==="jump-button")this.jumpHeld=held;
       if(id==="attack")this.attacking=held;
@@ -180,6 +181,7 @@ export class GameUI {
         return;
       }
       const d=button.dataset;
+      if(d.outfit!==undefined){this.selected=+d.outfit;this.openPanel("shop");this.root.querySelector("#panel-body")!.scrollTop=0;return}
       if(d.action==="manage"){this.closePanel();this.handlers.onManage();return}
       if(d.folder!==undefined){
         const i=Number(d.folder);
@@ -199,7 +201,7 @@ export class GameUI {
       if(d.gear!==undefined){this.handlers.onGear(+d.gear);return}
       if(d.move!==undefined){this.selected=-1;this.handlers.onTransfer(d.bank==="true",+d.move);return}
       if(d.inspect!==undefined){this.selected=+d.inspect;this.openPanel("bag");this.root.querySelector("#panel-body")!.scrollTop=0;return}
-      if(d.action==="bag-expand"&&this.snapshot)return expandBag(this.handlers.finance,this.snapshot.bag,this.snapshot.money,button.getAttribute("aria-label")==="인앱 확장");
+      if(d.action==="bag-expand"&&this.snapshot)return expandBag(this.handlers.finance,this.snapshot.bag,this.snapshot.money,button.getAttribute("aria-label")==="루비 확장");
       if(d.action==="expand"){this.handlers.onExpand();return}
       if (button.dataset.panel) { this.openPanel(button.dataset.panel); return; }
       if (button.id === "panel-close"||d.action==="bank-close") { this.closePanel(); return; }
@@ -402,11 +404,12 @@ export class GameUI {
     bubble.style.top = `${cy}px`;
   }
 
-  setSitState(mode: "none" | "near" | "seated"): void {
+  setSitState(mode: "bed" | "none" | "near" | "seated"): void {
     const button = this.root.querySelector<HTMLElement>("#sit-button");
     if (!button) return;
     button.classList.toggle("hidden", mode === "none");
     button.classList.toggle("seated", mode === "seated");
+    if(mode==="bed"){this.setText("#sit-label","눕기");button.setAttribute("aria-label","눕기");return}
     this.setText("#sit-label", mode === "seated" ? "일어나기" : "앉기");
     button.setAttribute("aria-label", mode === "seated" ? "일어나기" : "의자 앉기");
   }
@@ -451,7 +454,7 @@ export class GameUI {
     const views: Record<string, { title: string; kicker: string; content: string }> = {
       bag:{kicker:"",title:"내 가방",content:name==="bag"?inventory(this.snapshot,false,this.selected,this.category):""},
       bank:{kicker:"",title:"아지트 은행",content:name==="bank"?inventory(this.snapshot,true,-1,this.category):""},
-      shop:{kicker:this.city+" 광장",title:"아지트 상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category)+(this.category===1?`<section id="supplies">
+      shop:{kicker:this.city+" 광장",title:"아지트 상점",content:name==="shop"?displayRack(this.snapshot.wardrobe,this.category,this.selected)+(this.category===1?`<section id="supplies">
         <h3>자원 판매 · 한 번에 1개</h3><div class="resource-sells">${this.snapshot.backpack.map(item=>`<button data-action="sell" data-kind="${item.kind}">${goods[item.kind][0]} × ${item.amount}<b>+${won(goods[item.kind][1])}</b></button>`).join("")||"산자락 암벽에서 자원을 채굴해 보세요."}</div></section>`:""):""},
       report: { kicker: "SAFETY", title: "통합 신고 미리보기", content: `<p class="panel-copy">유저·채팅·팸 부지·상점을 신고할 수 있는 화면 구조입니다.</p><label class="form-label">신고 대상<input id="report-target" placeholder="대상 닉네임 또는 부지"/></label><label class="form-label">사유<select id="report-reason"><option>부적절한 표현</option><option>도배 또는 괴롭힘</option><option>팸 부지의 부적절한 글씨/무늬</option><option>기타</option></select></label><button id="report-submit" class="primary-button wide">신고 초안 만들기</button><p class="tiny-note">현재 서버에 전송되지 않습니다. 운영자 확인은 인증·RLS 설계 후 연결합니다.</p>` },
       ranking: { kicker: this.city+" · 1채널", title: this.city+" 채널 랭킹", content: `<div class="ranking-row"><span>1</span><strong>${this.nickname}</strong><small>Lv.1 · ${won(this.snapshot.money)}</small></div><div class="ranking-row"><span>2</span><strong>아직 비어 있어요</strong><small>팸 랭킹</small></div><p class="tiny-note">지역·채널 팸·개인 랭킹은 서버 데이터 연결 후 실제 값으로 표시됩니다.</p>` },
@@ -464,11 +467,16 @@ export class GameUI {
     const s=this.snapshot;
     const used=usedSlots(s);
     panel.querySelector("#pack-meter")!.innerHTML=sheet||name==="shop"?
-      `<strong>보유 ${sheet?"현금 ":""}${won(s.money)}</strong>`+
+      `<strong>보유 ${sheet?"현금 ":""}${won(s.money)} · ${s.ruby}루비</strong>`+
       (name==="bag"?`<button data-pack-jump="top">칸 ${used}/${s.packSize}</button>
         <progress value="${used}" max="${s.packSize}"></progress><button class="coral" data-action="bag-expand">+ 확장</button>`:
-      name==="bank"?'<button data-action="deposit">일괄 보관</button><button data-action="expand">칸 확장</button><button class="coral" data-action="bank-close">닫기</button>' :'아이템을 선택해 미리 입어 보세요'):"";
+      name==="bank"?'<button data-action="deposit">일괄 보관</button><button data-action="expand">+10칸 확장</button><button class="coral" data-action="bank-close">닫기</button>' :'아이템을 선택해 미리 입어 보세요'):"";
     panel.classList.remove("hidden");
+    if(name==="shop"){
+      const nav=panel.querySelector<HTMLElement>("nav.folders")!;
+      const tab=nav.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if(tab)nav.scrollLeft=tab.offsetLeft-(nav.clientWidth-tab.offsetWidth)/2;
+    }
     if(name==="bank"){
       bindStorage(this.handlers.finance,body,()=>this.handlers.canVisit("bank"),this.handlers.onTransfer);
       body.querySelector(".pocket h3")!.after(panel.querySelector("nav.folders")!.cloneNode(true));
@@ -495,7 +503,11 @@ export class GameUI {
   closePanel(): void { this.current="";this.selected=-1; this.root.querySelector("#panel")?.classList.add("hidden"); }
 
   update(snapshot: GameSnapshot): void {
-    this.setText("#level-value", String(snapshot.level));
+    const progress=levelProgress(snapshot.xp);
+    this.setText("#level-value", String(progress.level));
+    this.root.querySelector<HTMLProgressElement>("#xp-bar")!.value=progress.percent;
+    this.setText("#xp-rate",progress.percent.toFixed(2)+"%");
+    this.setText("#xp-total",snapshot.xp.toLocaleString()+" XP");
 
     this.snapshot=snapshot;
 

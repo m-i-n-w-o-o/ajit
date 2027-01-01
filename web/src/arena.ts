@@ -1,3 +1,5 @@
+import {bikes,yardWall} from "./grounds";
+import {barrier} from "./groundsMesh";
 import {courseOverview} from "./courseOverview";
 import {Vehicle} from "./vehicle";
 import {raceTime,veteranBuff} from "./circuit";
@@ -24,9 +26,9 @@ function orient(o:T.Object3D,f:Frame){
 }
 function build(scene:T.Scene,i:number){
   const {x,z}=arenas[i],group=new T.Group(),path=i?stunt:license;
-  if(!i)parkBike(group);
   group.name=i?"88열차":"면허 시험장";
   group.position.set(x,i?thickness:.06,z);scene.add(group);
+  if(!i)parkBike(group,0);
   const end=path.at(-1)!.s;
   const mat=(color:string)=>new T.MeshStandardMaterial({color,roughness:.8});
   const asphalt=mat("#535e68"),paint=mat(i?"#f39546":"#ffed99"),post=mat("#355552");
@@ -41,9 +43,7 @@ function build(scene:T.Scene,i:number){
     g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
     g.setIndex(indices);g.computeVertexNormals();add(m,g);
   }
-  if(!i)strip(post,[[-half-.07,-.018],[half+.07,-.018]]);
-  strip(asphalt,i?deck:surface);
-  for(const side of [-1,1])strip(paint,i?guard(side):stripe(side));
+  if(i){strip(asphalt,deck);for(const side of [-1,1])strip(paint,guard(side))}
   function beam(a:V,b:V,size:number,m=post){
     const axis=vec(b).sub(a),len=axis.length();axis.normalize();
     const right=new T.Vector3().crossVectors(Math.abs(axis.y)>.98?new T.Vector3(0,0,1):new T.Vector3(0,1,0),axis).normalize();
@@ -80,7 +80,8 @@ function build(scene:T.Scene,i:number){
     beam(point(f,-1.48,h),point(f,1.48,h),.2);
     label(f,text,h,2.72,.68);
   }
-  gate(i?1.2:end*.01,"START");gate(end,"FINISH");
+  if(i){
+  gate(1.2,"START");gate(end,"FINISH");
   line(i?0:end*.01,!!i);line(end,true);
   function arrow(s:number){
     // Trace the paint along the surface, including the vertical ramp profile.
@@ -97,6 +98,7 @@ function build(scene:T.Scene,i:number){
     }
     for(const side of [-1,1])beam(point(at(path,runIn-.12),side*.64,.03),point(at(path,runIn+.4),0,.03),.06,gold);
   }else for(let s=2;s<end-1;s+=s<8?3:5.9)arrow(s);
+  }
   const frame=mat("#26333e"),back=mat("#384754");
   function casing(x:number,y:number,z:number,w:number,h:number,d:number,m=frame){
     const box=new T.BoxGeometry(w,h,d).translate(x,y,z);
@@ -134,12 +136,12 @@ function build(scene:T.Scene,i:number){
 }
 // Full-size exam yard, outside the village footprint. No scaled-down gates,
 // cars or buildings need to be moved to fit the four measured tasks.
-function parkBike(parent:T.Group){
+function parkBike(parent:T.Group,index=1){
   const bike=new Vehicle(1).root;
-  bike.name="시험용 오토바이";bike.position.set(2.8,0,0);bike.rotation.y=-1.1;
+  bike.name="시험용 오토바이";bike.position.set(bikes[index].x-parent.position.x*(1-index),.06,bikes[index].z-parent.position.z*(1-index));bike.rotation.y=-1.1;
   parent.add(bike);
 }
-function buildYard(scene:T.Scene){
+function buildYard(scene:T.Scene,model=false){
   const yard=new T.Group();
   yard.name="2종 소형 면허시험장";yard.position.set(-350,.06,0);yard.visible=false;scene.add(yard);
   const batches=new Map<string,T.BufferGeometry[]>();
@@ -155,18 +157,23 @@ function buildYard(scene:T.Scene){
   const road="#505860",white="#fbf7e7",yellow="#ffce43",green="#225249",orange="#ff662c";
   box("#957154",size.x+13,1.6,size.z+13,center.x,-.99,center.z);
   box("#a6bd71",size.x+13,.16,size.z+13,center.x,-.09,center.z);
-  parkBike(yard);
+  if(!model){
+    parkBike(yard);barrier(yard,yardWall,true);
+    box("#366157",2.1,2.4,1.9,-4,1.2,-.9);
+    box("#c2e3dd",2.2,.9,2,-4,1.65,-.9);
+    for(let i=0;i<7;i++)box(i%2?white:orange,.38,.14,.11,-2.9+i*.38,1,-.85);
+  }
   for(let j=0;j<6;j++){
     const z=bounds.min.z-8-j*1.4;
     box("#947655",42,j+.8,1.4,center.x,j/2+.28,z);
     box("#e6c694",42,.18,1.4,center.x,j+.78,z);
     for(let i=-2;i<=2;i++)box("#624936",7,.24,.5,center.x+i*8,j+1,z);
   }
-  for(let j=0;j<18;j++){
+  for(let j=0;j<(model?0:18);j++){
     const hill=new T.SphereGeometry(8,10,7).scale(1,1.45+.62*Math.sin(j),1);
     add(j%2?"#759957":"#658855",hill.translate(center.x-44+j*5,3,bounds.min.z-17));
   }
-  for(const sign of [-1,1]){
+  if(!model)for(const sign of [-1,1]){
     const x=center.x+sign*(size.x/2+5.5),z=center.z+sign*(size.z/2+5.5);
     box(white,.09,.02,size.z+11,x,0,center.z);box(white,size.x+11,.02,.09,center.x,0,z);
     for(const h of [.46,.92]){
@@ -200,16 +207,20 @@ function buildYard(scene:T.Scene){
     o.quaternion.setFromRotationMatrix(basis(vec(f.r).negate(),f.n,vec(f.t).negate()));yard.add(o);
   }
   for(const task of tasks){
-    const {start,end,id,span}=task,w=span/2;
+    const {start,end,id,span}=task,w=model?Math.max(span*.8,2.2):span/2;
     const section=[at(frames,start),...frames.filter(f=>f.s>start&&f.s<end),at(frames,end)];
     strip(road,section,[[-Math.max(w+.2,1.3),-.005],[Math.max(w+.2,1.3),-.005]]);
-    if(id===3)strip("#d7d2c1",section,[[-w,-.065],[-w,0],[w,0],[w,-.065]]);
+    if(id===3){
+      strip("#d7d2c1",section,[[-w,-.065],[-w,0],[w,0],[w,-.065]]);
+      for(const edge of [-w,w])strip(yellow,section,[[edge-.06,.012],[edge+.06,.012]]);
+    }
     else{
       strip("#444d55",section,[[-w,0],[w,0]]);
-      if(id===2||id===5){
+      if(model)strip(yellow,section,[[-.065,.01],[.065,.01]]);
+      if(model||id===2||id===5){
         for(let s=start;s<end;s+=1.5){
           const a=at(frames,s),b=at(frames,Math.min(end,s+1.5));
-          for(const side of [-1,1])strip((s-start)%3?white:"#c65641",[a,b],[[side*w,.015],[side*(w+.19),.015]].sort((a,b)=>a[0]-b[0]) as Section[]);
+          for(const side of [-1,1])strip((s-start)%3?white:"#c65641",[a,b],[[side*w,.015],[side*(w+(model?.46:.19)),.015]].sort((a,b)=>a[0]-b[0]) as Section[]);
         }
       }
       for(const side of [-1,1]){
@@ -223,10 +234,10 @@ function buildYard(scene:T.Scene){
       const lane=(d:number)=>id===4?.64*Math.sin((d-start)*Math.PI/4.5-Math.PI/2):0;
       const paint=[[-.38,-.09],[0,-.09],[0,-.23],[.39,0],[0,.23],[0,.09],[-.38,.09]];
       const g=new T.BufferGeometry().setFromPoints(paint.map(([d,a])=>vec(point(at(frames,s+d),lane(s+d)+a,.014))));
-      g.setIndex([0,1,5,0,5,6,2,3,4]);g.computeVertexNormals();add(white,g);
+      g.setIndex([0,1,5,0,5,6,2,3,4]);g.computeVertexNormals();add(model?yellow:white,g);
     }
   }
-  sign("시험용 오토바이",at(frames,1.8),-3);
+  if(!model)sign("시험용 오토바이",at(frames,1.8),-3);
   sign("2종 소형 면허시험장",at(frames,4),0,true);
   sign("계단식 관중석",{...frames[0],p:{x:center.x,y:0,z:bounds.min.z-7}},0,true);
   for(const s of coneStations){
@@ -247,14 +258,18 @@ function buildYard(scene:T.Scene){
     const mesh=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({color,roughness:.9}));
     yard.add(mesh);for(const g of parts)g.dispose();
   }
+  if(model){
+    yard.scale.set(.315,.36,.45);yard.position.set(-100.34,.12,79.8);
+    yard.visible=true;yard.name="exam-asphalt-curb-checker";
+  }
   return yard;
 }
 
 export class Circuit{
   private yard:T.Group;
   private practice=false;
-  private get official(){return this.active===0&&!this.practice}
-  private get route(){return this.active?stunt:this.practice?license:practical}
+  private get official(){return this.active===0}
+  private get route(){return this.active?stunt:practical}
 
   boards:ReturnType<typeof build>[];
   private hint=document.createElement("button");
@@ -271,7 +286,7 @@ export class Circuit{
   constructor(scene:T.Scene,region:string,private h:Hooks,private player:ChibiCharacter){
     this.scope="ajit.circuit."+region+".";
     if(remote.active){this.scope+=remote.id+".";void this.scores()}
-    this.yard=buildYard(scene);
+    this.yard=buildYard(scene);buildYard(scene,true);
     this.boards=arenas.map((_,i)=>build(scene,i));
     this.hint.id="race-hint";this.hint.hidden=true;document.body.append(this.hint);
     scene.add(this.stars);this.stars.visible=false;
@@ -450,7 +465,7 @@ export class Circuit{
       this.speed=advance(this.t,this.speed,bike,gas,dt);this.t=Math.max(0,this.t+this.speed*dt);
       if(!this.t)this.speed=Math.max(0,this.speed);
       this.x+=input.moveX*dt*4;
-    }else if(this.official){
+    }else{
       const boost=this.h.duo()?veteranBuff(this.h.veteran()):0;
       if(boost)this.hint.textContent+=" · 동승 +"+Math.round(boost*100)+"%";
       const v=T.MathUtils.clamp(this.speed+dt*(gas?gas*4*(1+boost):-this.speed*6),0,6.5*(1+boost));
@@ -460,14 +475,6 @@ export class Circuit{
         this.hits++;
         this.h.tell(next.obstacle?"콘 접촉 또는 진로 미전환":"검지선 접촉");
         this.hint.animate([{background:"#c66445"},{background:""}],300);
-      }
-    }else{
-      const v=T.MathUtils.clamp(this.speed+dt*(gas?gas*5:-this.speed*6),-2.5,6);
-      const next=steer(this.x,this.touching,v,input.moveX,dt);
-      this.t=Math.max(0,this.t+next.ds);this.x=next.x;this.speed=next.speed;this.touching=next.contact;
-      if(next.hit){
-        this.hits++;this.hint.textContent=this.hits+"/3회 · 경계선 접촉";
-        this.hint.animate([{transform:"translateX(-5px)",background:"#c66445"},{transform:"translateX(5px)"},{transform:"translateX(0)"}],300);
       }
     }
     this.record();

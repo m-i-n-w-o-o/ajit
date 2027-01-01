@@ -1,3 +1,4 @@
+import {book} from "./collectionBook";
 import {confirmChoice,promptText} from "./input";
 import {unavailable} from "./compatibility";
 import {town} from "./town";
@@ -296,7 +297,7 @@ export class Market{
   }
   open(tab="행운상자",id=""){
     if(remote.active&&tab==="경매장"){this.dialog.close();exchange();return}
-    if(remote.active&&tab==="도감"){this.dialog.close();exchange("아이템 선택하기");return}
+    if(remote.active&&tab==="도감"){this.dialog.close();exchange("아이템 선택하기",{...this.inventory(),...this.h.misc()});return}
     if(remote.active&&tab==="거래"){
       this.dialog.close();
       void town(tab,id.replace("ajit.phase1.fam.",""));return;
@@ -332,7 +333,7 @@ export class Market{
       const item=samples[id],slot=item.slot,active=me.gear.equipped[slot]&&me.gear.selected[slot]===id;
       return button("wear:"+id,(slot===1?"상의 · ":"")+labelId(id)+" × "+me.gear.owned.filter(v=>v===id).length+(active?" · 해제":" · 장착"),!available("equip")||item.gender!=="unisex"&&item.gender!==me.gender);
     }).join("")||"";
-    if(tab==="도감")body=catalog(this.section,{...all,...c.extras,...h.misc()},me.gear,c.seen,me.gender);
+    if(tab==="도감")body='<div class="collection-book"></div>';
     if(tab==="친구")body=this.people(b).map(p=>button("person:"+p.id,(c.friends.includes(p.id)?"♥ ":"")+p.name+" · Lv."+p.level)).join("")||"아직 만난 이웃이 없어요.";
     if((tab==="프로필"||tab==="내 프로필")&&peer)body='<div class="identity"><canvas class="full-body" width="320" height="320"></canvas><section><h3>'+esc(peer.name)+" · Lv."+peer.level+"</h3>"+esc(peer.family||"")+
       '<div class="worn">'+peer.gear.selected.map((id,i)=>peer.gear.equipped[i]&&id>=0?'<span title="'+esc(labelId(id))+'">'+picture("i:"+id,1)+'</span>':"").join("")+'</div>'+
@@ -366,7 +367,7 @@ export class Market{
       }
     }else if(tab==="거래")body=button("tab:친구","친구 목록에서 거래 상대 선택");
     if(tab==="명령어"&&isAdmin())body="<p>꺾쇠는 필수 값, 대괄호는 생략 가능한 값이에요. 종류는 재료 이름, 아이템은 도감 번호를 입력하세요.</p>"+commands.map((cmd,i)=>'<article>/'+esc(cmd)+" "+button("insert:"+i,"입력")+button("run:"+i,"실행")+"</article>").join("");
-    const nav=tab==="도감"?sections.map((s,i)=>tabButton("book:"+i,s,i===this.section)):
+    const nav=tab==="도감"?[tabButton("current","전체",true)]:
       tabs.map(t=>tabButton("tab:"+t,t,t===tab||tab==="프로필"&&t==="친구"));
     if(tab==="경매장")nav.splice(0,nav.length,...["scale","vault","hammer"].map((key,i)=>
       '<button data-do="auction:'+i+'" aria-label="'+["경매장","내 판매","내 입찰"][i]+'" '+(i===this.auctions?"disabled":"")+'>'+relief(key)+'</button>'));
@@ -375,6 +376,10 @@ export class Market{
     const d=this.dialog,scroll=d.querySelector("header strong")?.textContent===tab?d.querySelector("main")?.scrollTop??0:0;
     d.toggleAttribute("data-trading",!!this.trading);d.dataset.page=tab;
     d.innerHTML='<header><strong>'+esc(tab)+'</strong><button data-do="close" aria-label="닫기">×</button></header><nav class="folders">'+nav.join("")+'</nav><output></output><main>'+body+'</main>';
+    if(tab==="도감"){
+      const counts={...all,...c.extras,...h.misc()};
+      book(d.querySelector(".collection-book")!,key=>!!counts[key]||key.startsWith("i:")&&(me.gear.owned.includes(+key.slice(2))||c.seen.includes(+key.slice(2))));
+    }
     const lot=d.querySelector<HTMLSelectElement>("#lot");
     if(lot){
       const price=()=>{

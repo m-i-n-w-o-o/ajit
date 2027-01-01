@@ -227,6 +227,7 @@ export class ChibiCharacter {
   private swingStart=-Infinity;
   private combo=0;
   swing(now:number,index:number){this.swingStart=now;this.combo=index}
+  lying=false;
   planning=false;
   private plan?:THREE.Mesh;
   update(dt: number, now: number, distance: number, grounded: boolean, vertical = 0, running = false, flying=false, strafe=0) {
@@ -257,7 +258,7 @@ export class ChibiCharacter {
         flying&&!grounded&&!this.stunned&&!this.vehicle);
     }
     this.lastYaw=yaw;
-    this.visual.rotation.x=this.stunned?.34+.08*Math.sin(now*.009):this.vehicle?0:this.bank.pitch;
+    this.visual.rotation.x=this.stunned?.34+.08*Math.sin(now*.009):this.vehicle?0:this.lying?-Math.PI/2:this.bank.pitch;
     if(this.stunned){this.visual.rotation.z=.14*Math.sin(now*.011);this.hoe.visible=false}
     else if(!this.vehicle)this.visual.rotation.z=this.bank.roll;
     if(this.vehicle&&this.current){

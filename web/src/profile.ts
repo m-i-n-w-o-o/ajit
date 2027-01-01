@@ -60,7 +60,7 @@ export function editName(profile:Profile,money:number,taken:(name:string)=>boole
   const [cancel,confirm]=dialog.querySelectorAll("button");
   const name=()=>input.value.trim().normalize("NFKC");
   const validate=()=>{
-    const error=profile.nameChanges?"닉네임 변경권 · 인앱 "+won(fees.paidNickname)+" (준비 중)":
+    const error=profile.nameChanges?"닉네임 변경권 · 33루비 (준비 중)":
       money<fees.nickname?"원화가 부족해요":nicknameError(name(),localStorage.getItem("ajit.phase1.session")??"")||
       (profile.nickname===name()||taken(name())?"이미 사용 중인 닉네임이에요.":"");
     confirm.disabled=!!error;

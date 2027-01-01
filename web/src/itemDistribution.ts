@@ -1,17 +1,21 @@
 import {isGrant,toolFor} from "./tools.ts";
 import {goods,type Kind} from "./economy.ts";
-import {fees,records,option,gmOnly} from "./classification.ts";
+import {originalGrade,fees,records,option,gmOnly} from "./classification.ts";
 import {samples,tierFor} from "./gear.ts";
 export const labels={shop:"상점",mine:"채굴",box:"행운상자",admin:"운영자",event:"이벤트"};
 export type Source=keyof typeof labels;
 export const channels=Object.keys(labels) as Source[];
 export type Rule=Record<Source,boolean>;
 export type Rules=Record<string,Rule>;
-export const items=Array.from(records.values(),i=>{
+// Keep the 533-entry distribution protocol and its historical grade buckets
+// compatible with server snapshots. Local catalog displays use records directly.
+export const items=Array.from(records.values()).filter(i=>!i.key.startsWith("d:")||Number(i.key.slice(2))<42).map(i=>{
   const gear=i.key.startsWith("i:")?samples[Number(i.key.slice(2))]:undefined;
   const id=Number(i.key.slice(2));
   const tier=i.grade==="기본"?0:gear?.slot===11?3:id>=15&&id<=44&&gear?(id<30?1:2):tierFor(gear?.number??0);
-  return {...i,cost:i.key==="rename"?fees.family:i.price,defaults:i.sources,option:option(i),
+  const tool=gear&&toolFor(id);
+  const grade=tool?["5등급","3등급","1등급"][tool.tier]:i.key.startsWith("d:")&&id>=24?"3등급":originalGrade.get(i.key)??i.grade;
+  return {...i,grade,cost:i.key==="rename"?fees.family:i.price,defaults:i.sources,option:option(i),
     weight:goods[i.key as Kind]?.[3]??1,tier};
 });
 export type Item=typeof items[number];
@@ -19,14 +23,14 @@ export const byKey=new Map(items.map(v=>[v.key,v]));
 export const storageKey="ajit.distribution.v2";
 export function validate(data:unknown):Rules{
   const rules=data as Rules;
-  if(!rules||Object.keys(rules).length!==items.length||items.some(({key})=>{
+  if(!rules||Object.keys(rules).length!==records.size||Array.from(records.values()).some(({key})=>{
     const row=rules[key];
     return !row||Object.keys(row).length!==channels.length||channels.some(c=>typeof row[c]!=="boolean");
   }))throw Error("아이템 ID 또는 5개 출처가 올바르지 않습니다.");
   for(const i of items)if(i.grade==="기본")rules[i.key]={...i.defaults};
   return rules;
 }
-export const defaults=():Rules=>Object.fromEntries(items.map(i=>[i.key,{...i.defaults}]));
+export const defaults=():Rules=>Object.fromEntries(Array.from(records.values(),i=>[i.key,{...i.sources}]));
 function read(){
   try{
     const old=JSON.parse(localStorage.getItem(storageKey)??"null");

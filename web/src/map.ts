@@ -1,4 +1,4 @@
-import {site} from "./council";
+import {campus as site,civicPoint} from "./council";
 import {rings} from "./navigation";
 import {arenas} from "./circuit";
 import type {AjitWorld} from "./world";
@@ -28,7 +28,7 @@ export class TownMap {
       const button=(e.target as Element).closest<HTMLElement>("[data-place]");
       const pin=this.places.find(p=>p.id===button?.dataset.place);
       if(pin){
-        this.modal.close();if(pin.kind==="council")return this.travel(site.x+2.6,site.z+11.7);
+        this.modal.close();if(pin.kind==="council"){const p=civicPoint(0,19);return this.travel(p.x,p.z)}
         this.travel(pin.x,pin.z+(pin.kind==="service"?2:6.6));return;
       }
       if(!this.large.contains(e.target as Node))return;

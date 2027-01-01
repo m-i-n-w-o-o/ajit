@@ -1,20 +1,21 @@
-import {hipModel} from "./hip";
-import {oakShell,casement,architecture} from "./joinery";
+import {hipModel} from "./hip.ts";
+import {oakShell,casement,architecture} from "./joinery.ts";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
-import {STOREY} from "./grid";
+import {STOREY} from "./grid.ts";
 
-export {names,price} from "./itemNames";
-import {names} from "./itemNames";
-export type Placement={id:number;x:number;z:number;turn:number;step:number};
+import {palette,pieces,paired} from "./furniture.ts";
+export {furnitureNames as names,price} from "./itemNames.ts";
+import {furnitureNames as names} from "./itemNames.ts";
+export type Placement={id:number;x:number;z:number;turn:number;step:number;suite?:boolean};
 export type Layout={theme?:string;items:Placement[];hole?:number};
 export const stair=(id:number)=>id===10||id===11;
 export const edge=(x:number,z:number)=>Math.max(Math.abs(x),Math.abs(z))===5;
 export const key=(x:number,z:number)=>(z+5)*11+x+5;
 export const cellAt=(n:number)=>({x:n%11-5,z:Math.floor(n/11)-5});
 export const blank=():Layout=>({items:[]});
-export {steps as STEPS} from "./stairwell";
-import {steps as STEPS} from "./stairwell";
+export {steps as STEPS} from "./stairwell.ts";
+import {steps as STEPS} from "./stairwell.ts";
 export function valid(item:Placement){
   const {x,z,id,step}=item;
   return Number.isInteger(x)&&Number.isInteger(z)&&Math.max(Math.abs(x),Math.abs(z))<=5&&
@@ -22,8 +23,9 @@ export function valid(item:Placement){
 }
 const cache=new Map<number,T.Group>();
 const wood="#b77c4c",oak="#d29b61",ivory="#fff1ce",olive="#87945c",iron="#4a433b",brass="#986438",glass="#bdd4d5";
-function model(id:number){
-  const cached=cache.get(id);if(cached)return cached.clone();
+export function model(id:number,suite=false){
+  const pair=suite&&paired.has(id),key=pair?-id:id;
+  const cached=cache.get(key);if(cached)return cached.clone();
   const g=new T.Group();g.name=names[id];
   const add=(color:string,shape:T.BufferGeometry,x:number,y:number,z:number)=>{
     const m=new T.Mesh(shape,new T.MeshStandardMaterial({color,roughness:.78}));
@@ -33,7 +35,44 @@ function model(id:number){
   const cyl=(c:string,x:number,y:number,z:number,r:number,h:number,b=r)=>add(c,new T.CylinderGeometry(r,b,h,32),x,y,z);
   const legs=(x:number,z:number,h:number)=>{for(const a of [-x,x])for(const b of [-z,z])cyl(wood,a,h/2,b,.058,h,.045)};
   const knob=(x:number,y:number,z:number)=>box(brass,x,y,z,.04,.16,.065);
-  if(id>=24)g.add(hipModel(id));
+  if(id>=42||pair){
+    const {e,k,model:base}=pieces.get(id)!;
+    const colors=palette[e],body=model(base);
+    const bounds=new T.Box3().setFromObject(body),size=bounds.getSize(new T.Vector3());
+    body.traverse(o=>{
+      if(!(o instanceof T.Mesh))return;
+      o.material=o.material.clone();
+      const tone=o.material.color.getHSL({h:0,s:0,l:0});
+      const index=tone.l>.54?1:tone.h>.18&&tone.h<.5?2:0;
+      if(k!==13||index!==2)o.material.color.set(colors[index]);
+      o.material.metalness=e===6?.58:e===9?.18:.04;
+      o.material.roughness=e===6?.42:.72;
+    });
+    body.scale.set(e===3?1.07:1,e===3?.87:e===5?1.08:1,e===1?.93:1);
+    g.add(body);
+    if(pair){
+      const accent=model(id);
+      accent.scale.setScalar(.23);
+      accent.position.set(0,k===0?.91:size.y,-size.z*.22);
+      g.add(accent);
+    }
+    if([0,1,2,3,6,7,8,10,11,12].includes(k)){
+      const y=k===0?.29:k===1?.18:size.y*.83;
+      const band=box(colors[0],0,y,0,size.x+.025,.046,size.z+.025);
+      if(e>=8){
+        const light=e===9?"#ffad45":"#53baff";
+        for(const m of [band,box(light,0,.066,0,size.x*.91,.036,size.z*.91)]){
+          m.material.emissive.set(light);m.material.emissiveIntensity=1.6;
+        }
+        const halo=new T.Mesh(new T.PlaneGeometry(size.x*1.65,size.z*1.7),new T.ShaderMaterial({
+          uniforms:{tint:{value:new T.Color(light)}},transparent:true,depthWrite:false,
+          vertexShader:"varying vec2 v; void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+          fragmentShader:"varying vec2 v; uniform vec3 tint; void main(){gl_FragColor=vec4(tint,.64*(1.-smoothstep(.22,.5,length(v-.5))));}"
+        }));
+        halo.rotation.x=-Math.PI/2;halo.position.y=.022;g.add(halo);
+      }
+    }
+  }else if(id>=24)g.add(hipModel(id));
   else if(id<8){
     const frame=["#875334",ivory,olive,"#474e52","#945a37",ivory,olive,"#684029"][id],door=id>=4;
     const h=door?2.95:1.52,w=door?1.95:1.45;
@@ -131,7 +170,7 @@ function model(id:number){
     cyl("#ffe4a6",0,1.66,0,.238,.57,.48).material.emissive.set("#875422");
     cyl(brass,.19,1.21,0,.01,.42);
   }
-  g.traverse(o=>o.userData.cached=true);cache.set(id,g);return g.clone();
+  g.traverse(o=>o.userData.cached=true);cache.set(key,g);return g.clone();
 }
 export const pitch=(half:number)=>(half-1.32)/5;
 
@@ -146,8 +185,8 @@ export function decorate(group:T.Group,l:Layout,half:number,outside=false,base=0
   }
   const d=pitch(half);
   for(const p of l.items){
-    if(!valid(p)||outside!==(p.id<10))continue;
-    const m=model(p.id);
+    if(!valid(p)||outside!==(p.id<10)||(outside&&base>=STOREY&&p.id>=4&&p.id<8))continue;
+    const m=model(p.id,p.suite);
     m.rotation.y=p.turn*Math.PI/2;
     const y=stair(p.id)?p.step*STOREY/STEPS:p.id<4?1.4:p.id===8||p.id===9?2.3:0;
     m.position.set(p.x*d,base+y,p.z*d);
@@ -170,7 +209,7 @@ export function decorate(group:T.Group,l:Layout,half:number,outside=false,base=0
     }
     group.add(m);
     // Flat rugs are walkable. Use the rotated meshes including arms and legs.
-    if(!outside&&p.id>=12&&![21,27,36].includes(p.id))solids.push(new T.Box3().setFromObject(m,true));
+    if(!outside&&p.id>=12&&pieces.get(p.id)?.k!==4&&![21,27,36].includes(p.id))solids.push(new T.Box3().setFromObject(m,true));
   }
   if(!outside){
     const steps=l.items.filter(p=>stair(p.id)).sort((a,b)=>a.step-b.step);

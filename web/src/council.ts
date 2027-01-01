@@ -3,7 +3,20 @@ import {architecture} from "./joinery.ts";
 import {slideRoom,type Bounds} from "./roomMotion.ts";
 import type {Bench} from "./world";
 
+import {rotate} from "./frontage.ts";
+// Survey coordinates stay stable for the original stair and building plans.
 export const site={x:-96.5,z:-94};
+export const campus={x:site.x-6.5,z:site.z-7};
+export const yaw=Math.PI/4;
+export function civicPoint(x:number,z:number){
+  const v=rotate(x,z,yaw);return {x:campus.x+v.x,z:campus.z+v.z};
+}
+export const civicLocal=(x:number,z:number)=>rotate(x-campus.x,z-campus.z,-yaw);
+export const checkpointZ=17;
+export const perimeter=[
+  {x:0,z:-6,w:11.3,d:.2},
+  ...[-1,1].flatMap(s=>[{x:s*11.3,z:5.5,w:.2,d:11.5},{x:s*6.55,z:checkpointZ,w:4.95,d:.2}])
+];
 export const landing=2.16;
 export const gateZ=3.65;
 export type Delegation={familyId:string;officers:readonly string[]};
@@ -179,7 +192,7 @@ export function councilExterior(){
     for(const h of [.33,.75])box(oak,s*10.15,h,5.58,.12,.11,8.84);
     block(s*10.15,5.58,.14,8.96,1);
     bench(s*2.91,0,14.90,2.3,-1);block(s*2.91,14.90,2.3,.7,1.33);
-    benches.push({x:site.x+s*2.91,z:site.z+14.90,seatY:.65,facing:Math.PI});
+    benches.push({...civicPoint(s*2.91,14.90),seatY:.65,facing:Math.PI+yaw});
   }
   pole("#d7ac89",0,.012,13.50,4.1,.025);
   for(const [y,r,h,c] of [[.15,1.21,.25,stone],[.29,1.09,.06,"#7cbfc1"],[.61,.19,.63,stone],[.95,.58,.15,stone],[1.05,.51,.06,"#83c6cf"]] as const)
@@ -205,8 +218,42 @@ export function councilExterior(){
   }
   shade.ellipse(0,.025,13.48,1.9,1.8);
   for(let i=-3;i<=3;i++)box(oak,i*.256,3.32,3.447,.032,2.21,.04);
-  const mesh=finish();mesh.add(shade.finish());mesh.name="city-council";mesh.position.set(site.x,0,site.z);
-  return {mesh,blocks,benches};
+  const worldBlocks=blocks.map(b=>({...b,...civicPoint(b.x-site.x,b.z-site.z),yaw,security:false}));
+  function secure(x:number,z:number,w:number,d:number,top:number){
+    const b={...civicPoint(x,z),yaw,w,d,top,step:false,security:true};
+    worldBlocks.push(b);return b;
+  }
+  for(const {x,z,w,d} of perimeter){
+    secure(x,z,w,d,1.2);
+    box(brick,x,.54,z,2*w,1.08,2*d);
+    box(stone,x,1.14,z,2*w+.08,.12,2*d+.08);
+    const n=Math.ceil(Math.max(w,d)/1.6);
+    for(let i=0;i<=n;i++){
+      const f=2*i/n-1;
+      box(stone,x+(w>d?w*f:0),.6,z+(w>d?0:d*f),.48,1.2,.48);
+    }
+  }
+  secure(-3,17,1.1,1,2.58);
+  box(ivory,-3,1,17,2.2,2,2);box("#528486",-3,1.7,17,2.22,1.04,2.02);
+  for(const a of [-1,1])for(const b of [-1,1])box(ivory,-3+a,1.7,17+b*.98,.12,1.1,.12);
+  box("#24635f",-3,2.38,17,2.55,.28,2.34);
+  box("#356f69",-3,2.57,17,2.14,.17,2);
+  box("#374747",-1.52,.57,17,.3,1.14,.3);
+  const mesh=finish();mesh.add(shade.finish());mesh.name="city-council";mesh.position.set(campus.x,0,campus.z);mesh.rotation.y=yaw;
+  const arm=new T.Group();arm.position.set(-1.52,1.03,17);mesh.add(arm);
+  for(let i=0;i<10;i++){
+    const part=new T.Mesh(new T.BoxGeometry(.304,.15,.13),new T.MeshStandardMaterial({color:i%2?"#df4936":"#fff6e5"}));
+    part.position.x=(i+.5)*.304;arm.add(part);
+  }
+  const gate=secure(0,17,1.6,.12,1.18);
+  function security(x:number,z:number,allowed:boolean,dt:number){
+    const p=civicLocal(x,z),near=Math.abs(p.x)<3&&Math.abs(p.z-checkpointZ)<5;
+    const open=allowed&&near;
+    arm.rotation.z=T.MathUtils.clamp(arm.rotation.z+(open?1:-1)*dt*4,0,Math.PI/2);
+    gate.top=open&&arm.rotation.z>1.38?-10:1.18;
+    return near&&!allowed;
+  }
+  return {mesh,blocks,worldBlocks,benches,security,arm};
 }
 
 export type Seat=Bench&{kind:"chair"|"delegate"};

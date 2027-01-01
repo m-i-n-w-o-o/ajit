@@ -1,5 +1,6 @@
 import {tools,isGrant} from "./tools.ts";
-import {hipNames,price} from "./itemNames.ts";
+import {roster} from "./furniture.ts";
+import {furnitureNames,hipNames,price} from "./itemNames.ts";
 import {goods,type Kind} from "./economy.ts";
 import {BIKES} from "./bikes.ts";
 import data from "../../docs/design/item-classification-v1.json" with {type:"json"};
@@ -8,11 +9,12 @@ export const tabs=["전체","건축·광물","채집·행운상자","의상·신
 export const grades=["기본","5등급","4등급","3등급","2등급","1등급","S급","운영자(GM)"];
 // Extend a copy, leaving the reviewed design sheet untouched and old save IDs stable.
 const rows=structuredClone(data.items);
+export const originalGrade=new Map(rows.map(i=>[i.key,i.grade]));
 export const records=new Map(rows.map(i=>[i.key,i]));
 for(const v of tools){
   const key="i:"+v.id;
-  records.set(key,{key,name:v.name,category:"스윙 도구",tab:tabs[5],grade:["5등급","3등급","1등급"][v.tier],price:v.price,
-    option:v.material+" · 채굴력 +"+v.power+"% · 스윙 +"+v.speed+"% · 행운 +"+v.luck+"%",note:"",obtain:"상점 판매",setBonus:0,
+  records.set(key,{key,name:v.name,category:"채굴도구",tab:tabs[5],grade:v.grade+"등급",price:v.price,
+    option:"Lv."+(v.tier+1)+" · 채굴속도 +"+v.power+"%",note:"",obtain:"상점 판매",setBonus:0,
     sources:{shop:true,mine:false,box:false,admin:true,event:false}});
 }
 hipNames.forEach((name,i)=>{
@@ -20,6 +22,12 @@ hipNames.forEach((name,i)=>{
   records.set(key,{key,name,category:i<9?"코지 가구":"블랙 가구",tab:tabs[6],grade:"3등급",price:price(24+i),option:"실내 설치",note:"",
     obtain:"가구점",setBonus:0,sources:{shop:true,mine:false,box:false,admin:true,event:false}});
 });
+for(const {id,e} of roster){
+  const key="d:"+id;
+  records.set(key,{key,name:furnitureNames[id],category:"실내 가구",tab:tabs[6],grade:grades[1+Math.floor(e/2)],price:price(id),
+    option:"실내 설치",note:"",obtain:"가구점",setBonus:0,sources:{shop:true,mine:false,box:false,admin:true,event:false}});
+}
+records.get("i:53")!.option="입문 · 1인승 · 5.6m/s";
 for(const [i,bike] of BIKES.entries()){
   const key="i:"+(i?392+i:54);
   records.set(key,{...records.get("i:54")!,key,name:bike.name,price:bike.price,option:bike.grade+" · 2인승 · "+bike.maxSpeed+"m/s"});

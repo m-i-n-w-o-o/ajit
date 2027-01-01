@@ -2,6 +2,7 @@ import {prices} from "./bag.ts";
 export type Ledger={deposit:number;history:{delta:number;at:number}[]};
 export interface LocalFinance{
   cash:(delta:number)=>Ledger&{money:number};
+  rubyUpgrade:(steps:number)=>void;
   bagSlots:()=>number;
   upgrade:(stage:number)=>void;
 }

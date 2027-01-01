@@ -5,7 +5,7 @@ import {pitch,stair,type Layout} from "./decor";
 import {STOREY} from "./grid";
 
 const cream="#f7e7cf",oak="#be8553",dark="#8d5935",cap="#dca36c";
-export function cozyRoom(group:T.Group,layout:Layout,hx:number,hz:number,cuts:Rect[]=[]){
+export function cozyRoom(group:T.Group,layout:Layout,hx:number,hz:number,cuts:Rect[]=[],ground=true){
   const floor=architecture(),walls:T.Group[]=[];
   function plank(c:string,x:number,y:number,z:number,w:number,h:number,d:number){
     for(const p of carve({x,z,w,d},cuts))floor.box(c,p.x,y,p.z,p.w,h,p.d);
@@ -20,14 +20,14 @@ export function cozyRoom(group:T.Group,layout:Layout,hx:number,hz:number,cuts:Re
     }
   }
   plank(dark,0,-.13,0,hx*2,.04,hz*2);
-  plank("#7a985a",0,.017,hz-1.03,2,.032,1.64);
+  if(ground)plank("#7a985a",0,.017,hz-1.03,2,.032,1.64);
   group.add(floor.finish());
   const d=pitch(Math.min(hx,hz));
   for(let i=0;i<4;i++){
     const wall=new T.Group(),side=i%2,half=side?hz:hx,normal=side?hx:hz;
     wall.rotation.y=i*Math.PI/2;
     wall.position.set(-Math.sin(wall.rotation.y)*normal,0,-Math.cos(wall.rotation.y)*normal);
-    const {box,finish}=architecture(),length=half-(side?WALL/2:0),gap=i===2?1:0;
+    const {box,finish}=architecture(),length=half-(side?WALL/2:0),gap=ground&&i===2?1:0;
     for(const s of [-1,1]){
       const x=s*(length+gap)/2;
       box(cream,x,STOREY/2,0,length-gap,STOREY,WALL);

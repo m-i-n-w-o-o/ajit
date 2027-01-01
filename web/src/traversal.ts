@@ -38,9 +38,9 @@ export function flightBank(pitch:number,roll:number,vertical:number,strafe:numbe
   return {pitch:ease(pitch,targetX),roll:ease(roll,targetZ)};
 }
 
-export function flightStep(y:number,target:number,floor:number,dt:number,pitchRate:number,held:boolean,down=false){
+export function flightStep(y:number,target:number,floor:number,dt:number,pitchRate:number,held:boolean,down=false,strength=1){
   const min=Math.min(36,floor+(down?0:.38));
-  const rate=down?-7:held?Math.max(5,Math.min(9,7+pitchRate)):pitchRate;
+  const rate=down?-7*strength:held?Math.max(5,Math.min(9,7+pitchRate))*strength:pitchRate;
   const altitude=Math.min(36,Math.max(min,(down?Math.min(y,target):target)+rate*dt));
   const rise=Math.min(18*dt,Math.max(-18*dt,altitude-y));
   return {altitude,y:Math.min(36,Math.max(min,y+rise))};

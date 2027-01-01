@@ -343,20 +343,19 @@ export class Family {
   menu(tab="메뉴"){
     if(tab==="메뉴"){
       const item=(id:string,label:string,symbol:string,detail="")=>btn(id,
-        '<i>'+icon(symbol)+'</i><span>'+label+'</span>'+detail+icon("next"));
+        '<i>'+clay(symbol)+'</i><span>'+label+'</span>'+detail+icon("next"));
       const group=(title:string,rows:string)=>'<div class="menu-group"><h3>'+title+'</h3>'+rows+'</div>';
       const account='<small>'+escapeText(this.nickname)+' · Lv.'+this.hooks.level()+
         '<br>보유 '+won(this.hooks.balance())+'</small>';
       this.page("아지트 메뉴",
         group("내 정보",item("idx-프로필","프로필","smile",account))+
-        group("가방 · 경제 · 거래",
-          item("bag","가방","bag")+item("shop","상점","shop")+item("auction","경매장","hammer")+
+        group("도감 · 장비",
           item("catalog","도감","book")+item("idx-도감","행운상자 · 장비","ticket"))+
         group("팸 · 커뮤니티",
-          item("idx-팸","팸 · 랭킹","estate")+item("idx-친구","친구","group")+item("ranking","랭킹","star")+
+          item("idx-팸","팸","estate")+item("idx-친구","친구","group")+
           (remote.active?item("idx-우편함","우편함","mail"):""))+
-        group("이동 · 설정",
-          item("map","동네 지도","map")+item("idx-설정","설정","settings")+item("notice","도움말","report"))+
+        group("설정 · 안내",
+          item("idx-설정","설정","settings")+item("notice","도움말","report"))+
         (isAdmin()?group("운영자 전용",item("idx-운영자","운영자","key")):""));
       this.dialog.classList.add("oak","home-menu");
       const mail=this.dialog.querySelector<HTMLElement>('[data-fam="idx-우편함"]');
@@ -626,7 +625,7 @@ export class Family {
       '</select><input inputmode="numeric" type="number" min="10000" placeholder="최소 1만원"></label>').join("");
     this.page("부동산 · 월간 경매",'<article>'+new Date(book.deadline).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul"})+
       ' 00:00 KST 마감 · 매월 1일<br>입찰금 전액 예치 후 낙찰가만 차감합니다. 종전 가격보다 5% 이상 높아야 소유권이 바뀌며 동액은 선입찰 우선입니다.</article>'+
-      (!this.leader?"팸장만 입찰할 수 있어요.":!this.state.created?btn("manage","팸 만들기"):mine?mine.choices.map((c,i)=>'<p>'+ (i+1)+'지망 · '+this.plots.find(p=>p.id===c.plot)?.number+'번 · '+won(c.price)+' 예치</p>').join(""):form+btn("submit","입찰금 예치 · 제출"))+
+      (!this.leader?"팸장만 입찰할 수 있어요.":!this.state.created?btn("charter","팸 만들기"):mine?mine.choices.map((c,i)=>'<p>'+ (i+1)+'지망 · '+this.plots.find(p=>p.id===c.plot)?.number+'번 · '+won(c.price)+' 예치</p>').join(""):form+btn("submit","입찰금 예치 · 제출"))+
       '<article>부동산 공용 금고 · '+won(fund.balance)+' · 행사 70% / 소각 30% · 낙찰 '+fund.history.length+'건</article>'+btn("manage","팸 관리")+(isAdmin()?btn("settle","[운영자] 경매 마감"):""));
   }
   private charter(){

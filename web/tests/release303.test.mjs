@@ -11,8 +11,8 @@ const methods=source.slice(source.indexOf('  menu(tab="메뉴"){'),source.indexO
   source.slice(source.indexOf("  private async click("),source.indexOf("  testBuilding("));
 const code=stripTypeScriptTypes(helpers+"\nclass Family{\n"+methods+"\n}\nFamily");
 const destinations={
-  "idx-프로필":"프로필",bag:"bag",shop:"shop",auction:"경매장",catalog:"도감","idx-도감":"도감",
-  "idx-팸":"팸","idx-친구":"친구",ranking:"rank","idx-우편함":"우편함",map:"map",
+  "idx-프로필":"프로필",catalog:"도감","idx-도감":"도감",
+  "idx-팸":"팸","idx-친구":"친구","idx-우편함":"우편함",
   "idx-설정":"설정",notice:"공지","idx-운영자":"운영자"
 };
 for(const online of [false,true])for(const admin of [false,true]){
@@ -20,7 +20,7 @@ for(const online of [false,true])for(const admin of [false,true]){
     let html="",badges=0;
     const calls=[],record=value=>calls.push(value);
     const Family=runInNewContext(code,{
-      isAdmin:()=>admin,remote:{active:online},icon:n=>"<svg>"+n+"</svg>",
+      clay:n=>"<svg class=clay>"+n+"</svg>",isAdmin:()=>admin,remote:{active:online},icon:n=>"<svg>"+n+"</svg>",
       mailBadge:()=>badges++,won:n=>n+"원",exchange:record,
       document:{querySelector:selector=>{assert.equal(selector,"#mini-map");return {click:()=>record("map")}}}
     });
@@ -32,6 +32,7 @@ for(const online of [false,true])for(const admin of [false,true]){
     f.menu("메뉴");
     const ids=Array.from(html.matchAll(/data-fam="([^"]+)"/g),m=>m[1]);
     assert.deepEqual(ids,Object.keys(destinations).filter(id=>(online||id!=="idx-우편함")&&(admin||id!=="idx-운영자")));
+    assert.equal(html.match(/class=clay/g).length,ids.length);
     assert.equal(badges,Number(online));
     assert.match(html,/&lt;마을&gt; · Lv.5/);
     assert.equal(html.match(/<svg>next<\/svg>/g).length,ids.length);

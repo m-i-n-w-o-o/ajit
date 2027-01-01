@@ -73,7 +73,7 @@ export function inventory(s:GameSnapshot,dual:boolean,selected:number,category:n
     const open=Math.max(0,size-used);
     const free='<span class="free-slot"></span>'.repeat(open);
     const locks=Array.from({length:Math.max(0,(bank?130:120)-size)},(_,i)=>{
-      const label=bank||i<30-s.bag.stage*10?"게임머니":"인앱 확장";
+      const label=bank||i<30-s.bag.stage*10?"게임머니":"루비 확장";
       return '<button class="locked-slot" data-action="'+(bank?'expand':'bag-expand')+'" aria-label="'+label+'"><i></i>'+label+'</button>';
     });
     return '<div class="bag-list">'+content.join("")+free+locks.join("")+'</div>';

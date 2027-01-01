@@ -56,3 +56,14 @@ body dialog.town-view.oak .lots button[aria-pressed=true]{background:#8d4d21;col
   body dialog#town-map.oak[open]{translate:55px 0}
   body dialog#town-map.oak::backdrop{backdrop-filter:none;background:#35231038}
 }
+#charter section{grid-template-columns:62% 1fr;gap:10px}
+#charter .lots{height:clamp(44vh,65vh,330px);border:4px solid #d3ab71;background:radial-gradient(ellipse,#e9c990 12%,#a9c379 13% 44%,#d6b47c 45% 48%,#c6d58c 49% 67%,#91b365)}
+#charter .lots button{height:8%;font-size:12px;border-radius:7px}
+#charter .lots em{position:absolute;transform:translate(-50%,-50%);font:800 11px system-ui;color:white;padding:2px 6px;border-radius:6px;background:#826745}
+#charter .plot-preview i{position:static;display:block;text-align:center}
+#charter aside{display:grid;gap:4px;align-content:start;font-size:12px}
+#charter .garden{height:clamp(52px,17vh,114px);margin:0}
+#charter nav button{gap:2px;grid-template-columns:1fr}
+#charter footer button:first-child,#charter output:empty{display:none}
+#charter footer button:last-child{height:34px;background:#c46334;color:white;font-size:15px}
+#charter aside input{height:28px;margin:0}

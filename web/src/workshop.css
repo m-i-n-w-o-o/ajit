@@ -44,8 +44,15 @@ dialog.decision::backdrop,#studio::backdrop{background:#251d134d;backdrop-filter
 .coil{width:65px;height:65px;background:url(../../docs/design/climbing-rope-v1.png) 98% center/206% auto}
 .buy-rope{display:flex;align-items:center;gap:8px;width:100%}
 #arrange{display:none}
-#overlay.building #arrange{display:block;position:absolute;top:8px;left:calc(50% + 64px);z-index:15;pointer-events:auto}
+#overlay.indoors #arrange.editable{display:block;position:absolute;top:8px;left:calc(50% + 64px);z-index:15;pointer-events:auto}
 body #overlay:has(#panel[data-view=bag]:not(.hidden)),body #overlay:has(#panel[data-view=bag]:not(.hidden)) .scrim{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 #overlay #panel .buy-rope{background:var(--linen);color:var(--grove);font:700 14px system-ui;border:3px solid var(--linen-hi);border-radius:18px;box-shadow:var(--tile);padding:5px 12px}
 #studio img.piece.hip{object-fit:contain;width:100%;max-height:100%;background:none;min-height:0}
 #studio .catalogue:has(.hip){grid-template-columns:repeat(3,1fr)}
+#furniture-bar{position:fixed;z-index:90;left:17%;right:17%;bottom:max(20px,env(safe-area-inset-bottom));display:flex;overflow:auto;background:#fff1db;padding:6px;border-radius:16px;gap:6px;align-items:center;color:#68462f}
+#furniture-bar>*{flex:none;font:700 13px system-ui}
+#furniture-bar button{padding:10px;border-radius:10px;color:#613f26;border:none;background:#eed8ac}
+#furniture-bar [aria-pressed=true]{background:#627951;color:#fff}
+body #studio .catalogue,body #studio .catalogue:has(.hip){grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:85px;overflow:auto;padding:5px}
+body #studio .catalogue canvas.piece{width:100%;height:100%;object-fit:contain;min-height:0}
+body #studio aside canvas.piece{object-fit:contain}

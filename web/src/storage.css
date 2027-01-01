@@ -62,9 +62,6 @@ body dialog.cash-window.oak.beta-dialog[open]>section div{display:flex;gap:6px}
   body dialog.oak.beta-dialog.bag-upgrade[open] article{padding:3px;gap:2px}
   body dialog.oak.beta-dialog.bag-upgrade[open] article button{font-size:10px;padding:3px}
 }
-#overlay .action-cluster #jump-button.vertical{display:grid;grid-template-rows:1fr 1fr;grid-template-columns:100%;justify-content:stretch;place-items:stretch;padding:0;overflow:hidden;touch-action:none}
+#overlay .action-cluster #jump-button.vertical{display:grid;grid-template-rows:1fr;grid-template-columns:100%;justify-content:stretch;place-items:stretch;padding:0;overflow:hidden;touch-action:none}
 #overlay #jump-button.vertical :is(span,small){display:none}
-#overlay #jump-button.vertical::before,#overlay #jump-button.vertical::after{width:100%;display:grid;place-items:center;font:bold 14px system-ui;color:white}
-#overlay #jump-button.vertical::before{content:"▲ 상승";background:#b45c2f}
-#overlay #jump-button.vertical::after{content:"▼ 하강";background:#526e55;border-top:2px solid #ffe5bd}
 #overlay #jump-button.vertical[data-axis="1"]::before,#overlay #jump-button.vertical[data-axis="-1"]::after{filter:brightness(1.32)}

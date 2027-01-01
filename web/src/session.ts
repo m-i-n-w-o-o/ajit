@@ -35,7 +35,7 @@ export type Progress={
   wardrobe?:import("./wardrobe").Wardrobe; location?:LocationState;
   collection?:import("./market").Collection;
   savings?:import("./localFinance").Ledger;
-  bag?:import("./bag").Bag;ropes?:number;ropeWear?:number;furnishings?:number[];starterBricks?:boolean; money?:number; pack?:ResourceStack[]; bank?:ResourceStack[]; expansions?:number;
+  ruby?:number;bag?:import("./bag").Bag;ropes?:number;ropeWear?:number;furnishings?:number[];starterBricks?:boolean; money?:number; pack?:ResourceStack[]; bank?:ResourceStack[]; expansions?:number;
   tool?:string; family?:FamilyState; xp:number;
 };
 export type Profile=Region & Progress & {homeDistrictCode?:string; serverId?:string;nickname:string;gender:Gender};

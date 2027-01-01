@@ -2,6 +2,7 @@ import {minimum,permits,groups,groupOf,remaining,type Lot} from "./auction";
 import {relief} from "./folderIcons";
 import {samples} from "./gear";
 import {remote,available,rpc,db} from "./online";
+import {book} from "./collectionBook";
 import {items,byKey,labels,channels,enabled} from "./itemDistribution";
 import {gmOnly,points} from "./classification";
 import {won,bidStep} from "./economy";
@@ -14,7 +15,7 @@ export async function mailBadge(host:HTMLElement){
   if(count)host.dataset.unread=String(count);
 }
 type Tab="입찰 내역"|"경매장"|"등록"|"구매 희망"|"우편함"|"아이템 선택하기";
-export function exchange(tab:Tab="경매장"){
+export function exchange(tab:Tab="경매장",counts:Record<string,number>={}){
   const {d,p,foot,button}=panel(tab,"");
   d.classList.add("exchange236","oak");
   const close=button("×");close.setAttribute("aria-label","닫기");d.prepend(close);
@@ -150,31 +151,15 @@ export function exchange(tab:Tab="경매장"){
     filter();
   }
   function catalog(){
-    const filters=document.createElement("div");filters.className="filters";grid.before(filters);
-    const category=document.createElement("select"),grade=document.createElement("select");
-    category.add(new Option("종류 선택",""));grade.add(new Option("등급 선택",""));grade.disabled=true;
-    for(const x of new Set(items.map(v=>v.category)))category.add(new Option(x,x));
-    filters.append(category,grade);
-    category.onchange=()=>{
-      grid.replaceChildren();grade.length=1;grade.disabled=!category.value;
-      const grades=new Set(items.filter(v=>v.category===category.value).map(v=>v.grade));
-      for(const g of [...grades].sort((a,b)=>points(a)-points(b)))grade.add(new Option(g,g));
-    };
-    grade.onchange=()=>{
-      grid.replaceChildren();
-      for(const i of items.filter(v=>v.category===category.value&&v.grade===grade.value)){
-        const source=channels.filter(c=>enabled(i.key,c)).map(c=>labels[c]).join(" · ");
-        const a=tile(i.key,i.grade+" · "+(i.obtain||source||"별도 지급"));
-        if(!remote.active||!available("commerce")||gmOnly(i.key)||!i.price)continue;
-        add(a,"구매 희망 등록",()=>{
-          const val=field(a,"예치 금액",i.price);a.querySelector("button")!.remove();
-          action(a,"예치 후 등록","wish",()=>({sku:i.key,amount:+val.value}));
-        });
-      }
-    };
-    // Keep the three selection stages visible with the first available group.
-    if(category.length>1){category.selectedIndex=1;category.dispatchEvent(new Event("change"))}
-    if(grade.length>1){grade.selectedIndex=1;grade.dispatchEvent(new Event("change"))}
+    const root=document.createElement("div");root.className="collection-book";grid.append(root);
+    book(root,k=>!!counts[k],(a,key)=>{
+      const i=byKey.get(key);
+      if(!i||!remote.active||!available("commerce")||gmOnly(key)||!i.price)return;
+      add(a,"구매 희망 등록",()=>{
+        const val=field(a,"예치 금액",i.price);a.querySelector("button")!.remove();
+        action(a,"예치 후 등록","wish",()=>({sku:key,amount:+val.value}));
+      });
+    });
   }
   async function show(next:Tab){
     const rev=++version;tab=next;
@@ -193,7 +178,7 @@ export function exchange(tab:Tab="경매장"){
       add(nav,label,()=>void show(key)).disabled=key===tab;
     }
     if(tab==="아이템 선택하기"){
-      p.textContent="종류와 등급을 고른 뒤 아이템을 선택하세요.";
+      p.textContent="분류·등급·획득처로 검색하세요.";
       return catalog();
     }
     if(!remote.active||!available("commerce")){p.textContent="온라인 거래 서버 업데이트 후 이용할 수 있어요.";return}

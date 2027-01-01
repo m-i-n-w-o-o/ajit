@@ -10,8 +10,9 @@ export const tools=[
   ["해머","목공 망치","강철 슬레지 해머","카본·앤티크 브론즈 마스터"],
   ["테니스 라켓","클래식 우드","그래파이트 프로","티타늄 그랜드슬램"]
 ].flatMap(([kind,...materials],shape)=>materials.map((material,tier)=>({
-  id:firstTool+shape*3+tier,shape,tier,kind,material,name:kind+" · "+toolTiers[tier],
-  price:[8000,48000,180000][tier],power:[2,5,9][tier],speed:[4,10,18][tier],luck:[1,3,6][tier]
+  id:firstTool+shape*3+tier,shape,tier,kind,material,name:material+" "+kind,grade:7-shape,
+  price:shape*3+tier<7?8000+5000*(shape*3+tier):shape*3+tier<14?48000+17000*(shape*3+tier-7):180000+30000*(shape*3+tier-14),
+  power:shape*3+tier+1,speed:shape*3+tier+1,luck:0
 })));
 export const toolFor=(id:number)=>tools[id-firstTool];
 export const swingDuration=(id:number)=>480/(1+(toolFor(id)?.speed??0)/100);

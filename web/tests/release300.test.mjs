@@ -27,7 +27,7 @@ test("293 paid tools have three ascending tiers per shape, distinct models and w
       assert(toolMesh(t.id).children.length>0);
       if(t.tier){
         const prev=set[t.tier-1];
-        assert(t.price>prev.price&&t.power>prev.power&&t.luck>prev.luck&&swingDuration(t.id)<swingDuration(prev.id));
+        assert(t.price>prev.price&&t.power>prev.power&&t.luck===0&&t.speed===prev.speed+1&&swingDuration(t.id)<swingDuration(prev.id));
       }
     }
   }

@@ -1,5 +1,5 @@
 /* Shared wood shell. The scrollable centre never owns the title or the dock. */
-#overlay #panel.oak[data-view]:not(.hidden),body dialog.oak[open]:is(#fam,#town-map,.beta-dialog){
+#overlay #panel.oak[data-view]:not(.hidden),body dialog.oak[open]:is(#fam,#town-map,.beta-dialog,.box-list){
   --ink:#63391e;--grain:#da9f68;--paper:#fbf0dd;
   --tile-face:linear-gradient(#fffaf1,#fff6e6);--rim:inset 0 2px 1px #fff,0 2px 2px #96572235;
   --fruit:linear-gradient(#ffab56,#f16e33);--leaf-face:linear-gradient(#90c777,#529653);
@@ -203,3 +203,55 @@ body dialog#town-map.oak .atlas i{box-shadow:inset 0 1px #ffe0ab,0 2px #965639;b
 #overlay #panel.oak[data-view=bag]{--thumb:clamp(34px,10dvh,56px)}
 #overlay #panel.oak[data-view=bag] .bag-list{row-gap:5px}
 #overlay #panel.oak[data-view=bag] .bag-card{padding:4px;min-height:calc(var(--thumb) + 10px)}
+body dialog#fam.oak.home-menu[open]{inset:0 0 0 auto;right:0;width:min(33vw,380px);min-width:0;max-width:none;height:100%;max-height:none;margin:0;transform:none;translate:none;padding:18px max(env(safe-area-inset-right),8px) 12px 8px;border-radius:23px 0 0 23px;animation:drawerIn .2s ease-out}
+body dialog#fam.oak.home-menu[open]::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+@keyframes drawerIn{from{transform:translateX(100%)}}
+body #fam.oak.home-menu .menu-group button{padding:5px 6px;gap:6px}
+body #fam.oak.home-menu .menu-group button i{width:40px;height:40px;background:#f5dfbb}
+body #fam.oak.home-menu .menu-group i svg{width:35px;height:35px}
+body #fam.oak.home-menu .menu-group button small{max-width:44%;text-overflow:ellipsis;overflow:hidden}
+#overlay #player-card{height:88px;width:195px;grid-template-rows:18px 16px 14px 14px 14px}
+#overlay #portrait{grid-row:1/6}
+#xp-bar{width:36%;height:9px;accent-color:#799947}
+#xp-rate{font-size:10px}
+#overlay .action-cluster #jump-button.vertical{position:relative;width:86px;height:86px;background:radial-gradient(#fff0ce 4%,#627d55 6%,#49623d 90%);color:white}
+#overlay #jump-button.vertical::before,#overlay #jump-button.vertical::after{width:100%;height:100%;display:grid;place-items:center;color:white;position:absolute;inset:0;background:none;border:none;white-space:pre;font-size:19px;line-height:30px;pointer-events:none}
+#overlay #jump-button.vertical::before{content:"▲\a\a▼";line-height:25px}
+#overlay #jump-button.vertical::after{content:"◀      ▶";font-size:16px;letter-spacing:0}
+#overlay .action-cluster #jump-button.vertical[data-turn="1"]{box-shadow:inset -18px 0 12px #ec934c}
+#overlay .action-cluster #jump-button.vertical[data-turn="-1"]{box-shadow:inset 18px 0 12px #ec934c}
+#overlay #panel.oak[data-view=shop] nav.folders{overflow:auto;justify-content:flex-start;gap:5px}
+#overlay #panel.oak[data-view=shop] nav.folders button{flex:none;font-size:12px;min-width:0;padding:6px 9px;white-space:nowrap}
+#overlay #panel.oak[data-view=shop] nav.folders svg{width:21px;height:21px}
+#panel.oak .tool-sheet,.outfits,.book-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+#panel.oak .tool-sheet button,#panel.oak .outfits button,.book-cards article,#panel.oak .box-card{border-radius:14px;box-shadow:var(--tile);height:auto;padding:9px;border:0;background:#fff6e4;color:#67462e;font-size:12px;white-space:normal}
+#panel.oak .tool-sheet img{height:52px}
+#panel.oak .outfits button{display:flex;align-items:center;padding:4px;text-align:left}
+.outfits canvas{width:47%;height:auto;border-radius:12px}
+.outfits strong,.book-cards small,.book-cards strong{display:block;margin:5px 0}
+.set-view{display:grid;grid-template-columns:37% 1fr;gap:12px}
+.set-view aside{position:sticky;top:0;align-self:start;text-align:center}
+.set-view canvas{display:block;margin:auto;width:min(100%,39vh);border-radius:18px}
+#panel.oak .set-view section button{display:flex;justify-content:space-between;width:100%;padding:9px 12px;margin:4px 0;font-size:12px}
+#panel.oak .box-card{display:grid;width:100%;grid-template-columns:75px auto;text-align:left;margin:6px 0}
+.box-card .chest{grid-row:1/3}
+.box-list section{overflow:auto;max-height:55vh}
+.box-list img,.book-cards img{width:54px;vertical-align:middle;border-radius:10px}
+.collection-book{grid-column:1/-1;width:100%}
+.book-controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:#fff5df;padding:7px;font-size:12px;z-index:2}
+.book-controls select{max-width:105px;font-size:12px}
+.book-cards article{content-visibility:auto;contain-intrinsic-size:auto 134px}
+#charter aside{padding:5px;gap:3px}
+#charter .policy button{height:25px}
+#studio nav.folders{max-width:94%;overflow:auto}
+#studio .catalogue{grid-template:repeat(3,1fr)/repeat(5,1fr);grid-auto-rows:80px;overflow:auto}
+#studio .catalogue .piece{height:58px;max-width:100%}
+#studio .catalogue small{font-size:10px}
+body dialog#fam.oak.home-menu[open]{padding-top:29px}
+body dialog#fam.oak.home-menu header h2{top:0;left:43%;font-size:15px}
+body dialog#fam.oak.home-menu header button[data-fam=close]{right:max(6px,env(safe-area-inset-right))}
+body #fam.oak.home-menu .menu-group button span{white-space:nowrap;min-width:max-content;font-size:13px}
+body #fam.oak.home-menu .menu-group button small{font-size:10px}
+body dialog.oak.box-list[open]{width:min(520px,75vw);padding-top:48px}
+body dialog.oak.box-list[open]>section{display:grid;grid-auto-rows:66px;flex:1;grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;min-height:0;overflow:auto;gap:6px;padding:4px;align-content:start}
+body dialog.oak.box-list[open] .reward-cell{display:flex;border-radius:14px;align-items:center;gap:6px;padding:6px;background:var(--tile-face)}

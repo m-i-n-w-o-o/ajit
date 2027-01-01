@@ -199,13 +199,19 @@ export class InputController {
 
 // One capture owner per button. A second finger must not replace the first
 // or toggle flight again. Only canvas contacts participate in pinch zoom.
-export function bindHold(button:HTMLButtonElement,enabled:()=>boolean,activate:()=>void,axis?:(value:number)=>void){
+export function flightPad(x=0,y=0){
+  const n=Math.hypot(x,y);
+  return n?{vertical:-y/n,yawRate:x/n}:{vertical:0,yawRate:0};
+}
+export function bindHold(button:HTMLButtonElement,enabled:()=>boolean,activate:()=>void,axis?:(value:number,yawRate:number)=>void){
   let owner:number|null=null;
-  const clear=()=>{owner=null;axis?.(0)};
+  const clear=()=>{owner=null;axis?.(0,0)};
   const track=(event:PointerEvent)=>{
     if(!axis||event.pointerId!==owner||!button.classList.contains("vertical"))return false;
     const r=button.getBoundingClientRect();
-    axis(event.clientY<r.top+r.height/2?1:-1);
+    const x=event.clientX-r.left-r.width/2||0,y=event.clientY-r.top-r.height/2;
+    const {vertical,yawRate}=flightPad(Math.abs(x)<3?0:x,Math.abs(y)<3?0:y);
+    axis(vertical,yawRate);
     return true;
   };
   button.addEventListener("pointermove",track);
