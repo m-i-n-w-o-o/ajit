@@ -75,21 +75,27 @@ test('338 online contract and 340 face persistence in isolated migrations',async
     assert.equal(verifiedGearPrice(55,'admin',await report()),0);
     assert.equal(verifiedGearPrice(55,'user',await report()),undefined);
     const live=await report();
-    for(let id=402;id<=422;id++)assert.equal(verifiedGearPrice(id,'user',live),gearPrice(id));
+    assert.equal(live.features.toolTiers,true);
+    for(let id=402;id<=422;id++)for(const role of ['user','admin'])
+      assert.equal(verifiedGearPrice(id,role,live),undefined);
     await db.exec("reset role;update catalog_prices set price=price+1 where item='i:402';set role authenticated");
-    assert.equal(verifiedGearPrice(402,'user',await report()),undefined);
+    assert.equal(verifiedGearPrice(402,'user',live),undefined); // stale positive report
+    const changed=await report();
+    assert.equal(changed.features.toolTiers,false);
+    assert.equal(verifiedGearPrice(402,'user',changed),undefined);
   }finally{await db.close()}
 });
 
 test('338 preview cancellation, unregistered SKUs, local prices and simultaneous approvals',async()=>{
   const remote={active:true},calls=[],messages=[];
   catalogSession(()=>remote.active);
-  const report={protocol:1,schema_version:241,contract_version:241,features:{player:true,toolTiers:true}};
+  let admin=false;
+  const report={protocol:1,schema_version:241,contract_version:241,features:{player:true,toolTiers:true,adminShop:true}};
   const db={rpc:async name=>{assert.equal(name,'ajit_capabilities');return {data:report}}};
   const game=methods('main.ts','  private checkItem(','  toggleRide()',{
-    remote,gearPrice,verifiedGearPrice,toolFor,db,samples,canUse,direct,isAdmin:()=>false,available:()=>true,
+    remote,gearPrice,verifiedGearPrice,toolFor,db,samples,canUse,direct,isAdmin:()=>admin,available:()=>true,
     ui:{toast:m=>messages.push(m)},window:{dispatchEvent(){}},CustomEvent:class{},Event:class{},
-    rpc:async op=>{calls.push(op);return {role:'user',money:10000,items:[{item_id:'i:402',qty:1}]}}
+    rpc:async op=>{calls.push(op);return {role:admin?'admin':'user',money:10000,items:[{item_id:'i:55',qty:1}]}}
   });
   let confirm,ready;
   Object.assign(game,{outfit:wardrobe(),canVisit:()=>true,used:0,packSize:20,gender:'male',
@@ -101,24 +107,36 @@ test('338 preview cancellation, unregistered SKUs, local prices and simultaneous
   assert.deepEqual(calls,['my_profile']); // closing without confirmation
   assert.equal(ready,false);
   await game.sample(55,3500);
-  await game.tryOn(402);assert.equal(ready,true);
-  await game.sample(402,7999);
-  report.features.toolTiers=false;
-  await game.sample(402,8000);
   assert(!calls.includes('player_action'));
-  assert.match(messages.at(-1),/준비 중/);
-  report.features.toolTiers=true;
-  calls.length=0;
-  await Promise.all([game.sample(402,8000),game.sample(402,8000)]);
+  // A stale confirmation must not submit a buy, even for matching prices and a green report.
+  for(const free of [false,true]){
+    admin=free;
+    for(let id=402;id<=422;id++){
+      await game.tryOn(id);assert.equal(ready,false);
+      calls.length=0;
+      const price=free?0:gearPrice(id);
+      await Promise.all([game.sample(id,price),game.sample(id,price+1)]);
+      assert.deepEqual(calls,[]);
+      assert.match(messages.at(-1),/준비 중/);
+    }
+  }
+  assert.equal(game.money,10000);
+  assert.deepEqual(game.outfit.owned,[]);
+  await Promise.all([game.sample(55,0),game.sample(55,0)]);
   assert.deepEqual(calls,['my_profile','player_action','equip_player']);
-  assert.equal(game.outfit.selected[2],402);
-  game.outfit.owned.push(55);
-  calls.length=0;await game.sample(55);
-  assert.deepEqual(calls,['equip_player']);
   assert.equal(game.outfit.selected[0],55);
+  admin=false;
+  game.outfit.owned.push(402);
+  calls.length=0;await game.tryOn(402);assert.equal(ready,true);
+  await game.sample(402);
+  assert.deepEqual(calls,['equip_player']);
+  assert.equal(game.outfit.selected[2],402);
+  assert(game.outfit.equipped[2]);
   remote.active=false;
   assert.equal(gearPrice(55),samples[55].price);
   assert(direct(423));
+  game.money=gearPrice(403);await game.sample(403);
+  assert(game.outfit.owned.includes(403));assert.equal(game.money,0);
   catalogSession(()=>true);
 });
 

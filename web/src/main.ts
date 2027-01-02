@@ -282,8 +282,7 @@ class AjitGame {
         const profile=await rpc("my_profile");
         if(!remote.active||remote.id!==account)return;
         this.money=profile.money;this.updateUI();
-        ready=isAdmin()?profile.role==="admin"&&available("adminShop"):
-          profile.role==="user"&&!!toolFor(id)&&available("toolTiers");
+        ready=!toolFor(id)&&isAdmin()&&profile.role==="admin"&&available("adminShop");
       }
       catch(e){return ui.toast((e as Error).message)}
     }
@@ -304,7 +303,7 @@ class AjitGame {
         if(remote.active){
           const account=remote.id;
           const pending="가격 확인 준비 중이에요. 구매할 수 없어요.";
-          if(displayed===undefined)return ui.toast(pending);
+          if(toolFor(id)||displayed===undefined)return ui.toast(pending);
           const check=await Promise.all([db.rpc("ajit_capabilities"),rpc("my_profile")]).catch(()=>null);
           if(!check)return ui.toast(pending);
           const [report,profile]=check;

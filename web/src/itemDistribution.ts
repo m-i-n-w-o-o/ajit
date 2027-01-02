@@ -62,12 +62,11 @@ function contractPrice(id:number){
 }
 export const gearPrice=(id:number)=>online()?contractPrice(id):samples[id]?.price;
 
-// Only the toolTiers capability checks actual SKU prices in schema 241.
+// toolTiers is a snapshot. player_action cannot bind the debit to that price/version.
 export function verifiedGearPrice(id:number,role:unknown,report:unknown){
   const allowed=permissions(report,false);
-  if(!allowed.has("player")||!serverWear.get("i:"+id)?.shop)return;
+  if(toolFor(id)||!allowed.has("player")||!serverWear.get("i:"+id)?.shop)return;
   if(role==="admin"&&allowed.has("adminShop"))return 0;
-  if(role==="user"&&toolFor(id)&&allowed.has("toolTiers"))return contractPrice(id);
 }
 
 // commerce_action accepts only registered, positive-price SKUs. No local fallback.
