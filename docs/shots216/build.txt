@@ -1,0 +1,15 @@
+Info.plist XML valid. Added CFBundleURLTypes only (+11/-0). Original keys unchanged: 19
+web/ios/App/App/Assets.xcassets unchanged
+web/src/main.ts unchanged
+web/src/vehicle.ts unchanged
+web/src/bikes.ts unchanged
+docs/design unchanged
+web/public unchanged
+.github unchanged
+Stale IAP price matches: 0
+web/dist 7 bundles, sensitive identifiers: 0
+/tmp/ajit-server216 11 bundles, sensitive identifiers: 0
+/tmp/ajit-ios216 11 bundles, sensitive identifiers: 0
+web:✓ built in 14.49s
+server:✓ built in 22.11s
+iOS assets:✓ built in 21.27s

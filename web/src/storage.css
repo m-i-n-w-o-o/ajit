@@ -1,0 +1,70 @@
+#overlay:has(#panel.sheet:not(.hidden)){position:fixed;inset:0;width:100%;height:100%}
+#overlay #panel.sheet.oak:is([data-view=bag],[data-view=bank]):not(.hidden){position:fixed;inset:0;margin:auto;transform:none;translate:none}
+#overlay #panel.sheet.oak[data-view] #panel-body{height:auto;min-height:0;flex:1;margin-bottom:4px}
+#overlay #panel.oak[data-view=bag]:not(.hidden){width:min(92vw,168dvh,720px);gap:4px;padding:26px 10px 6px}
+#overlay #panel.oak:is([data-view=bag],[data-view=bank]) #panel-body{display:flex;flex-direction:column;position:relative;overflow:hidden;padding:0;gap:4px}
+#overlay #panel.oak[data-view] #panel-body .bag-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:max-content;gap:3px;align-content:start;padding:3px 3px 12px;scroll-padding-bottom:12px;overflow:auto;touch-action:pan-y;scrollbar-width:thin;flex:1;min-height:0}
+#overlay #panel.oak[data-view] .bag-list :is(button.bag-card,.free-slot,.locked-slot){
+  display:grid;place-items:center;grid-template-columns:1fr;grid-template-rows:1fr;position:relative;
+  margin:0;padding:2px;min-width:0;width:100%;height:auto;aspect-ratio:1/1;box-sizing:border-box;min-height:auto;border:1px solid #e7cba4;border-radius:9px;
+  background:var(--tile-face);box-shadow:var(--rim);color:#673d23;font-size:10px;opacity:1
+}
+#overlay #panel.oak[data-view] .bag-list button[hidden]{display:none}
+#overlay #panel.oak[data-view] .bag-list button.bag-card>span{position:absolute;inset:1px;aspect-ratio:auto;overflow:hidden;width:auto;height:auto;display:grid;grid-row:auto;background:none;box-shadow:none;border:none}
+#overlay #panel.oak[data-view] .bag-list .bag-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#overlay #panel.oak[data-view] .bag-card :is(strong,small){display:none}
+#overlay #panel.oak .bag-card b,#overlay #panel.oak .bag-card .worn236{position:absolute;inset:auto 1px 1px auto;line-height:1.15;font-size:10px;background:#fff8e3e0;border-radius:4px;padding:0 2px;color:#523319}
+#overlay #panel.oak .bag-card .worn236{inset:1px auto auto 1px;background:#628950;color:white;font-size:9px}
+#overlay #panel.oak[data-view] .bag-list button.locked-slot{background:linear-gradient(#d4c4ad,#e9decc);box-shadow:inset 0 2px 3px #75421f22;grid-template-rows:1fr auto;color:#765d41;font-size:9px;line-height:1}
+.locked-slot i{width:12px;height:9px;background:#a38d73;border-radius:2px;position:relative;margin-top:5px}
+.locked-slot i:before{content:"";position:absolute;width:8px;height:8px;left:2px;top:-6px;border:2px solid #a38d73;border-radius:6px;box-sizing:border-box}
+#overlay #panel.oak[data-view=bank]:not(.hidden){padding:6px 8px;width:min(86vw,172dvh,940px);gap:3px}
+#overlay #panel.oak[data-view=bank] .panel-head :is(nav,#panel-title){display:none}
+#overlay #panel.oak[data-view=bank] #panel-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;gap:4px}
+#overlay #panel.oak[data-view=bank] #panel-body section{display:flex;flex-direction:column;align-items:stretch;min-height:0;background:#fbefdc;padding:5px;border-radius:15px;border:2px solid #d49c68;gap:5px}
+#overlay #panel.oak[data-view=bank] #panel-body section.drop-ready{background:#d6ebc3;border-color:#699554}
+#overlay #panel.oak[data-view=bank] #panel-body h3{font-size:1.14em;margin:0 auto;background:#fbe4bf;padding:3px 11px;border-radius:13px;box-shadow:var(--rim)}
+#overlay #panel.oak[data-view=bank] #panel-body .bag-list{grid-template-columns:repeat(5,minmax(0,1fr))}
+#overlay #panel.oak[data-view=bank] nav.folders button{padding:1px 6px;min-height:21px;font-size:11px}
+#overlay #panel.oak[data-view=bank] nav.folders svg{display:none}
+#overlay #panel.oak .vault input{height:27px;min-height:0;padding:2px 6px}
+#panel [data-transfer]{touch-action:none;user-select:none;-webkit-touch-callout:none}
+.transfer-ghost{position:absolute;width:46px;height:46px;transform:translate(-50%,-50%) rotate(-10deg);pointer-events:none;background:#fff3db;box-shadow:0 5px 9px #70381555;z-index:50;border-radius:10px}
+#panel .cash-row{grid-column:1/-1;display:flex;align-items:center;gap:6px;justify-content:center}
+#overlay #panel .cash-row button,body dialog.cash-window.oak[open] section button{background:var(--leaf-face);padding:3px 12px;min-height:24px;font:inherit;color:white;border-radius:10px}
+body dialog.cash-window section>*{display:block;margin:6px auto}
+body dialog.cash-window section small{color:#9d4625}
+#overlay #panel.oak .bag-tools{margin:0 auto}
+#overlay #panel.oak .bag-tools input[type=search]{min-height:22px;height:22px;padding:1px 5px}
+#overlay .action-cluster{grid-template-columns:54px 84px;grid-template-rows:84px 70px;gap:5px}
+#overlay .action-cluster #jump-button{grid-area:1/2;width:84px;height:84px}
+#overlay .action-cluster #attack{grid-area:2/2;width:68px;height:68px;background:linear-gradient(#ea954e,#ae472d);color:white;font-weight:900;border:3px solid #ffe3bb;box-shadow:var(--edge)}
+#overlay .action-cluster :is(#fly,#ride){grid-area:1/1}
+body dialog.appearance272.oak.beta-dialog[open]>section{display:grid;grid-template-columns:1fr 1fr;gap:12px;place-items:center}
+.appearance272 canvas{border-radius:18px;width:min(46dvh,100%);aspect-ratio:1}
+.appearance272 section div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.appearance272 section div button[aria-pressed=true]{outline:2px solid #d97d32}
+.appearance272 section i{background:var(--tone);display:block;border-radius:12px;width:42px;height:30px;margin:4px auto}
+.family-guide{grid-column:1/-1;word-break:keep-all;text-align:left;line-height:1.6;font-size:13px}
+.family-guide details{border-radius:12px;padding:6px 10px;background:#f6e5ca;margin-bottom:4px}
+.family-guide summary{cursor:pointer;color:#754721;font-weight:bold}
+body dialog.appearance272.oak.beta-dialog[open]>section div{display:grid;grid-template-columns:repeat(2,1fr);width:100%;gap:8px}
+body dialog.appearance272.oak.beta-dialog[open]>section button{margin:0;padding:6px;min-width:0}
+body dialog.cash-window.oak.beta-dialog[open]>section div{display:flex;gap:6px}
+#overlay #panel.oak[data-view] #panel-body .bag-list .bag-card b{position:absolute;bottom:2px;right:2px}
+#overlay #panel.oak .vault input{border-radius:12px;background:#fff8ec;border:1px solid #d9b590}
+@media (min-width:780px) and (min-height:370px){
+  body:has(dialog.bag-upgrade[open]) #overlay #panel.oak.sheet[data-view=bag]:not(.hidden){
+    inset:50% auto auto 31%;margin:0;transform:translate(-50%,-50%);width:min(46vw,104dvh,560px)
+  }
+  body:has(#panel[data-view=bag]:not(.hidden)) dialog.oak.beta-dialog.bag-upgrade[open]{
+    left:74%;width:min(36vw,380px);padding-inline:7px;gap:4px;font-size:11px
+  }
+  body dialog.oak.beta-dialog.bag-upgrade[open]::backdrop{background:#45250809;backdrop-filter:none}
+  body dialog.oak.beta-dialog.bag-upgrade[open] nav button{font-size:11px;padding-inline:6px}
+  body dialog.oak.beta-dialog.bag-upgrade[open] article{padding:3px;gap:2px}
+  body dialog.oak.beta-dialog.bag-upgrade[open] article button{font-size:10px;padding:3px}
+}
+#overlay .action-cluster #jump-button.vertical{display:grid;grid-template-rows:1fr;grid-template-columns:100%;justify-content:stretch;place-items:stretch;padding:0;overflow:hidden;touch-action:none}
+#overlay #jump-button.vertical :is(span,small){display:none}
+#overlay #jump-button.vertical[data-axis="1"]::before,#overlay #jump-button.vertical[data-axis="-1"]::after{filter:brightness(1.32)}

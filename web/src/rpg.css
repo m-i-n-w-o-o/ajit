@@ -1,0 +1,82 @@
+/* Landscape controls live inside the wider of the two notch insets. */
+#arrival .studio213{
+  --island:max(2vw,env(safe-area-inset-left),env(safe-area-inset-right));
+  --card:min(29vw,calc(36vw - var(--island)));
+  padding-inline:var(--island);box-sizing:border-box;
+}
+#game-shell #arrival .studio213 .beta-card{
+  left:var(--island);width:var(--card);height:min(94%,490px,calc(100% - 2 * env(safe-area-inset-bottom)));
+  padding:clamp(6px,1.9vh,18px);font-size:clamp(12px,3.35vh,18px)
+}
+#game-shell #arrival .studio213 .kit{left:auto;right:var(--island)}
+#arrival .studio213 canvas{left:36%;right:36%;width:28%}
+#arrival .studio213 .choice213{min-width:0}
+#arrival .studio213 .choice213>div{gap:clamp(2px,.5vw,6px)}
+#arrival .studio213 .identity .choice213:last-of-type{flex-direction:column;align-items:start;gap:2px}
+#arrival .studio213 .choice213 .skin{width:100%;justify-content:space-between}
+#arrival .studio213 .choice213 .skin button{flex:0 1 40px;min-width:0}
+#arrival .studio213 #name-error{height:auto;min-height:14px}
+#arrival .studio213 .nick button{white-space:nowrap}
+#arrival .studio213::after{bottom:max(2%,env(safe-area-inset-bottom))}
+:where(dialog,.beta-card,#overlay,#arrival) :is(p,h1,h2,h3,button,small,label,article,span),body dialog{
+  word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty
+}
+body dialog:focus{outline:none}
+body dialog :focus-visible{outline:3px solid #809870;outline-offset:1px}
+body dialog:is(.beta-dialog,.gm-plan,.purchase){
+  border:5px solid #fffaf0;background:var(--linen);border-radius:25px;color:#493d2e;box-shadow:var(--soft-edge);
+  max-height:90dvh;padding:14px 19px;overflow:auto
+}
+body dialog:is(.beta-dialog,.gm-plan,.purchase)>:is(h2,h3):first-child{
+  padding:9px 14px;border-radius:16px;color:#fff9e6;background:linear-gradient(#927354,#745337);
+  box-shadow:inset 0 2px 3px #fff4,0 3px 5px #55321129;margin:0 0 12px;font-size:17px
+}
+body dialog:is(.beta-dialog,.gm-plan,.purchase)>:is(h2,h3):first-child::before{
+  content:"✦";display:inline-grid;place-items:center;margin-right:9px;background:#fff5d9;color:#826243;border-radius:50%;width:24px;height:24px
+}
+body dialog:is(.beta-dialog,.gm-plan) p{white-space:pre-line;line-height:1.6}
+body dialog:is(.beta-dialog,.gm-plan) button{border:0;border-radius:15px;box-shadow:inset 0 2px 2px #fff6,inset 0 -3px 3px #362c201f,0 3px 5px #45352022;min-height:35px}
+body dialog:is(.beta-dialog,.gm-plan) footer button:first-child:not(:last-child){color:#5b4831;background:#e9dfce}
+body #town-map header{padding-right:46px;min-height:44px}
+body #town-map header button{position:absolute;top:9px;right:9px;width:44px;height:44px;border-radius:50%;z-index:5}
+body #town-map{max-width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#overlay #chat-controls{left:auto;right:calc(100% + 6px);bottom:0}
+#overlay #chat-light-panel{left:52px;right:auto}
+#overlay #chat-controls #fold-chat{font-size:19px}
+#overlay #chat-controls:has(> #fold-chat[aria-expanded="false"]) > :not(#fold-chat){display:none}
+body #overlay #toast.visible{z-index:100;pointer-events:none}
+body #fam.indexed section .rewards236{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;margin:10px 0
+}
+body #fam.indexed section .rewards236 button,body dialog.exchange236 .exchange-item{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+ color:#423828;background:linear-gradient(#efe8d9,#fcf7ee);box-shadow:var(--tile);border-radius:15px;border:2px solid white;
+ padding:4px;margin:0;min-width:0;width:100%;box-sizing:border-box
+}
+body #fam.indexed section .rewards236 button{aspect-ratio:1;height:auto;min-height:0}
+body #fam.indexed section .rewards236 button img{width:50%;aspect-ratio:1;object-fit:contain;min-height:0}
+body #fam.indexed section .rewards236 :is(strong,small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:11px;line-height:1.2}
+body #fam.indexed section .rewards236 small{font-size:10px;color:#647c55}
+@media(max-width:740px){body #fam.indexed section .rewards236{grid-template-columns:repeat(4,minmax(0,1fr))}}
+body #fam.indexed nav{gap:3px}
+body #fam.indexed nav button{position:relative;flex:1;max-height:47px}
+[data-unread]::after{content:attr(data-unread);position:absolute;right:-5px;top:-3px;background:#b14034;color:white;border-radius:18px;padding:2px 6px}
+#overlay .stacks .worn236{position:absolute;bottom:2px;left:2px;background:#435c39;color:white;border-radius:7px;font-size:10px;padding:2px 3px;white-space:nowrap}
+#overlay .ledger-row img.ore{object-fit:contain;width:44px;height:44px}
+body dialog.exchange236{width:min(760px,86vw);height:90dvh}
+body dialog.exchange236[open]{display:flex;flex-direction:column;gap:5px}
+body dialog.exchange236 h2:first-child,body dialog.exchange236 p{margin:0;padding-block:4px}
+.exchange236 nav,.exchange236 .filters{display:flex;gap:5px;flex-wrap:wrap}
+body dialog.exchange236 button{padding:5px 9px;font-size:12px;min-height:30px}
+.exchange236 nav button:disabled{color:#554628;background:#e6d9bd}
+body dialog.exchange236 section{min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));align-content:start;gap:7px;overflow:auto;flex:1;touch-action:pan-y}
+body dialog.exchange236 .exchange-item{font-size:13px;text-align:center;justify-content:start;padding:7px}
+.exchange236 img{width:58px;height:58px;object-fit:contain}
+.exchange236 input,.exchange236 select{border-radius:10px;padding:6px;max-width:100%;box-sizing:border-box;border:1px solid #dacdb9}
+.exchange236 label{width:100%}
+
+#rope-tools:not([hidden]){position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;z-index:9}
+#rope-tools button{padding:10px 15px;background:var(--leaf);color:white;border:2px solid var(--cream);border-radius:20px;box-shadow:var(--edge);font:700 13px system-ui;white-space:nowrap}
+#rope-tools #rope-cancel{background:var(--cream);color:var(--ink)}
+#overlay:has(#panel:not(.hidden)) #rope-tools{display:none}
+#overlay:has(#enter-build:not([hidden])) #rope-tools,body:has(#race-hint.race-hint-on) #rope-tools{top:calc(max(14px,env(safe-area-inset-top)) + 50px)}

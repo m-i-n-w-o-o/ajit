@@ -1,0 +1,179 @@
+Chromium touch · software WebGL · isolated local fixtures
+LED · frontZ, rearZ, frontYaw, rearYaw, shared texture
+ready admin True
+bank
+shop
+estate
+auction
+furniture
+844 0 front
+tap 1
+844 0 frontAngle
+844 0 rear
+tap 1
+844 0 rearAngle
+844 0 side
+board geometry [-0.15, 0.15, 3.141592653589793, 0, True]
+844 1 front
+tap 1
+844 1 frontAngle
+844 1 rear
+tap 1
+844 1 rearAngle
+844 1 side
+board geometry [-0.15, 0.15, 3.141592653589793, 0, True]
+932 0 front
+932 0 frontAngle
+932 0 rear
+932 0 rearAngle
+932 0 side
+board geometry [-0.15, 0.15, 3.141592653589793, 0, True]
+932 1 front
+932 1 frontAngle
+932 1 rear
+932 1 rearAngle
+932 1 side
+board geometry [-0.15, 0.15, 3.141592653589793, 0, True]
+667 0 front
+667 0 frontAngle
+667 0 rear
+667 0 rearAngle
+667 0 side
+board geometry [-0.15, 0.15, 3.141592653589793, 0, True]
+667 1 front
+667 1 frontAngle
+667 1 rear
+667 1 rearAngle
+667 1 side
+board geometry [-0.15, 0.15, 3.141592653589793, 0, True]
+
+Flight · flying, grounded, altitude, Y, distanceMoved, vertical speed, jump held, control label · before / first / stick held
+ready admin True
+buttons [-1, [400, 396, 398], '']
+transition admin 844 run [False, True, 0, 0.04, 0.2, 0, False, '점프'] [True, False, 3.04, 0.72, 0.2998, 18, False, '상승'] [True, False, 3.04, 1.32, 0.2998, 18, False, '상승']
+transition admin 844 jumpUp [False, False, 3.04, 0.7717, 0.2, 4.4667, False, '점프'] [True, False, 3.7717, 1.0717, 0.2998, 18, False, '상승'] [True, False, 3.7717, 1.6717, 0.2998, 18, False, '상승']
+transition admin 844 jumpDown [False, False, 3.7717, 1.001, 0.2, -3.1167, False, '점프'] [True, False, 4.001, 1.301, 0.2998, 18, False, '상승'] [True, False, 4.001, 1.901, 0.2998, 18, False, '상승']
+steady [True, False, 4.001, 4.001, 0, 0, False, '상승']
+tap 844 [True, False, 4.751, 4.751, 0, 0, False, '상승']
+hold 844 [True, False, 6.757, 6.757, 0.2998, 6.2802, True, '상승'] [True, False, 8.013, 8.013, 0.2998, 6.2802, True, '상승']
+release [True, False, 8.013, 8.013, 0, 0, False, '상승'] [True, False, 8.013, 8.013, 0, 0, False, '상승']
+space [True, False, 10.163, 10.163, 0, 7, False, '상승'] [True, False, 11.563, 11.563, 0, 7, False, '상승'] [True, False, 36, 36, 0, 0, False, '상승']
+floor [0.42, 0.04]
+land [False, True, 0.42, 0.04, 0, 0, False, '점프']
+buttons [-1, [400, 396, 398], '']
+transition admin 932 run [False, True, 0.42, 0.04, 0.2, 0, False, '점프'] [True, False, 3.04, 0.72, 0.2998, 18, False, '상승'] [True, False, 3.04, 1.32, 0.2998, 18, False, '상승']
+transition admin 932 jumpUp [False, False, 3.04, 0.7717, 0.2, 4.4667, False, '점프'] [True, False, 3.7717, 1.0717, 0.2998, 18, False, '상승'] [True, False, 3.7717, 1.6717, 0.2998, 18, False, '상승']
+transition admin 932 jumpDown [False, False, 3.7717, 1.001, 0.2, -3.1167, False, '점프'] [True, False, 4.001, 1.301, 0.2998, 18, False, '상승'] [True, False, 4.001, 1.901, 0.2998, 18, False, '상승']
+steady [True, False, 4.001, 4.001, 0, 0, False, '상승']
+tap 932 [True, False, 4.751, 4.751, 0, 0, False, '상승']
+hold 932 [True, False, 6.757, 6.757, 0.2998, 6.2802, True, '상승'] [True, False, 8.013, 8.013, 0.2998, 6.2802, True, '상승']
+release [True, False, 8.013, 8.013, 0, 0, False, '상승'] [True, False, 8.013, 8.013, 0, 0, False, '상승']
+space [True, False, 10.163, 10.163, 0, 7, False, '상승'] [True, False, 11.563, 11.563, 0, 7, False, '상승'] [True, False, 36, 36, 0, 0, False, '상승']
+floor [0.42, 0.04]
+land [False, True, 0.42, 0.04, 0, 0, False, '점프']
+buttons [-1, [400, 396, 398], '']
+transition admin 667 run [False, True, 0.42, 0.04, 0.2, 0, False, '점프'] [True, False, 3.04, 0.72, 0.2998, 18, False, '상승'] [True, False, 3.04, 1.32, 0.2998, 18, False, '상승']
+transition admin 667 jumpUp [False, False, 3.04, 0.7717, 0.2, 4.4667, False, '점프'] [True, False, 3.7717, 1.0717, 0.2998, 18, False, '상승'] [True, False, 3.7717, 1.6717, 0.2998, 18, False, '상승']
+transition admin 667 jumpDown [False, False, 3.7717, 1.001, 0.2, -3.1167, False, '점프'] [True, False, 4.001, 1.301, 0.2998, 18, False, '상승'] [True, False, 4.001, 1.901, 0.2998, 18, False, '상승']
+steady [True, False, 4.001, 4.001, 0, 0, False, '상승']
+tap 667 [True, False, 4.751, 4.751, 0, 0, False, '상승']
+hold 667 [True, False, 6.757, 6.757, 0.2998, 6.2802, True, '상승'] [True, False, 8.013, 8.013, 0.2998, 6.2802, True, '상승']
+release [True, False, 8.013, 8.013, 0, 0, False, '상승'] [True, False, 8.013, 8.013, 0, 0, False, '상승']
+space [True, False, 10.163, 10.163, 0, 7, False, '상승'] [True, False, 11.563, 11.563, 0, 7, False, '상승'] [True, False, 36, 36, 0, 0, False, '상승']
+floor [0.42, 0.04]
+land [False, True, 0.42, 0.04, 0, 0, False, '점프']
+ready user True
+bare [False, True]
+buttons [402, [400, 396, 398, 402], '']
+transition user 844 run [False, True, 0, 0.04, 0.08, 0, False, '점프'] [True, False, 3.04, 0.72, 0.1199, 18, False, '상승'] [True, False, 3.04, 1.32, 0.1199, 18, False, '상승']
+transition user 844 jumpUp [False, False, 3.04, 0.7717, 0.08, 4.4667, False, '점프'] [True, False, 3.7717, 1.0717, 0.1199, 18, False, '상승'] [True, False, 3.7717, 1.6717, 0.1199, 18, False, '상승']
+transition user 844 jumpDown [False, False, 3.7717, 1.001, 0.08, -3.1167, False, '점프'] [True, False, 4.001, 1.301, 0.1199, 18, False, '상승'] [True, False, 4.001, 1.901, 0.1199, 18, False, '상승']
+steady [True, False, 4.001, 4.001, 0, 0, False, '상승']
+tap 844 [True, False, 4.751, 4.751, 0, 0, False, '상승']
+hold 844 [True, False, 6.8434, 6.8434, 0.1199, 6.7121, True, '상승'] [True, False, 8.1858, 8.1858, 0.1199, 6.7121, True, '상승']
+release [True, False, 8.1858, 8.1858, 0, 0, False, '상승'] [True, False, 8.1858, 8.1858, 0, 0, False, '상승']
+space [True, False, 10.3358, 10.3358, 0, 7, False, '상승'] [True, False, 11.7358, 11.7358, 0, 7, False, '상승'] [True, False, 36, 36, 0, 0, False, '상승']
+floor [0.42, 0.04]
+land [False, True, 0.42, 0.04, 0, 0, False, '점프']
+buttons [402, [400, 396, 398, 402], '']
+transition user 932 run [False, True, 0.42, 0.04, 0.08, 0, False, '점프'] [True, False, 3.04, 0.72, 0.1199, 18, False, '상승'] [True, False, 3.04, 1.32, 0.1199, 18, False, '상승']
+transition user 932 jumpUp [False, False, 3.04, 0.7717, 0.08, 4.4667, False, '점프'] [True, False, 3.7717, 1.0717, 0.1199, 18, False, '상승'] [True, False, 3.7717, 1.6717, 0.1199, 18, False, '상승']
+transition user 932 jumpDown [False, False, 3.7717, 1.001, 0.08, -3.1167, False, '점프'] [True, False, 4.001, 1.301, 0.1199, 18, False, '상승'] [True, False, 4.001, 1.901, 0.1199, 18, False, '상승']
+steady [True, False, 4.001, 4.001, 0, 0, False, '상승']
+tap 932 [True, False, 4.751, 4.751, 0, 0, False, '상승']
+hold 932 [True, False, 6.8434, 6.8434, 0.1199, 6.7121, True, '상승'] [True, False, 8.1858, 8.1858, 0.1199, 6.7121, True, '상승']
+release [True, False, 8.1858, 8.1858, 0, 0, False, '상승'] [True, False, 8.1858, 8.1858, 0, 0, False, '상승']
+space [True, False, 10.3358, 10.3358, 0, 7, False, '상승'] [True, False, 11.7358, 11.7358, 0, 7, False, '상승'] [True, False, 36, 36, 0, 0, False, '상승']
+floor [0.42, 0.04]
+land [False, True, 0.42, 0.04, 0, 0, False, '점프']
+buttons [402, [400, 396, 398, 402], '']
+transition user 667 run [False, True, 0.42, 0.04, 0.08, 0, False, '점프'] [True, False, 3.04, 0.72, 0.1199, 18, False, '상승'] [True, False, 3.04, 1.32, 0.1199, 18, False, '상승']
+transition user 667 jumpUp [False, False, 3.04, 0.7717, 0.08, 4.4667, False, '점프'] [True, False, 3.7717, 1.0717, 0.1199, 18, False, '상승'] [True, False, 3.7717, 1.6717, 0.1199, 18, False, '상승']
+transition user 667 jumpDown [False, False, 3.7717, 1.001, 0.08, -3.1167, False, '점프'] [True, False, 4.001, 1.301, 0.1199, 18, False, '상승'] [True, False, 4.001, 1.901, 0.1199, 18, False, '상승']
+steady [True, False, 4.001, 4.001, 0, 0, False, '상승']
+tap 667 [True, False, 4.751, 4.751, 0, 0, False, '상승']
+hold 667 [True, False, 6.8434, 6.8434, 0.1199, 6.7121, True, '상승'] [True, False, 8.1858, 8.1858, 0.1199, 6.7121, True, '상승']
+release [True, False, 8.1858, 8.1858, 0, 0, False, '상승'] [True, False, 8.1858, 8.1858, 0, 0, False, '상승']
+space [True, False, 10.3358, 10.3358, 0, 7, False, '상승'] [True, False, 11.7358, 11.7358, 0, 7, False, '상승'] [True, False, 36, 36, 0, 0, False, '상승']
+floor [0.42, 0.04]
+land [False, True, 0.42, 0.04, 0, 0, False, '점프']
+
+Facilities · top, blocked, grounded, distance, access
+facilities {'estate': [5.88, False, True, 0.23999999999999488, False], 'shop': [4.98, False, True, 0.23999999999999488, False], 'bank': [4.98, False, True, 0.23999999999999488, False], 'auction': [5.88, False, True, 0.23999999999999488, False], 'furniture': [5.88, False, True, 0.23999999999999488, False]}
+targets [[11, 1, 2.05, False], [11, -3, 4.385, False], [0, -24, 11.34, False], [-82, 89, 5.154999999999999, False], [82, 89, 5.215, False], [11, 6, 0.685, False]]
+Rope and roof · XYZ, grounded, climb, tied, count, wear, home roof, interior, line visible
+ready user True
+fixtures [-46, 66, 'PLOT-016', False]
+pre-test state [[-21, 0.04, 23], True, False, False, 0, 0, False, False, False]
+zero rope [0, True]
+purchase True
+purchase True
+purchase True
+route [[-46, 0.13, 72.4], True, False, False, 3, 0, False, False, False] {'down': False, 'high': {'x': -46, 'y': 5.762, 'z': 71.46}, 'low': {'x': -46, 'y': 0.13, 'z': 72.4}}
+climb [[-46, 2.222659250830219, 72.4], False, True, False, 3, 0, False, False, True]
+cancel [[-46, 0.13, 72.4], True, False, False, 3, 0, False, False, False]
+top [[-46, 5.762, 71.46], True, False, False, 2, 0, False, False, False]
+descent route {'down': True, 'high': {'x': -46, 'y': 5.762, 'z': 71.46}, 'low': {'x': -46, 'y': 0.13, 'z': 72.5}}
+down [[-46, 0.13, 72.5], True, False, False, 1, 0, False, False, False]
+mining [[-113.46604462524549, 0, -81], True, False, True, 1, 10, False, False, True]
+pushes [[True, 9, 1, True], [True, 8, 1, True], [True, 7, 1, True], [True, 6, 1, True], [True, 5, 1, True], [True, 4, 1, True], [True, 3, 1, True], [True, 2, 1, True], [True, 1, 1, True], [True, 0, 0, False]]
+exhausted [[-113.46604462524549, 0, -81], True, False, False, 0, 0, False, False, False]
+heights [5.762, True, False, [-46, 5.762, 66]]
+land 1 user [[-46, 5.762, 66], True, False, False, 0, 0, False, False, False]
+walk [[-46.239999999999995, 5.762, 66], True, False, False, 0, 0, False, False, False] [False, False, False]
+exit [[-58.23999999999974, 0.13, 66], True, False, False, 0, 0, False, False, False]
+heights [28.289999999999996, True, False, [-46, 28.289999999999996, 66]]
+land 5 user [[-46, 28.289999999999996, 66], True, False, False, 0, 0, False, False, False]
+walk [[-46.239999999999995, 28.289999999999996, 66], True, False, False, 0, 0, False, False, False] [False, False, False]
+exit [[-58.23999999999974, 0.13, 66], True, False, False, 0, 0, False, False, False]
+ready admin True
+fixtures [-46, 66, 'PLOT-016', False]
+pre-test state [[-21, 0.04, 23], True, False, False, 0, 0, False, False, False]
+zero rope [0, True]
+purchase True
+purchase True
+purchase True
+route [[-46, 0.13, 72.4], True, False, False, 3, 0, False, False, False] {'down': False, 'high': {'x': -46, 'y': 5.762, 'z': 71.46}, 'low': {'x': -46, 'y': 0.13, 'z': 72.4}}
+climb [[-46, 2.222659250830219, 72.4], False, True, False, 3, 0, False, False, True]
+cancel [[-46, 0.13, 72.4], True, False, False, 3, 0, False, False, False]
+top [[-46, 5.762, 71.46], True, False, False, 2, 0, False, False, False]
+descent route {'down': True, 'high': {'x': -46, 'y': 5.762, 'z': 71.46}, 'low': {'x': -46, 'y': 0.13, 'z': 72.5}}
+down [[-46, 0.13, 72.5], True, False, False, 1, 0, False, False, False]
+mining [[-113.46604462524549, 0, -81], True, False, True, 1, 10, False, False, True]
+pushes [[True, 9, 1, True], [True, 8, 1, True], [True, 7, 1, True], [True, 6, 1, True], [True, 5, 1, True], [True, 4, 1, True], [True, 3, 1, True], [True, 2, 1, True], [True, 1, 1, True], [True, 0, 0, False]]
+exhausted [[-113.46604462524549, 0, -81], True, False, False, 0, 0, False, False, False]
+heights [5.762, True, False, [-46, 5.762, 66]]
+land 1 admin [[-46, 5.762, 66], True, False, False, 0, 0, False, False, False]
+walk [[-46.60000000000002, 5.762, 66], True, False, False, 0, 0, False, False, False] [False, False, False]
+exit [[-76.59999999999955, 0, 66], True, False, False, 0, 0, False, False, False]
+heights [28.289999999999996, True, False, [-46, 28.289999999999996, 66]]
+land 5 admin [[-46, 28.289999999999996, 66], True, False, False, 0, 0, False, False, False]
+walk [[-46.60000000000002, 28.289999999999996, 66], True, False, False, 0, 0, False, False, False] [False, False, False]
+exit [[-76.59999999999955, 0, 66], True, False, False, 0, 0, False, False, False]
+reload setup [5.762, True]
+reloaded [[-46, 5.762, 66], True, False, False, 0, 0, False, False, False]
+own [True, True, True, 5.762]
+takeoff [[-46, 8.762, 66], False, False, False, 0, 0, False, False, False]
+return [[-46, 5.762, 66], True, False, False, 0, 0, True, False, False]
+rappel [True, '로프를 사용하여 1층으로 내려가시겠습니까?취소내려가기']
+bridge [[[-39.37999999999998, 5.938, 66], True, False], [[-37.77999999999996, 5.938, 66], True, False], [[-32.579999999999885, 5.801888888888888, 66], False, False], [[-30.979999999999862, 5.354666666666666, 66], False, False]]

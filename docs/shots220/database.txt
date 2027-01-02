@@ -1,0 +1,43 @@
+ready 1 false
+ready 2 false
+ready 3 true
+blocked 사용할 수 없는 닉네임이에요.
+blocked permission denied for table profiles
+blocked permission denied for table profiles
+blocked permission denied for table profiles
+blocked permission denied for table profiles
+blocked 잔액 또는 변경권을 확인하세요.
+blocked 다음 채굴을 기다려 주세요.
+blocked permission denied for function adjust_item
+blocked stale
+blocked query returned no rows
+blocked forbidden
+blocked 멤버가 바뀌었어요. 다시 확인하세요.
+blocked 팸 탈퇴 후 12시간 동안 가입하거나 생성할 수 없어요.
+blocked 팸 탈퇴 후 12시간 동안 가입하거나 생성할 수 없어요.
+blocked permission denied for table profiles
+blocked 멤버가 바뀌었어요. 다시 확인하세요.
+RLS tables 16
+Realtime 6
+executable functions 24
+policies 11
+verified pool 1 15
+verified pool 2 15
+verified pool 3 16
+verified pool 4 48
+verified pool 5 32
+starter restoration, duplicates, equip, direct writes PASS
+impersonation, normal fee, admin exception PASS
+account 0 exchange + reopen + double open PASS i:23
+account 1 exchange + reopen + double open PASS i:25
+two boxes, two successes, no account mixing PASS
+5 recipes, insects, money, rollback, workshop PASS
+license, bike, timeout, self, session replay, incomplete finish PASS
+solo 0 0
+no consent 0 0
+left 0 0
+other bike 0 0
+double 50000 1
+cooldown 0 0
+61min 50000 1
+PASS

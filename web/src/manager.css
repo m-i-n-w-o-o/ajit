@@ -1,0 +1,33 @@
+.thumb,#photo{background:linear-gradient(#f1ecdf,#f7f2e7);border:3px solid #fcf9f2;border-radius:18px;box-shadow:inset 0 3px 6px #78684e26,0 4px 8px #483e2d18}
+.thumb{float:left;width:64px;height:64px;margin-right:12px;padding:0;cursor:zoom-in}
+.thumb img,#photo{display:block;object-fit:contain}
+.thumb img{width:100%;height:100%;border-radius:15px}
+td:first-child{overflow-wrap:anywhere}
+td strong{display:block;padding-top:11px}
+@media(max-width:650px){
+ table{min-width:0}
+ .thumb{float:none;display:block;margin:0 0 4px}
+ td strong{padding-top:0}
+}
+body:has(dialog[open]){overflow:hidden}
+#viewer{width:min(94vw,520px);padding:18px 12px;color:inherit;text-align:center;background:#f6f0e3;border:6px solid #fbf7ed;border-radius:26px;box-shadow:inset 0 3px 3px white,inset 0 -6px 10px #84735830,0 18px 36px #3a342838}
+#viewer::backdrop{background:rgba(34,37,29,.64);backdrop-filter:blur(4px)}
+#viewer button{width:42px;height:42px;border-radius:50%;font-size:22px;line-height:1;padding:0}
+#dismiss{position:absolute;top:8px;right:8px}
+#viewer nav{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0}
+#photo{width:min(100% - 104px,55dvh,340px);aspect-ratio:1}
+#viewer h2{font-size:18px;margin:0}
+#position{color:#536749;font-variant-numeric:tabular-nums}
+#tabs{display:flex;gap:8px;overflow:auto;padding:0 10px;scrollbar-width:none}
+#tabs button{flex:none;background:linear-gradient(#748867,#4f6147);color:white;border:0;border-radius:16px 16px 0 0;font-weight:700}
+#tabs button[aria-pressed=true]{background:#fbf7ed;color:#4f6147}
+.grade{display:inline-block;border-radius:9px;font-size:11px;padding:2px 7px;color:white}
+.g0{background:#75685c}.g1{background:#52724a}.g2{background:#277570}.g3{background:#51699f}.g4{background:#85558f}.g5{background:#985628}.g6{background:#9d4249}
+.effect{display:block;font-size:12px;max-width:330px;line-height:1.35;color:#604f40}
+#meta{white-space:pre-line;font-size:13px}
+#photo{max-width:45dvh}
+td strong{padding-top:1px}
+@media(min-width:651px){th:first-child{width:36%}th{font-size:12px}}
+@media(max-width:650px){.effect{font-size:10px}header{margin-bottom:8px}header p{display:none}.tools{gap:4px}.tools select{padding:5px;font-size:11px;max-width:32%}.bar{gap:4px}#search{flex-basis:60%}}
+@media(max-height:500px){#tabs button,.tools select,.tools input,.bar button,header button,header label{padding:4px 9px;font-size:12px}#viewer{padding:6px}#viewer nav{margin:4px}#viewer h2{font-size:16px}section{max-height:calc(100dvh - 165px)}}
+.g-1{background:#806951}

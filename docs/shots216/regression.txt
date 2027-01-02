@@ -1,0 +1,76 @@
+✔ duplicate and overlapping lifecycle events count once from first departure (8.09523ms)
+✔ each distribution item has a packaged image (11.518182ms)
+✔ ASC price, product and catalogue identifiers (2.428811ms)
+✔ leave, succession, disband, second precision and unblock (0.760735ms)
+✔ iOS callback exact allowlist, rejection, retry, cold/warm duplicates (1.598033ms)
+✔ first beta launch resets only Ajit caches, once (4.364123ms)
+✔ provider order and nickname policy (1.842455ms)
+✔ guide restricts privileged questions even with spacing (3.40887ms)
+✔ one ticket for a different valid tone only (1.591574ms)
+✔ schema defaults and direct write guard (9.353531ms)
+✔ classification, source flags, locked wings and box draws (6940.809789ms)
+✔ 40 sets, seven parts, mixed gender, independent trousers and legacy top (2.721163ms)
+✔ S crafting commits only full six-part costs (0.990331ms)
+✔ five-minute boundary, first and subsequent fees, guide assets (1.476097ms)
+✔ plaza symmetry, inverse transform and clearance (0.740772ms)
+✔ plaza roofs, approaches and reserve rings leave pedestrian corridors (3.011711ms)
+✔ centred cross, partial contact, no overhang without support and persistence (3.719315ms)
+✔ original running bond still builds around the doorway (82.613525ms)
+✔ complete, unique registry and independent switches including empty pools (35.599657ms)
+✔ KST boundary, displacement through three priorities, full refund and no double charge (24.239105ms)
+✔ strictly higher challenge, defence, then loss and relocation (2.031246ms)
+✔ invalid and duplicate bids never reserve funds (7.081012ms)
+✔ three courses of floors share the same collision, placement and snap cells (439.13192ms)
+✔ a duplicate or unrelated cell cannot compensate for a gap on any floor (144.384216ms)
+✔ shortcuts and curved corners stay on public roads away from lots and obstacles (47.603653ms)
+(node:72025) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Capacitor iOS PKCE session handoff and cold launch (73.69259ms)
+1 13000 13750 0.9454545454545454
+2 31000 32000 0.96875
+3 35000 37060 0.9444144630329195
+4 57050 57730 0.9882210289277672
+5 65800 66900 0.9835575485799701
+{ ev: 47.3242, hourly: 9938.081999999999, field: 191.42857142857144 }
+✔ wallet gates, spread, nominal box EV including required exchange costs (11.032088ms)
+✔ mining and field yields, auction increment and TTL (1.313978ms)
+✔ license ring buffer, disqualification and expired reservations (1.73575ms)
+✔ Sunday 20 KST, unique top ten, both prize policies and separate duo cooldown (0.809043ms)
+{
+  examLength: 46.381733552923265,
+  spacing: 0.1360168139381983,
+  bend: 2.164774828187585,
+  k: 0.2777777777778121,
+  min: 3.0308777330429395
+}
+{ mode: 'center', hits: 0, maxRatio: 1.0000000000000764 }
+{ mode: 'safe', hits: 0, maxRatio: 1.1332839967175237 }
+{ mode: 'touch', hits: 3, maxRatio: 1.0000000000000009 }
+{
+  length: 65.91708165719554,
+  samples: 412,
+  maxTurn: 1.9200164983616874,
+  maxError: 0.0000012074182697257333,
+  maxSlope: 19.60181972988043
+}
+{ pairs: 79800, bad: 0, edge: 1.4827485228910167 }
+{ ground: 26, bad: 0, low: -1.1102230246251565e-16 }
+{ follow: true, hits: 0, t: 30.916666666666192, s: 136.56769531365455 }
+{ follow: false, hits: 3, t: 27.29999999999973, s: 119.12777777778075 }
+✔ exam arc spacing, radius, bend and separation (60.301321ms)
+✔ shared deck vertices and stripe datums (28.038488ms)
+✔ arc progression, repeated contacts, no teleport (36.005397ms)
+✔ stunt frame continuity and 3D orientation (25.423532ms)
+✔ stunt nonlocal pairs and lane edge clearance (35.43129ms)
+✔ trestle beam boxes vs rideable deck surfaces (157.64717ms)
+✔ acceleration at apex, forward traversal and duo prize (8.33486ms)
+✔ Korean motorcycle test yard: four separate tasks, no overlapping lanes (99.463923ms)
+✔ practical exam: steer alternating sides, reject a straight run (8.252105ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14890.843969

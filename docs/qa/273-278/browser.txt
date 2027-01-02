@@ -1,0 +1,26 @@
+Chromium mobile touch 844x390 / local production bundle / synthetic account
+sit: [item id, seat height m]
+room: half extents, risers, solids, window count per wall
+collision: gap to furniture in cm
+furniture: successful probes, errors
+stairs: [verified heights, floor index, on roof, y]
+modal: pointer ID, stick X, optional knob transform
+exterior: floors, far
+facade: LOD index (1 distant / 0 close) and visible trim/fixtures
+homes 5
+sit [[15, 0.76], [17, 0.5]]
+room [8.128192449739364, 8.061017305526642, 20, 6, [0, 3, 0, 0]]
+collision [31, 31, 31, 31, 31, 31]
+furniture [176, []]
+stairs [[20, 1, False, 0], [20, 2, False, 0], [20, 3, False, 0], [20, 4, False, 0], [20, 4, True, 28.289999999999996]]
+before modal [4, 1]
+modal [None, 0, 'translate(0px, 0px)']
+after modal [6, -1]
+exterior 1 True
+facade [1, 'oak-shell', '월넛 세로널 문', '월넛 우드 4분할 창', '크림 2짝 여닫이 창', '월넛 우드 4분할 창', '월넛 우드 4분할 창']
+exterior 1 False
+facade [0, 'oak-shell', '월넛 세로널 문', '월넛 우드 4분할 창', '크림 2짝 여닫이 창', '월넛 우드 4분할 창', '월넛 우드 4분할 창']
+exterior 2 True
+facade [1, 'oak-shell', '월넛 세로널 문', '월넛 우드 4분할 창', '크림 2짝 여닫이 창', '월넛 우드 4분할 창', '월넛 우드 4분할 창', 'oak-shell', '세이지 아치 창', '월넛 우드 4분할 창', '크림 2짝 여닫이 창', '월넛 우드 4분할 창', '월넛 우드 4분할 창']
+exterior 2 False
+facade [0, 'oak-shell', '월넛 세로널 문', '월넛 우드 4분할 창', '크림 2짝 여닫이 창', '월넛 우드 4분할 창', '월넛 우드 4분할 창', 'oak-shell', '세이지 아치 창', '월넛 우드 4분할 창', '크림 2짝 여닫이 창', '월넛 우드 4분할 창', '월넛 우드 4분할 창']

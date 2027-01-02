@@ -1,0 +1,72 @@
+/* The four rows above the lots and the bid dock never scroll with the results. */
+body dialog.oak.beta-dialog.auction[open][data-exchange]#auction{
+  width:min(81vw,160dvh,900px);gap:clamp(4px,1.1dvh,9px);padding:26px 12px 7px;
+  --lot-font:clamp(10px,2.88dvh,15px);
+  font-size:var(--lot-font);
+  background:linear-gradient(transparent 37px,#b9804c 37px,#efcfac 39px,var(--paper) 41px),
+    repeating-linear-gradient(3deg,#ffffff10 0 2px,#9451200c 3px 4px,transparent 5px 8px),
+    linear-gradient(110deg,#e7b782,#d99c65 65%,#ecbd86)
+}
+body dialog.auction.oak[open] svg{width:1.22em;height:1.22em;flex:none;--cut:#a36a3c}
+body dialog.auction.oak[open]>nav{border-radius:13px;gap:5px;background:#f6e4c8;border:1px solid #bc8754}
+body dialog.auction.oak[open]>nav button{border-radius:9px;min-height:21px;padding:3px 1.6em;font-size:1.08em}
+body dialog.auction.oak[open] .lot-tools,body dialog.auction.oak[open] .lot-chips{
+  display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap
+}
+body dialog.auction.oak[open] :is(.lot-tools,.lot-chips,footer) :is(input,button,select){
+  display:flex;align-items:center;justify-content:center;gap:3px;width:auto;min-width:0;
+  border-radius:10px;min-height:0;height:clamp(22px,6dvh,32px);padding:2px .78em;flex:none
+}
+body dialog.auction.oak[open] .lot-tools{border-bottom:2px solid #e6cca7;padding:1px 0 5px}
+body dialog.auction.oak[open] .lot-tools label{
+  display:flex;align-items:center;gap:5px;padding:0 6px;background:#f0ddbd;width:auto;border-radius:11px;
+  border:1px solid #dbb78d;height:clamp(22px,6dvh,32px)
+}
+body dialog.auction.oak[open] .lot-tools :is(input[type=search],select){
+  flex:1;background:#fffbef;box-shadow:inset 0 2px 3px #96562621
+}
+body dialog.auction.oak[open] .lot-tools input[type=checkbox]{
+  appearance:none;padding:2px;width:26px;height:15px;border:none;background:#baaa91;border-radius:10px
+}
+.lot-tools input[type=checkbox]:before{content:"";width:11px;height:11px;background:white;border-radius:50%;transform:translateX(-5px)}
+body dialog.auction.oak[open] .lot-tools input:checked{background:#78ab63}
+.lot-tools input:checked:before{transform:translateX(5px)}
+body dialog.auction.oak[open] .lot-chips{overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding-bottom:2px;gap:5px}
+body dialog.auction.oak[open] .lot-chips button{height:clamp(21px,5.4dvh,30px);border-radius:16px}
+body dialog.auction.oak[open] :is(.lot-chips [aria-pressed=true],.lot-tools button:first-of-type){background:var(--fruit);color:white}
+body dialog.auction.oak[open] :is(.lot-tools button:last-child,footer>button:first-of-type){
+  background:var(--leaf-face);color:white;border-color:#78ac67;box-shadow:inset 0 1px 2px #fffc,0 2px 1px #457446
+}
+body dialog.auction.oak[open] :is(.lot-tools,footer) button:disabled{opacity:.62;filter:saturate(.7)}
+body dialog.auction.oak[open]:has(.lot-tools)>section{
+  grid-auto-rows:calc((100% - 12px)/3);gap:6px 9px;padding:2px 3px 4px;container-type:size
+}
+body dialog.auction.oak[open] button[data-lot]{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,1.12fr);
+  align-items:center;min-height:0;min-width:0;text-align:left;column-gap:6px;background:var(--tile-face);
+  padding:2px 6px;border:2px solid #fffaf1;border-radius:11px;box-shadow:0 2px 5px #82511d40,inset 0 1px white;
+  line-height:1.09;color:#3d291c;position:relative;font-size:min(var(--lot-font),6.5cqh)
+}
+body dialog.auction.oak[open] button[data-lot][aria-pressed=true]{border-color:#f39839;box-shadow:0 0 0 2px #ffd47c,0 2px 5px #d38a3655}
+.auction [data-lot][aria-pressed=true]:after{content:"✓";position:absolute;top:4px;right:5px;background:#f38a32;color:white;border-radius:50%;padding:1px 3px}
+body dialog.auction.oak[open] [data-lot] img{
+  grid-row:1/4;height:min(25cqh,9cqw);width:auto;aspect-ratio:1;object-fit:contain;padding:3px;
+  margin:0;background:#f6e6cc;border-radius:9px;box-shadow:inset 0 2px 3px #96652f4d
+}
+.auction [data-lot] :is(strong,small,span){grid-column:2/4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:inherit}
+.auction [data-lot] strong{grid-row:1;font-weight:900;font-size:1.17em;padding-right:5em}
+.auction [data-lot] b{grid-area:1/3;margin-right:1.7em;background:#ef914e;border-radius:10px;color:white;padding:1px 4px;font-size:.92em}
+.auction [data-lot] b[data-grade="2등급"]{background:#69a15d}
+.auction [data-lot] b[data-grade="1등급"]{background:#5087bb}
+.auction [data-lot] b[data-grade="S급"]{background:#935a9d}
+.auction [data-lot] small{font-size:.95em;font-weight:600}
+.auction [data-lot] span{background:#f4e6ce;border-radius:5px;padding:1px 4px}
+body dialog.auction.oak[open] footer>strong{padding:5px;background:#f0dec3;border-radius:8px;white-space:nowrap}
+body dialog.auction.oak[open] footer .bid-step,body dialog.auction.oak[open] .bid-step label{
+  display:flex;align-items:center;gap:2px;white-space:nowrap;width:auto;margin-left:auto
+}
+body dialog.auction.oak[open] footer .bid-step{background:#f0dec3;border-radius:8px;padding:1px 4px}
+body dialog.auction.oak[open] .bid-step input{background:#fffbf3;width:8.2em;padding:2px;text-align:right}
+.auction .bid-step input::-webkit-inner-spin-button{appearance:none}
+body dialog.auction.oak[open] .bid-step button{padding:2px;width:22px;font-size:1.2em}
+body dialog.auction.oak[open] footer>button{font-size:1.12em;height:clamp(27px,7dvh,36px)}

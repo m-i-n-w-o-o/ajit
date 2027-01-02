@@ -1,0 +1,25 @@
+Migration hashes and app contract match
+PASS: active session, forced asset loss, repeat refused, data identical
+220 → 241 rehearsal: catalog preservation, guards, free admin purchase, user denials and rollback passed
+PASS: current contract, anon denied, 10 partial schemas
+PASS 236: role, license, duplicate, 3h escrow, buyout, wishes, mail and expiry
+PASS draft: permissions, horizontal pair, reserved road, support, duplicate, JSON bypass and lease loss
+PASS
+✔ 275 lost capture, reset and modal boundaries release stick and held actions (0.726432ms)
+✔ 273 exact single white splash and progressbar (2.804478ms)
+✔ 274 solid footprints block crossing and preserve tangential motion (2.257071ms)
+✔ 276–278 oak cap clears the roof edge and reveals project beyond the wall (93.980977ms)
+ℹ tests 88
+ℹ suites 0
+ℹ pass 88
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 61047.38631
+Migration hashes and app contract match
+dist/assets/main-CpIB819t.css                            138.82 kB │ gzip:  31.96 kB
+dist/assets/main-BbF4cbLa.js                           1,236.32 kB │ gzip: 372.71 kB
+✓ built in 11.92s
+9f84ee38d31c032f736493bd5b3360b3bddffd712ba37256f40bc0ebc1c0c722  docs/design/splash-white-1-273.png
+9f84ee38d31c032f736493bd5b3360b3bddffd712ba37256f40bc0ebc1c0c722  web/public/assets/splash-white-1-273.png
