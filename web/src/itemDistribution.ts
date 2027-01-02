@@ -1,7 +1,8 @@
+import {permissions} from "./compatibility.ts";
 import {isGrant,toolFor} from "./tools.ts";
 import {goods,type Kind} from "./economy.ts";
 import {serverWear,originalGrade,fees,records,option,gmOnly} from "./classification.ts";
-import {samples,tierFor} from "./gear.ts";
+import {samples,tierFor,catalogActive} from "./gear.ts";
 export const labels={shop:"상점",mine:"채굴",box:"행운상자",admin:"운영자",event:"이벤트"};
 export type Source=keyof typeof labels;
 export const channels=Object.keys(labels) as Source[];
@@ -50,24 +51,47 @@ if(typeof window!=="undefined")window.addEventListener("storage",e=>{
   if(e.key===storageKey||e.key===null){rules=read();window.dispatchEvent(new Event("distributionchange"))}
 });
 // The standalone contract is the server contract. Only preview sessions opt into local rules.
-let online=()=>true;
-export function catalogSession(active:()=>boolean){online=active}
-export function gearPrice(id:number){
+export {catalogSession} from "./gear.ts";
+const online=()=>catalogActive?.()??true;
+function contractPrice(id:number){
   const key="i:"+id;
-  if(!online())return samples[id]?.price;
+  if(!serverWear.has(key))return;
   // Published tool prices are per tier, not the preview's sequential price curve.
   const tool=toolFor(id);
   return tool?[8000,48000,180000][tool.tier]:serverWear.get(key)?.price;
 }
+export const gearPrice=(id:number)=>online()?contractPrice(id):samples[id]?.price;
+
+// Only the toolTiers capability checks actual SKU prices in schema 241.
+export function verifiedGearPrice(id:number,role:unknown,report:unknown){
+  const allowed=permissions(report,false);
+  if(!allowed.has("player")||!serverWear.get("i:"+id)?.shop)return;
+  if(role==="admin"&&allowed.has("adminShop"))return 0;
+  if(role==="user"&&toolFor(id)&&allowed.has("toolTiers"))return contractPrice(id);
+}
+
+// commerce_action accepts only registered, positive-price SKUs. No local fallback.
+export function tradeQuote(key:string){
+  if(gmOnly(key))return;
+  const price=/^i:(0|[1-9]\d*)$/.test(key)?contractPrice(Number(key.slice(2))):
+    Object.hasOwn(goods,key)?goods[key as Kind][1]:undefined;
+  if(!price||price<=0)return;
+  return {price,start:Math.ceil(price*30/100)};
+}
+
 let serverOffersTools=()=>true;
 export function toolAvailability(check:()=>boolean){serverOffersTools=check}
 export function enabled(key:string,source:Source){
   const row=records.get(key);
   if(!row||row.grade==="기본"||gmOnly(key)&&source!=="admin")return false;
   if(source==="shop"){
-    if(online()&&key.startsWith("i:")&&!serverWear.get(key)?.shop)return false;
     if(isGrant(key)||!row.price)return false;
     if(key.startsWith("i:")&&toolFor(Number(key.slice(2)))&&!serverOffersTools())return false;
+    if(online()&&key.startsWith("i:")){
+      if(!serverWear.get(key)?.shop)return false;
+      // Standalone item manager still edits its own switches, never the live storefront.
+      if(catalogActive)return true;
+    }
   }
   return rules[key]?.[source]===true;
 }

@@ -29,7 +29,7 @@ export function displayRack({owned,selected,equipped}:Wardrobe,category:number,f
     if(!set)return '<div class="outfits">'+outfits.map((s,i)=>`<button data-outfit="${i}" data-set="${s.setId}">${doll(i)}<span>${s.grade}<strong>${s.label}</strong>${total(s.ids)}</span></button>`).join("")+'</div>';
     return '<div class="set-view"><aside>'+doll(focus)+set.label+'<button data-outfit="-1">목록</button></aside><section>'+set.ids.map(id=>{
       const item=samples[id],have=owned.includes(id),active=selected[item.slot]===id&&equipped[item.slot];
-      const buy=item.slot!==2&&direct(id);
+      const buy=direct(id);
       return `<button data-sample="${id}" ${buy||have?"":"disabled"}>${shopName(id)} <b>${have?active?"해제":"장착":buy?(isAdmin()?0:gearPrice(id)!).toLocaleString()+"원":gearPrice(id)===undefined?"온라인 미지원":"별도 획득"}</b></button>`;
     }).join("")+'</section></div>';
   }

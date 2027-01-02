@@ -101,10 +101,11 @@ export class FittingRoom {
     next();
   }
 
-  async show(id:number,state:Wardrobe,money:number,accept?:()=>void,free=false){
+  async show(id:number,state:Wardrobe,money:number,accept?:(price:number|undefined)=>void,free=false,ready=true){
     await this.doll.ready;
     const item=samples[id],next=wardrobe(state),owned=next.owned.includes(id);
     const price=free?0:gearPrice(id);
+    const pending=!!accept&&!owned&&(!ready||price===undefined);
     const active=next.equipped[item.slot]&&next.selected[item.slot]===id;
     next.selected[item.slot]=id;next.equipped[item.slot]=true;
     this.doll.mount(item.slot===6?item.style:undefined);
@@ -115,10 +116,10 @@ export class FittingRoom {
     d.innerHTML=`<div class="model" aria-label="좌우로 드래그해 회전"></div><section>
       <button class="dismiss" aria-label="닫기">×</button><small class="folder-title">미리 착용 · 좌우로 회전</small>
       <h2>${item.name}</h2><p>${item.option}</p><strong>${price===undefined?"온라인 미지원":won(price)}</strong>
-      ${!accept?"<p>경매장 착용 미리보기</p>":owned?"<p>보유 중</p>":`<h3>구매하시겠습니까?</h3><p>${free?"운영자 · 결제 없음 · 잔액 그대로 ":"구매 후 잔액 "}${won(free?money:money-price!)}</p>`}
-      <footer><button>${accept?"취소":"닫기"}</button>${accept?`<button class="accept">${owned?(active?"해제":"장착"):"구매"}</button>`:""}</footer></section>`;
+      ${!accept?"<p>경매장 착용 미리보기</p>":owned?"<p>보유 중</p>":pending?"<p>서버 가격 확인 준비 중</p>":`<h3>구매하시겠습니까?</h3><p>${free?"운영자 · 결제 없음 · 잔액 그대로 ":"구매 후 잔액 "}${won(free?money:money-price!)}</p>`}
+      <footer><button>${accept?"취소":"닫기"}</button>${accept?`<button class="accept" ${pending?"disabled":""}>${pending?"준비 중":owned?(active?"해제":"장착"):"구매"}</button>`:""}</footer></section>`;
     d.querySelectorAll("button:not(.accept)").forEach(b=>b.addEventListener("click",()=>d.close()));
-    if(accept)d.querySelector(".accept")!.addEventListener("click",()=>{d.close();accept()},{once:true});
+    if(accept&&!pending)d.querySelector(".accept")!.addEventListener("click",()=>{d.close();accept(price)},{once:true});
     const view=d.querySelector<HTMLElement>(".model")!,canvas=this.renderer.domElement;
     view.append(canvas);d.showModal();
     const render=()=>{

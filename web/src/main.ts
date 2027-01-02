@@ -1,6 +1,6 @@
 import {outfits,mannequin} from "./setRack";
 import {cost,chest} from "./catalog";
-import {boxPool,catalogSession,gearPrice} from "./itemDistribution";
+import {boxPool,catalogSession,gearPrice,verifiedGearPrice} from "./itemDistribution";
 import {thumbFor} from "./collectionBook";
 import {pieces,isBed,paired} from "./furniture";
 import {previewFurniture} from "./furniturePreview";
@@ -9,7 +9,7 @@ import {levelForXp,xpForLevel,sleepXP} from "./level";
 import {floorPlan,landing as roofLanding,treadHeight} from "./stairwell";
 import {RaceClock} from "./circuit";
 import {transferCash,upgradeBag,type Ledger} from "./localFinance";
-import {swingDuration} from "./tools";
+import {swingDuration,toolFor} from "./tools";
 import {Chamber,councilAccess,chamberFloor,civicPoint,civicLocal,yaw as civicYaw,landing} from "./council";
 import {doorReached} from "./roomMotion";
 import {setupHUD} from "./hudEditor";
@@ -275,15 +275,23 @@ class AjitGame {
     if(why===null)return this.shopStatus();
     if(why)return ui.toast(why);
     if(this.shopping)return ui.toast("구매를 처리 중이에요.");
+    const account=remote.id,online=remote.active;
+    let ready=true;
     if(remote.active&&!this.outfit.owned.includes(id)){
-      try{this.money=(await rpc("my_profile")).money;this.updateUI()}
+      try{
+        const profile=await rpc("my_profile");
+        if(!remote.active||remote.id!==account)return;
+        this.money=profile.money;this.updateUI();
+        ready=isAdmin()?profile.role==="admin"&&available("adminShop"):
+          profile.role==="user"&&!!toolFor(id)&&available("toolTiers");
+      }
       catch(e){return ui.toast((e as Error).message)}
     }
-    try{await this.fitting.show(id,this.outfit,this.money,()=>void this.sample(id),isAdmin())}
+    try{await this.fitting.show(id,this.outfit,this.money,price=>{if(remote.active===online&&remote.id===account)void this.sample(id,price)},isAdmin(),ready)}
     catch{ui.toast("미리보기를 열지 못했어요. 다시 시도해 주세요.")}
   }
 
-  private async sample(id:number){
+  private async sample(id:number,displayed?:number){
     if(this.shopping)return ui.toast("구매를 처리 중이에요.");
     const why=this.checkItem(id);
     if(why===null)return this.shopStatus();
@@ -294,12 +302,16 @@ class AjitGame {
     try{
       if(!this.outfit.owned.includes(id)){
         if(remote.active){
-          const price=gearPrice(id);
-          if(price===undefined||!direct(id))return ui.toast("온라인 미지원 상품이에요.");
-          if(!isAdmin()&&this.money<price){
-            this.money=(await rpc("my_profile")).money;
-            if(this.money<price)return ui.toast("잔액이 부족해요.");
-          }
+          const account=remote.id;
+          const pending="가격 확인 준비 중이에요. 구매할 수 없어요.";
+          if(displayed===undefined)return ui.toast(pending);
+          const check=await Promise.all([db.rpc("ajit_capabilities"),rpc("my_profile")]).catch(()=>null);
+          if(!check)return ui.toast(pending);
+          const [report,profile]=check;
+          const price=verifiedGearPrice(id,profile?.role,report.data);
+          if(report.error||price!==displayed||!Number.isSafeInteger(profile?.money)||!remote.active||remote.id!==account||!direct(id))
+            return ui.toast(pending);
+          if(profile.money<price)return ui.toast("잔액이 부족해요.");
           const row=await rpc("player_action",{op:"buy",sku:"i:"+id});
           if(!row?.items?.some((v:{item_id:string;qty:number})=>v.item_id==="i:"+id&&v.qty>0))throw Error("구매 결과를 확인할 수 없어요.");
           window.dispatchEvent(new CustomEvent("ajit:sync",{detail:row}));
@@ -1344,7 +1356,7 @@ class AjitGame {
   }
   beauty(host:HTMLElement){
     const draft={...this.outfit};
-    let saving=false;
+    let saving=false,faceChosen=false;
     const options=[
       ["눈 모양","eyes",looks[2].slice(1)],["눈 색","eyeColor",looks[3].slice(1)],
       ["헤어 모양","hairStyle",looks[0].slice(1)],["헤어 색","hairColor",looks[1].slice(1)],
@@ -1358,9 +1370,12 @@ class AjitGame {
     };
     const draw=(index:number)=>{
       tabs.replaceChildren();list.replaceChildren();foot.replaceChildren();
-      options.forEach(([label],i)=>add(tabs,label,()=>draw(i),i===index));
+      options.forEach(([label],i)=>add(tabs,label,()=>{
+        if(remote.active&&i!==index){faceChosen=false;draft.face=this.outfit.face}
+        draw(i);
+      },i===index));
       const [,key,names]=options[index];
-      names.forEach((name,i)=>add(list,name,()=>{draft[key]=i;draw(index)},draft[key]===i));
+      names.forEach((name,i)=>add(list,name,()=>{draft[key]=i;faceChosen=key==="face";draw(index)},draft[key]===i));
       if(key==="face")["둥근형","달걀형"].forEach((label,i)=>add(list,label,()=>{draft.faceShape=i;draw(index)},draft.faceShape===i));
       void this.facePreview.refresh(draft,canvas);
       if(key==="skin"){
@@ -1369,7 +1384,7 @@ class AjitGame {
       }else add(foot,"적용",async()=>{
         if(saving||!this.canVisit("beauty"))return;
         if(remote.active){
-          if(draft.faceShape!==this.outfit.faceShape||options.some(([,field])=>field!=="face"&&draft[field]!==this.outfit[field]))
+          if(key!=="face"||!faceChosen||draft.faceShape!==this.outfit.faceShape||options.some(([,field])=>field!=="face"&&draft[field]!==this.outfit[field]))
             return ui.toast("온라인에서는 표정만 저장할 수 있어요. 다른 변경을 취소해 주세요.");
           const mood=draft.face;
           if(mood===this.outfit.face)return ui.toast("변경된 표정이 없어요.");

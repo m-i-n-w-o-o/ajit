@@ -41,21 +41,29 @@ samples.push(
 // Preserve the original indices for saved equipment. Wings and mounts are extras.
 export const wingIds=samples.flatMap((item,id)=>item.slot===5&&item.style!==3?[id]:[]);
 export const themes=["화가","우체부","정원사","제빵사","탐험가","숲지기","항해사","음악가","천문가","도예가","발명가","기사","눈꽃 요정","달빛 무희","바다 수호자","풍운 검객","별빛 마법사","새벽 사자","노을 현자","은하 여행자"];
+const legacySlots=[0,1,2,3,4,7,8,9];
+export let catalogActive:(()=>boolean)|undefined;
+export function catalogSession(active:()=>boolean){catalogActive=active}
 export const setSlots=[3,1,11,0,4,7,8,9];
 export const sets=themes.flatMap((theme,i)=>(["male","female"] as const).map(gender=>{
   const number=i+1,setId=gender+"-"+number;
-  const ids=[0,1,2,3,4,7,8,9].map((slot,j)=>{
+  const ids=legacySlots.map((slot,j)=>{
     const part=["구두",i===0?"멜빵바지":"재킷","곡괭이",i===0?"베레모":"모자",i===0?"캔버스 가방":"배낭","장갑","벨트","목걸이"][j];
     const bonus=slot===4?2+i:slot===2?5+2*i:slot<4?2+i:0;
     const option=slot>=7?"세트 장신구":options[slot]+" +"+bonus+(slot===4?"칸":"%");
     return samples.push({gender,number,setId,theme:number,part:slots[slot],slot,style:10+i,color:"#ffffff",bonus,option,
       price:(i+1)*3500+j*300,name:theme+"의 "+part+" ("+(gender==="male"?"남":"여")+")"})-1;
   });
-  return {setId,gender,theme,number,ids};
+  return {setId,gender,theme,number,ids,legacyIds:ids};
 }));
 export const starterTool=samples.push({name:"초급 곡괭이",gender:"unisex",slot:2,style:0,color:"#808893",price:4000,bonus:1,option:"채굴 속도 +1%"})-1;
 export function completedSet(w:Wardrobe){
   const id=samples[w.selected[0]]?.setId;
+  if(catalogActive?.()){
+    const set=id&&sets.find(s=>s.setId===id);
+    return set&&legacySlots.every((slot,j)=>w.equipped[slot]&&w.selected[slot]===set.legacyIds[j]&&
+      w.owned.includes(set.legacyIds[j]))?id:undefined;
+  }
   return id&&setSlots.every(slot=>w.equipped[slot]&&samples[w.selected[slot]]?.slot===slot&&samples[w.selected[slot]].setId===id)?id:undefined;
 }
 export const spectacles=samples.push({name:"동그란 안경",gender:"unisex",slot:10,style:0,color:"#684539",price:4200,bonus:0,option:"가벼운 갈색 테"})-1;

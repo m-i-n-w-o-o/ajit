@@ -3,8 +3,8 @@ import {relief} from "./folderIcons";
 import {samples} from "./gear";
 import {remote,available,rpc,db} from "./online";
 import {book} from "./collectionBook";
-import {items,byKey,labels,channels,enabled} from "./itemDistribution";
-import {gmOnly,points} from "./classification";
+import {tradeQuote,items,byKey,labels,channels,enabled} from "./itemDistribution";
+import {points} from "./classification";
 import {won,bidStep} from "./economy";
 import {panel} from "./neighbours";
 
@@ -44,6 +44,12 @@ export function exchange(tab:Tab="경매장",counts:Record<string,number>={}){
     const b=add(host,label,async()=>{
       if(busy)return;
       const params=args();
+      if(op==="list"||op==="wish"){
+        const quote=tradeQuote(String(params.sku));
+        if(!quote)return void(p.textContent="거래할 수 없는 상품이에요.");
+        if(op==="list"&&(Number(params.amount)<quote.start||Number(params.instant)<Number(params.amount)))
+          return void(p.textContent="시작가 최소 "+won(quote.start)+" · 즉시 구매가는 시작가 이상이어야 해요.");
+      }
       if(["amount","instant"].some(k=>k in params&&(!Number.isSafeInteger(params[k])||Number(params[k])<=0)))return void(p.textContent="양의 정수로 입력하세요.");
       if(["fulfil","buyout","wish","list","bid"].includes(op)){
         const confirm=panel(label,summary?summary()+" · 진행할까요?":(host.querySelector("strong")?.textContent??"")+" · "+(params.amount?won(Number(params.amount)):host.querySelector("small")?.textContent)+" · 진행할까요?");
@@ -77,7 +83,7 @@ export function exchange(tab:Tab="경매장",counts:Record<string,number>={}){
   function listings(rows:Lot[],money:number,gender:string){
     const ids=new Set(history());
     const mine=tab==="입찰 내역";
-    const lots=rows.filter(v=>byKey.has(v.item)&&!gmOnly(v.item)&&Date.parse(v.ends)>Date.now()&&
+    const lots=rows.filter(v=>byKey.has(v.item)&&tradeQuote(v.item)&&Date.parse(v.ends)>Date.now()&&
       (!mine||v.bidder===remote.id||ids.has(v.id)));
     const bar=document.createElement("div");bar.className="lot-tools";grid.before(bar);
     bar.innerHTML='<input type="search" placeholder="아이템 이름 검색" aria-label="아이템 이름 검색"><label>등급 <select aria-label="등급"></select></label><label>착용 가능만 <input type="checkbox"></label>';
@@ -153,10 +159,10 @@ export function exchange(tab:Tab="경매장",counts:Record<string,number>={}){
   function catalog(){
     const root=document.createElement("div");root.className="collection-book";grid.append(root);
     book(root,k=>!!counts[k],(a,key)=>{
-      const i=byKey.get(key);
-      if(!i||!remote.active||!available("commerce")||gmOnly(key)||!i.price)return;
+      const quote=tradeQuote(key);
+      if(!quote||!remote.active||!available("commerce"))return;
       add(a,"구매 희망 등록",()=>{
-        const val=field(a,"예치 금액",i.price);a.querySelector("button")!.remove();
+        const val=field(a,"예치 금액",quote.price);a.querySelector("button")!.remove();
         action(a,"예치 후 등록","wish",()=>({sku:key,amount:+val.value}));
       });
     });
@@ -196,11 +202,12 @@ export function exchange(tab:Tab="경매장",counts:Record<string,number>={}){
           const clock=document.createElement("time");clock.dateTime=v.ends;clock.textContent=remaining(v.ends);a.append(clock);
         }
         for(const v of me.items){
-          const i=byKey.get(v.item_id);if(!i||!i.price||gmOnly(i.key))continue;
-          const a=tile(i.key,"× "+v.qty),start=field(a,"시작가",Math.ceil(i.price*.3)),buy=field(a,"즉시 구매가",i.price);
+          const i=byKey.get(v.item_id),quote=tradeQuote(v.item_id);if(!i||!quote)continue;
+          const a=tile(i.key,"× "+v.qty),start=field(a,"시작가",quote.start),buy=field(a,"즉시 구매가",quote.price);
+          start.min=String(quote.start);
           action(a,"3시간 등록","list",()=>({sku:i.key,amount:+start.value,instant:+buy.value}),
             ()=>i.name+" · 시작가 "+won(+start.value)+" · 즉시 구입 "+won(+buy.value)+" · 3시간 등록 후 취소할 수 없어요.");
-          add(a,"입력 취소",()=>{start.value=String(Math.ceil(i.price*.3));buy.value=String(i.price)});
+          add(a,"입력 취소",()=>{start.value=String(quote.start);buy.value=String(quote.price)});
 
         }
       }else{
@@ -220,6 +227,7 @@ export function exchange(tab:Tab="경매장",counts:Record<string,number>={}){
             action(tile(v.item,v.reason+" · "+(v.item?"× "+v.qty:won(v.cash))),"수령","claim",ref);
           }else if(tab==="구매 희망"){
             const own=v.buyer===remote.id;
+            if(!own&&!tradeQuote(v.item))continue;
             action(tile(v.item,won(v.amount)),own?"취소·환불":"판매하기",own?"withdraw":"fulfil",ref);
           }
         }
