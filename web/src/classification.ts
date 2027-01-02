@@ -60,6 +60,10 @@ for(const row of records.values()){
   if(row.key.startsWith("b:"))row.price=[14000,32000,38000,58000,68000][Number(row.key.slice(2))-1];
   if(isGrant(row.key)||!row.price||row.grade==="기본")row.sources={...row.sources,shop:false};
 }
+// Capture the published catalog before #338 changes prices, sources and IDs locally.
+export const serverWear=new Map(Array.from(records)
+  .filter(([key])=>key.startsWith("i:"))
+  .map(([key,row])=>[key,{price:row.price,shop:row.sources.shop,box:row.sources.box}]));
 // Stable legacy IDs, including the independent trousers and mining tools.
 for(let index=0;index<40;index++){
   const number=1+Math.floor(index/2),base=55+index*8;

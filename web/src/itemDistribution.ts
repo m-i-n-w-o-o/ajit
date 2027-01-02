@@ -1,6 +1,6 @@
 import {isGrant,toolFor} from "./tools.ts";
 import {goods,type Kind} from "./economy.ts";
-import {originalGrade,fees,records,option,gmOnly} from "./classification.ts";
+import {serverWear,originalGrade,fees,records,option,gmOnly} from "./classification.ts";
 import {samples,tierFor} from "./gear.ts";
 export const labels={shop:"상점",mine:"채굴",box:"행운상자",admin:"운영자",event:"이벤트"};
 export type Source=keyof typeof labels;
@@ -49,12 +49,23 @@ export function saveRules(data:Rules){
 if(typeof window!=="undefined")window.addEventListener("storage",e=>{
   if(e.key===storageKey||e.key===null){rules=read();window.dispatchEvent(new Event("distributionchange"))}
 });
+// The standalone contract is the server contract. Only preview sessions opt into local rules.
+let online=()=>true;
+export function catalogSession(active:()=>boolean){online=active}
+export function gearPrice(id:number){
+  const key="i:"+id;
+  if(!online())return samples[id]?.price;
+  // Published tool prices are per tier, not the preview's sequential price curve.
+  const tool=toolFor(id);
+  return tool?[8000,48000,180000][tool.tier]:serverWear.get(key)?.price;
+}
 let serverOffersTools=()=>true;
 export function toolAvailability(check:()=>boolean){serverOffersTools=check}
 export function enabled(key:string,source:Source){
   const row=records.get(key);
   if(!row||row.grade==="기본"||gmOnly(key)&&source!=="admin")return false;
   if(source==="shop"){
+    if(online()&&key.startsWith("i:")&&!serverWear.get(key)?.shop)return false;
     if(isGrant(key)||!row.price)return false;
     if(key.startsWith("i:")&&toolFor(Number(key.slice(2)))&&!serverOffersTools())return false;
   }
@@ -70,9 +81,18 @@ export function mineReward(admin=false,luck=0){
   return options.find(i=>(n-=weight(i))<0);
 }
 export function boxPool(tier:number,admin=false){
-  return pool("box",admin).filter(i=>i.tier===tier);
+  if(!online())return pool("box",admin).filter(i=>i.tier===tier);
+  // Server box tiers follow the original SKU, independent of the new mannequin slots.
+  return items.flatMap(i=>{
+    const row=serverWear.get(i.key);
+    if(!row?.box||gmOnly(i.key))return [];
+    const id=Number(i.key.slice(2));
+    const level=id>=377&&id<=392?3:id>=55&&id<=374?tierFor(1+Math.floor((id-55)/16)):i.tier;
+    return level===tier?[{...i,tier:level,cost:row.price,price:row.price}]:[];
+  });
 }
 export function boxReward(tier:number,admin=false){
-  const options=boxPool(tier,admin);
+  // Online rewards are drawn by box_action, never by the local randomizer.
+  const options=pool("box",admin).filter(i=>i.tier===tier);
   return options[Math.floor(Math.random()*options.length)];
 }

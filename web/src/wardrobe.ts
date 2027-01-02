@@ -2,7 +2,7 @@ import {outfits} from "./setRack.ts";
 import {tools,firstTool} from "./tools.ts";
 import {points,records,gmOnly} from "./classification.ts";
 import {samples,operatorIds,slots,shopName} from "./gear.ts";
-import {enabled} from "./itemDistribution.ts";
+import {enabled,gearPrice} from "./itemDistribution.ts";
 export * from "./gear.ts";
 export const direct=(id:number)=>enabled("i:"+id,"shop");
 // Preview roles are provisioned outside character creation. Production fails closed
@@ -25,15 +25,16 @@ export function displayRack({owned,selected,equipped}:Wardrobe,category:number,f
   if(category===2){
     const doll=(i:number)=>'<canvas data-doll="'+i+'" width="200" height="200" class="full-body"></canvas>';
     const set=outfits[focus];
-    if(!set)return '<div class="outfits">'+outfits.map((s,i)=>`<button data-outfit="${i}" data-set="${s.setId}">${doll(i)}<span>${s.grade}<strong>${s.label}</strong>${s.total.toLocaleString()}원</span></button>`).join("")+'</div>';
+    const total=(ids:number[])=>ids.every(direct)?ids.reduce((sum,id)=>sum+(isAdmin()?0:gearPrice(id)!),0).toLocaleString()+"원":"개별 획득";
+    if(!set)return '<div class="outfits">'+outfits.map((s,i)=>`<button data-outfit="${i}" data-set="${s.setId}">${doll(i)}<span>${s.grade}<strong>${s.label}</strong>${total(s.ids)}</span></button>`).join("")+'</div>';
     return '<div class="set-view"><aside>'+doll(focus)+set.label+'<button data-outfit="-1">목록</button></aside><section>'+set.ids.map(id=>{
       const item=samples[id],have=owned.includes(id),active=selected[item.slot]===id&&equipped[item.slot];
       const buy=item.slot!==2&&direct(id);
-      return `<button data-sample="${id}" ${buy||have?"":"disabled"}>${shopName(id)} <b>${have?active?"해제":"장착":buy?item.price.toLocaleString()+"원":"별도 획득"}</b></button>`;
+      return `<button data-sample="${id}" ${buy||have?"":"disabled"}>${shopName(id)} <b>${have?active?"해제":"장착":buy?(isAdmin()?0:gearPrice(id)!).toLocaleString()+"원":gearPrice(id)===undefined?"온라인 미지원":"별도 획득"}</b></button>`;
     }).join("")+'</section></div>';
   }
   const card=(id:number)=>{
-    const {slot,price,option}=samples[id],name=shopName(id);
+    const {slot,option}=samples[id],name=shopName(id),price=isAdmin()?0:gearPrice(id)!;
     const active=selected[slot]===id&&equipped[slot];
     const label=price.toLocaleString("ko-KR")+"원";
     return `<button data-sample="${id}" aria-pressed="${active}" title="${name} · ${option}" aria-label="${name} · ${option} · ${label} ${active?"해제":owned.includes(id)?"장착":"구매"}"><strong class="shop-name"${name.length>=14?' data-long':""}>${name}</strong><img loading="lazy" src="${import.meta.env?.BASE_URL??"./"}thumbs/i-${id>=423?377+(id-423)%2: id}.webp" alt=""><span class="price">판매가　${label}</span></button>`;
@@ -43,10 +44,10 @@ export function displayRack({owned,selected,equipped}:Wardrobe,category:number,f
   const order=groups[category];
   const cards=samples.map((_,id)=>id)
     .filter(id=>(id<firstTool||id>=423)&&order.includes(samples[id].slot)&&direct(id)&&!operatorIds.includes(id))
-    .sort((a,b)=>points(records.get("i:"+a)!.grade)-points(records.get("i:"+b)!.grade)||samples[a].price-samples[b].price||
+    .sort((a,b)=>points(records.get("i:"+a)!.grade)-points(records.get("i:"+b)!.grade)||gearPrice(a)!-gearPrice(b)!||
       order.indexOf(samples[a].slot)-order.indexOf(samples[b].slot)).map(card);
   const sheet=category===1?'<h3>채굴도구</h3><section class="tool-sheet">'+tools.filter(t=>direct(t.id)).map(t=>
-    `<button data-sample="${t.id}" aria-pressed="${equipped[2]&&selected[2]===t.id}"><img src="${import.meta.env?.BASE_URL??"./"}thumbs/i-${t.id}.webp" alt=""><b>${t.name}</b><small>${t.grade}등급 Lv.${t.tier+1} · +${t.power}%</small>${t.price.toLocaleString()}원</button>`).join("")+'</section>':"";
+    `<button data-sample="${t.id}" aria-pressed="${equipped[2]&&selected[2]===t.id}"><img src="${import.meta.env?.BASE_URL??"./"}thumbs/i-${t.id}.webp" alt=""><b>${t.name}</b><small>${t.grade}등급 Lv.${t.tier+1} · +${t.power}%</small>${(isAdmin()?0:gearPrice(t.id)!).toLocaleString()}원</button>`).join("")+'</section>':"";
   return sheet+'<div class="rack">'+cards.join("")+'</div>';
 
 }

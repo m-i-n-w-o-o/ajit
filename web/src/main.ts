@@ -1,6 +1,6 @@
 import {outfits,mannequin} from "./setRack";
 import {cost,chest} from "./catalog";
-import {boxPool} from "./itemDistribution";
+import {boxPool,catalogSession,gearPrice} from "./itemDistribution";
 import {thumbFor} from "./collectionBook";
 import {pieces,isBed,paired} from "./furniture";
 import {previewFurniture} from "./furniturePreview";
@@ -82,6 +82,7 @@ import {stair,STEPS,key,cellAt,blank} from "./decor";
 const root = document.querySelector<HTMLElement>("#game-shell")!;
 const worldRoot = document.querySelector<HTMLElement>("#world")!;
 const overlay = document.querySelector<HTMLElement>("#overlay")!;
+catalogSession(()=>remote.active);
 toolAvailability(()=>available("toolTiers"));
 let game: AjitGame | null = null;
 
@@ -263,6 +264,7 @@ class AjitGame {
     if(this.outfit.owned.includes(id))return "";
     if(!this.canVisit("shop",false))return "상점에 가까이 가야 이용할 수 있어요.";
     if(this.used>=this.packSize)return "가방을 비우고 다시 시도하세요.";
+    if(gearPrice(id)===undefined)return "온라인 미지원 상품이에요.";
     if(!direct(id))return "상점 직판 상품이 아니에요. 도감에서 획득처를 확인하세요.";
     if(isAdmin())return available("adminShop")?"":null;
     return "";
@@ -292,9 +294,11 @@ class AjitGame {
     try{
       if(!this.outfit.owned.includes(id)){
         if(remote.active){
-          if(!isAdmin()&&this.money<item.price){
+          const price=gearPrice(id);
+          if(price===undefined||!direct(id))return ui.toast("온라인 미지원 상품이에요.");
+          if(!isAdmin()&&this.money<price){
             this.money=(await rpc("my_profile")).money;
-            if(this.money<item.price)return ui.toast("잔액이 부족해요.");
+            if(this.money<price)return ui.toast("잔액이 부족해요.");
           }
           const row=await rpc("player_action",{op:"buy",sku:"i:"+id});
           if(!row?.items?.some((v:{item_id:string;qty:number})=>v.item_id==="i:"+id&&v.qty>0))throw Error("구매 결과를 확인할 수 없어요.");
@@ -1340,6 +1344,7 @@ class AjitGame {
   }
   beauty(host:HTMLElement){
     const draft={...this.outfit};
+    let saving=false;
     const options=[
       ["눈 모양","eyes",looks[2].slice(1)],["눈 색","eyeColor",looks[3].slice(1)],
       ["헤어 모양","hairStyle",looks[0].slice(1)],["헤어 색","hairColor",looks[1].slice(1)],
@@ -1361,9 +1366,23 @@ class AjitGame {
       if(key==="skin"){
         add(foot,skinChangeTicket.name+" · "+won(skinChangeTicket.price),()=>this.skinDialog(true));
         add(foot,"변경권 사용 ("+this.skinTickets+")",()=>this.skinTickets?this.skinDialog():ui.toast("변경권이 필요해요."));
-      }else add(foot,"적용",()=>{
-        if(!this.canVisit("beauty"))return;
-        if(remote.active)return ui.toast("추가 외형 저장은 서버 준비 중이에요.");
+      }else add(foot,"적용",async()=>{
+        if(saving||!this.canVisit("beauty"))return;
+        if(remote.active){
+          if(draft.faceShape!==this.outfit.faceShape||options.some(([,field])=>field!=="face"&&draft[field]!==this.outfit[field]))
+            return ui.toast("온라인에서는 표정만 저장할 수 있어요. 다른 변경을 취소해 주세요.");
+          const mood=draft.face;
+          if(mood===this.outfit.face)return ui.toast("변경된 표정이 없어요.");
+          if(mood===undefined||!Number.isInteger(mood)||!faceNames[mood])return ui.toast("표정을 다시 선택해 주세요.");
+          saving=true;
+          try{
+            await rpc("set_face",{mood});
+            this.outfit.face=mood;
+            this.applyGear(false);this.savePosition();ui.toast("표정을 바꿨어요.");
+          }catch(e){ui.toast((e as Error).message)}
+          finally{saving=false}
+          return;
+        }
         for(const [,field] of options)if(field!=="skin")this.outfit[field]=draft[field];
         this.outfit.faceShape=draft.faceShape;this.applyGear();this.savePosition();ui.toast("외모를 바꿨어요.");
       },true);
